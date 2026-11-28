@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'ambient.dart';
 import 'data.dart';
+import 'home.dart' show DayRow;
 import 'manage.dart';
+import 'notify.dart';
+import 'rowedit.dart';
 import 'strings.dart';
 import 'todos.dart';
 import 'ui.dart';
@@ -14,6 +17,62 @@ import 'ui.dart';
 class RoutinesPage extends StatelessWidget {
   const RoutinesPage({super.key});
 
+  Future<void> _edit(BuildContext context, Category cat, SubCat sub, Entry? entry, DateTime day) async {
+    if (sub.routine) {
+      final b = await showRoutineBell(context, sub);
+      if (b == null) return;
+      if (b.$1 == -2) {
+        if (!context.mounted) return;
+        await editSubCategory(context, sub);
+        return;
+      }
+      store.setRoutineOptions(sub.id, days: sub.days, rh: b.$1, rm: b.$2);
+      await Notifier.syncSub(sub);
+      return;
+    }
+    final res = await showRowEditDialog(context, sub: sub, entry: entry);
+    if (res == null) return;
+    if (res.openSub) {
+      if (!context.mounted) return;
+      await editSubCategory(context, sub);
+      return;
+    }
+    if (res.deleteEntry && entry != null) {
+      store.deleteEntry(entry.id);
+    } else if (res.value != null) {
+      store.setEntry(sub.id, dKey(day), res.value!);
+    }
+    if (res.goalSet) store.setGoal(sub.id, res.goal);
+  }
+
+  void _remove(BuildContext context, SubCat sub, String date, bool full) {
+    // sola kaydırma: bu güne özel gizler; uzun kaydırma ana ekrandaki gibi kalıcı kaldırma onayı ister
+    if (full) {
+      confirmDialog(
+        context,
+        tx('Rutin kaldırılsın mı?'),
+        tx('“{0}” bugünden itibaren tüm günlerden kalkar ve hatırlatması silinir. Geçmiş veriler korunur. Tekrar eklemek için Ekle ekranında Rutin olsun anahtarını aç.', [sub.name]),
+        okLabel: tx('Kaldır'),
+      ).then((ok) async {
+        if (!ok) return;
+        await Notifier.cancelSub(sub);
+        store.setRoutineOff(sub.id);
+        if (!context.mounted) return;
+        showUndo(context, tx('{0} rutini kaldırıldı', [sub.name]), () {
+          store.setRoutineOn(sub.id);
+          Notifier.syncSub(sub);
+        });
+      });
+    } else {
+      store.skipDay(sub.id, date);
+      Notifier.syncSub(sub);
+      showUndo(context, tx('{0} bu gün için kaldırıldı', [sub.name]), () {
+        store.unskipDay(sub.id, date);
+        Notifier.syncSub(sub);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
@@ -22,15 +81,14 @@ class RoutinesPage extends StatelessWidget {
       builder: (context, _) {
         final now = DateTime.now();
         final date = dKey(now);
-        final rows = <(String, bool)>[];
+        final rows = <(Category, SubCat, Entry?)>[];
         for (final c in store.cats) {
           for (final s in c.subs) {
-            if (!s.scheduledOn(now)) continue;
-            final e = store.entryFor(s.id, date);
-            rows.add((s.name, e != null && goalMet(s, e.value)));
+            if (!s.scheduledOn(now) || !s.routine) continue;
+            rows.add((c, s, store.entryFor(s.id, date)));
           }
         }
-        final met = rows.where((r) => r.$2).length;
+        final met = rows.where((r) => r.$3 != null && goalMet(r.$2, r.$3!.value)).length;
         return AmbScaffold(
           kind: 'settings',
           backgroundColor: ambBg(p),
@@ -63,16 +121,17 @@ class RoutinesPage extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   child: Text(tx('Bugün için rutin yok'), style: TextStyle(color: p.soft)),
                 ),
-              for (final r in rows)
-                ListTile(
-                  dense: true,
-                  leading: Icon(
-                      r.$2 ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      color: r.$2 ? p.accent : p.soft),
-                  title: Text(r.$1,
-                      style: TextStyle(
-                          color: r.$2 ? p.soft : p.ink,
-                          decoration: r.$2 ? TextDecoration.lineThrough : null)),
+              for (var i = 0; i < rows.length; i++)
+                DayRow(
+                  key: ValueKey('${rows[i].$2.id}|$date'),
+                  index: i,
+                  cat: rows[i].$1,
+                  sub: rows[i].$2,
+                  entry: rows[i].$3,
+                  date: date,
+                  onEdit: () => _edit(context, rows[i].$1, rows[i].$2, rows[i].$3, now),
+                  onRemove: (full) => _remove(context, rows[i].$2, date, full),
+                  onBell: () {},
                 ),
             ],
           ),

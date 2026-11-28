@@ -554,7 +554,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               onDelete: () => _deleteFree(r.free!),
             );
           }
-          return _DayRow(
+          return DayRow(
             key: ValueKey('${r.sub!.id}|$date'),
             index: i,
             cat: r.cat!,
@@ -735,9 +735,40 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
         };
         // Bölüm sırası Ayarlar > Ana ekran > Ana ekran düzeni'nden gelir
+        // Ana ekrana eklenen tek tek notlar ve etiketler: Notlar bölümünün yerinde görünür
+        Widget dynSec(String key, IconData icon, String title, Widget body, VoidCallback onOff) =>
+            _HomeSection(
+              key: ValueKey('sec_$key'),
+              onSwipe: (l) {
+                if (l) onOff();
+              },
+              icon: icon,
+              title: title,
+              tone: const Color(0xFFE0B341),
+              badge: '',
+              open: _openSec.contains(key),
+              onToggle: () => setState(() =>
+                  _openSec.contains(key) ? _openSec.remove(key) : _openSec.add(key)),
+              child: body,
+            );
+        final memoDyn = <Widget>[
+          for (final mm in store.memos)
+            if (mm.home && !_hidden.contains('mn_${mm.id}'))
+              dynSec('mn_${mm.id}', mm.isList ? Icons.checklist_rounded : Icons.sticky_note_2_outlined,
+                  memoTitleOf(mm), MemoNoteHome(id: mm.id), () {
+                mm.home = false;
+                store.memoSave(mm, touch: false);
+              }),
+          for (final tg in store.memoHomeTags)
+            if (store.memoTags.contains(tg))
+              dynSec('mt_$tg', Icons.label_outline_rounded, tg, MemoTagHome(tag: tg),
+                  () => store.setMemoHomeTag(tg, false)),
+        ];
         final children = <Widget>[
-          for (final id in store.secOrder)
+          for (final id in store.secOrder) ...[
             if (secW[id] != null) secW[id]!,
+            if (id == 'memo') ...memoDyn,
+          ],
         ];
         final emptyList = !secW.containsKey('routine') && !secW.containsKey('other');
 
@@ -1322,7 +1353,7 @@ class _SwipeHideState extends State<_SwipeHide>
 //  Sola KISA kaydır: rutini sadece o güne özel kaldır.
 //  Sola TAMAMEN kaydır: rutini bugünden itibaren tamamen kaldır (uyarı sorar).
 // ---------------------------------------------------------------
-class _DayRow extends StatefulWidget {
+class DayRow extends StatefulWidget {
   final int index;
   final Category cat;
   final SubCat sub;
@@ -1332,7 +1363,7 @@ class _DayRow extends StatefulWidget {
   final void Function(bool full) onRemove; // true: tamamen kaldır
   final VoidCallback onBell;
 
-  const _DayRow({
+  const DayRow({
     super.key,
     required this.index,
     required this.cat,
@@ -1345,10 +1376,10 @@ class _DayRow extends StatefulWidget {
   });
 
   @override
-  State<_DayRow> createState() => _DayRowState();
+  State<DayRow> createState() => _DayRowState();
 }
 
-class _DayRowState extends State<_DayRow> with SingleTickerProviderStateMixin {
+class _DayRowState extends State<DayRow> with SingleTickerProviderStateMixin {
   final _ctrl = TextEditingController();
   final _pn = ValueNotifier<double>(0); // sola kaydırma dolumu (silme)
   final _pe = ValueNotifier<double>(0); // sağa kaydırma dolumu (düzenle)

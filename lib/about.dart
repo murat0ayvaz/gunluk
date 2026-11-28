@@ -10,11 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
-      tx('Ana ekranda varsayılan olarak yalnız Rutinler görünür. Yapılacaklar, Günlük, Hatırlatıcı ve Notlar isteğe bağlı eklenir; sola çekince kalıcı gizlenir.'),
-      tx('Araçlar > Kişisel altında Rutinler, Yapılacaklar, Günlük, Hatırlatıcı, Notlar ve Önemli günler; her birinde "Ana ekrana ekle" anahtarı.'),
-      tx('Hava ve namaz widget\'ı yenilendi: 48 saatlik saatlik hava şeridi (yağışlı saatler mavi), tek metin hava satırı, sıradaki vakitten başlayan namaz şeridi ve tek satır bildirim. Şeritler ‹ › oklarıyla kayar.'),
-      tx('Medya widget\'ı: favori radyo ve TV kanalları kutu kutu (kısa adlarla), oklarla kayar; podcast ve müzik düğmeleri altta.'),
-      tx('Widget\'lar artık enine de daraltılabilir (yaklaşık 2 hücreye kadar). Daralınca ekrandaki kutu sayısı azalır.'),
+      tx('Yapılacaklar artık Notlar içinde: + ile Metin notu ya da Yapılacak listesi eklenir; maddelerin yanında tik ve isteğe bağlı alarm vardır. Kartlara dokununca pop-up açılır.'),
+      tx('Ev, İş gibi etiketlerle ayrı yapılacak listeleri; istediğin not ya da etiketi ana ekrana kendi bölümü olarak ekleyebilirsin.'),
+      tx('Önemli günler artık kişisel tarihlerini de tutar: doğum günü, kasko, muayene, bakım. Başlıklarla gruplanır, tekrar ve \'ne zaman haber verilsin\' seçilir.'),
+      tx('Rutinler sayfası ana ekrandaki gibi işaretlenebilir. Ayrı Hatırlatıcı ve Yapılacaklar araçları kalktı; eski veriler korunur (eski hatırlatıcılar Önemli günler > ⋮ menüsünde).'),
+      tx('Eski Yapılacaklar \'Eski yapılacaklar\' listesine, tarihli tekrarlı hatırlatıcılar Önemli günler\'e taşındı.'),
     ];
 
 Future<void> showWhatsNew(BuildContext context, {bool updated = false}) {

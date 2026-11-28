@@ -748,10 +748,85 @@ class Entry {
 class MemoCheck {
   String t;
   bool d;
-  MemoCheck(this.t, this.d);
-  Map<String, dynamic> toJson() => {'t': t, 'd': d};
-  factory MemoCheck.fromJson(Map<String, dynamic> j) =>
-      MemoCheck((j['t'] ?? '').toString(), j['d'] == true);
+  int rm; // alarm zamanı (ms, 0 = yok)
+  int nid; // alarm bildirim numarası (0 = yok)
+  MemoCheck(this.t, this.d, {this.rm = 0, this.nid = 0});
+  Map<String, dynamic> toJson() => {'t': t, 'd': d, if (rm > 0) 'rm': rm, if (nid != 0) 'nid': nid};
+  factory MemoCheck.fromJson(Map<String, dynamic> j) => MemoCheck(
+      (j['t'] ?? '').toString(), j['d'] == true,
+      rm: (j['rm'] as num?)?.toInt() ?? 0, nid: (j['nid'] as num?)?.toInt() ?? 0);
+}
+
+/// Önemli günler: kişisel tarih (doğum günü, kasko, muayene, bakım...). Başlık altında gruplanır.
+class ImpDate {
+  final String id;
+  String group; // başlık (Doğum günleri, Araç...)
+  String title;
+  int dateMs; // ilk / asıl tarih (gün başı, ms)
+  int rep; // 0 = bir kez; aksi halde her [rep] [unit] bir
+  String unit; // d gün, w hafta, m ay, y yıl
+  List<int> leads; // kaç gün önce haber verilsin (0 = gününde)
+  int nid; // bildirim numarası tabanı
+  ImpDate(this.id,
+      {this.group = '',
+      this.title = '',
+      required this.dateMs,
+      this.rep = 1,
+      this.unit = 'y',
+      List<int>? leads,
+      this.nid = 0})
+      : leads = leads ?? [7, 0];
+
+  DateTime get date => DateTime.fromMillisecondsSinceEpoch(dateMs);
+
+  /// Bugünden (dahil) sonraki ilk gerçekleşme; bir kez olup geçmişse null
+  DateTime? nextOn(DateTime from) {
+    final t0 = DateTime(from.year, from.month, from.day);
+    var cur = DateTime(date.year, date.month, date.day);
+    if (rep <= 0) return cur.isBefore(t0) ? null : cur;
+    var n = 0;
+    while (cur.isBefore(t0) && n < 4000) {
+      n++;
+      switch (unit) {
+        case 'd':
+          cur = DateTime(date.year, date.month, date.day + rep * n);
+          break;
+        case 'w':
+          cur = DateTime(date.year, date.month, date.day + 7 * rep * n);
+          break;
+        case 'm':
+          cur = _addMonths(date, rep * n);
+          break;
+        default:
+          cur = _addMonths(date, 12 * rep * n);
+      }
+    }
+    return cur;
+  }
+
+  static DateTime _addMonths(DateTime d, int months) {
+    final total = d.month - 1 + months;
+    final y = d.year + total ~/ 12;
+    final m = total % 12 + 1;
+    final last = DateTime(y, m + 1, 0).day;
+    return DateTime(y, m, d.day > last ? last : d.day);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id, 'g': group, 'ti': title, 'dt': dateMs,
+        'rp': rep, 'un': unit, 'ld': leads, 'nid': nid,
+      };
+
+  factory ImpDate.fromJson(Map<String, dynamic> j) => ImpDate(
+        (j['id'] ?? '').toString(),
+        group: (j['g'] ?? '').toString(),
+        title: (j['ti'] ?? '').toString(),
+        dateMs: (j['dt'] as num?)?.toInt() ?? 0,
+        rep: (j['rp'] as num?)?.toInt() ?? 1,
+        unit: (j['un'] ?? 'y').toString(),
+        leads: [for (final x in ((j['ld'] as List?) ?? [7, 0])) (x as num).toInt()],
+        nid: (j['nid'] as num?)?.toInt() ?? 0,
+      );
 }
 
 /// Bir not (Araçlar > Kişisel > Notlar): başlık, metin ya da kontrol listesi, etiket, fotoğraflar, hatırlatma
@@ -768,6 +843,7 @@ class MemoItem {
   bool isList; // kontrol listesi notu mu
   int remindMs; // hatırlatma zamanı (0 = yok)
   int nid; // bildirim numarası (0 = yok)
+  bool home; // ana ekranda kendi bölümü olarak görünsün
   MemoItem(this.id,
       {this.title = '',
       this.text = '',
@@ -779,7 +855,8 @@ class MemoItem {
       List<MemoCheck>? checks,
       this.isList = false,
       this.remindMs = 0,
-      this.nid = 0})
+      this.nid = 0,
+      this.home = false})
       : created = created ?? DateTime.now().millisecondsSinceEpoch,
         updated = updated ?? DateTime.now().millisecondsSinceEpoch,
         images = images ?? [],
@@ -804,6 +881,7 @@ class MemoItem {
         'ls': isList,
         'rm': remindMs,
         'nid': nid,
+        'hm': home,
       };
 
   factory MemoItem.fromJson(Map<String, dynamic> j) => MemoItem(
@@ -821,6 +899,7 @@ class MemoItem {
         isList: j['ls'] == true,
         remindMs: (j['rm'] as num?)?.toInt() ?? 0,
         nid: (j['nid'] as num?)?.toInt() ?? 0,
+        home: j['hm'] == true,
       );
 }
 
@@ -2333,6 +2412,11 @@ class AppStore extends ChangeNotifier {
         .map((e) => MemoItem.fromJson(e as Map<String, dynamic>))
         .toList();
     memoTags = [for (final x in ((j['mtags'] as List?) ?? [])) x.toString()];
+    memoHomeTags = {for (final x in ((j['mhtags'] as List?) ?? [])) x.toString()};
+    impDates = ((j['impd'] as List?) ?? [])
+        .map((e) => ImpDate.fromJson(e as Map<String, dynamic>))
+        .toList();
+    impGroups = [for (final x in ((j['impg'] as List?) ?? [])) x.toString()];
     todos = ((j['todos'] as List?) ?? [])
         .map((e) => Todo.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2776,6 +2860,9 @@ class AppStore extends ChangeNotifier {
         'todos': todos.map((t) => t.toJson()).toList(),
         'memos': memos.map((m) => m.toJson()).toList(),
         'mtags': memoTags,
+        'mhtags': memoHomeTags.toList(),
+        'impd': impDates.map((x) => x.toJson()).toList(),
+        'impg': impGroups,
         'reminders': reminders.map((r) => r.toJson()).toList(),
         'free': freeRows.map((f) => f.toJson()).toList(),
         'nextNid': nextNid,
@@ -3287,6 +3374,76 @@ class AppStore extends ChangeNotifier {
   // ----- Notlar (Araçlar > Kişisel > Notlar) -----
   List<MemoItem> memos = [];
   List<String> memoTags = []; // etiket / klasör adları
+  Set<String> memoHomeTags = {}; // ana ekranda kendi bölümü olan etiketler
+  List<ImpDate> impDates = []; // kişisel önemli günler
+  List<String> impGroups = []; // önemli gün başlıkları
+
+  void impSave(ImpDate x) {
+    if (x.nid == 0) x.nid = newNid();
+    final i = impDates.indexWhere((e) => e.id == x.id);
+    if (i >= 0) {
+      impDates[i] = x;
+    } else {
+      impDates.add(x);
+    }
+    if (x.group.isNotEmpty && !impGroups.contains(x.group)) impGroups.add(x.group);
+    _commit();
+  }
+
+  void impDelete(String id) {
+    impDates.removeWhere((e) => e.id == id);
+    _commit();
+  }
+
+  void impRestore(ImpDate x) {
+    if (impDates.any((e) => e.id == x.id)) return;
+    impDates.add(x);
+    _commit();
+  }
+
+  void setMemoHomeTag(String tag, bool on) {
+    if (on) {
+      memoHomeTags.add(tag);
+    } else {
+      memoHomeTags.remove(tag);
+    }
+    _commit();
+  }
+
+  /// Bir kez yapılan taşıma (1.25.46): eski Yapılacaklar -> "Eski yapılacaklar" listesi;
+  /// tekrarlı (tarihli) hatırlatıcılar -> Önemli günler. Eski veriler silinmez.
+  /// Taşınan tekrarlı hatırlatıcıların bildirimini [onMovedReminder] iptal eder.
+  void migrate46(void Function(Reminder r) onMovedReminder) {
+    if (pBool('mig46', false)) return;
+    prof['mig46'] = true;
+    if (todos.isNotEmpty && !memos.any((m) => m.title == 'Eski yapılacaklar')) {
+      final l = List<Todo>.of(todos)..sort((a, b) => a.day.compareTo(b.day));
+      memos.add(MemoItem(newId(),
+          title: 'Eski yapılacaklar',
+          tag: 'Eski',
+          isList: true,
+          checks: [for (final t in l) MemoCheck(t.day.isEmpty ? t.text : '${t.text} (${t.day})', t.done)]));
+      if (!memoTags.contains('Eski')) memoTags.add('Eski');
+    }
+    for (final r in reminders) {
+      if (r.kind != 'repeat' || r.startMs <= 0) continue;
+      final unit = r.unit.isEmpty ? 'y' : r.unit;
+      impDates.add(ImpDate(newId(),
+          group: 'Hatırlatıcılar',
+          title: r.text,
+          dateMs: r.startMs,
+          rep: r.rep < 1 ? 1 : r.rep,
+          unit: unit,
+          leads: r.early > 0 ? [r.early, 0] : [0],
+          nid: newNid()));
+      r.enabled = false;
+      onMovedReminder(r);
+    }
+    if (impDates.isNotEmpty && !impGroups.contains('Hatırlatıcılar') && impDates.any((x) => x.group == 'Hatırlatıcılar')) {
+      impGroups.add('Hatırlatıcılar');
+    }
+    _commit();
+  }
 
   /// Notlar: sabitlenenler önde, sonra son değişen önde
   List<MemoItem> memosSorted([String tag = '']) {

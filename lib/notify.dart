@@ -335,7 +335,7 @@ class Notifier {
         if (d.remind && !d.done) await syncDebt(d);
       }
       for (final m in store.memos) {
-        if (m.nid != 0 && m.remindMs > 0) await syncMemo(m);
+        if ((m.nid != 0 && m.remindMs > 0) || m.checks.any((c) => c.nid != 0)) await syncMemo(m);
       }
       await syncHolidays();
       await syncPrayer(prayerTimesNow());
@@ -401,7 +401,29 @@ class Notifier {
   }
 
   /// Not hatırlatması: nid*100 numarasıyla tek bildirim
+  /// Yapılacak maddelerinin alarmları (madde başına nid*100)
+  static Future<void> syncMemoChecks(MemoItem m) async {
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final c in m.checks) {
+        if (c.nid == 0) continue;
+        await cancelOnce(c.nid * 100);
+        if (c.rm > now && !c.d && c.t.trim().isNotEmpty) {
+          await scheduleOnce(c.nid * 100, c.t.trim(),
+              DateTime.fromMillisecondsSinceEpoch(c.rm));
+        }
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> cancelMemoChecks(MemoItem m) async {
+    for (final c in m.checks) {
+      if (c.nid != 0) await cancelOnce(c.nid * 100);
+    }
+  }
+
   static Future<void> syncMemo(MemoItem m) async {
+    await syncMemoChecks(m);
     try {
       await cancelOnce(m.nid * 100);
       if (m.nid == 0 || m.remindMs <= DateTime.now().millisecondsSinceEpoch) return;

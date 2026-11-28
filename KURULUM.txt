@@ -1,11 +1,20 @@
-DAILY ROUTINE v1.25.45 - TAM PAKET
+DAILY ROUTINE v1.25.46 - TAM PAKET
 
 Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml.
 1) Zipi çıkar. GitHub'da "gunluk" reposunun ANA sayfasında: Add file > Upload files.
 2) Çıkan klasörlerin ve dosyaların HEPSİNİ (.github, assets, lib, debug.keystore, pubspec.yaml) sürükle-bırak > Commit changes.
-   (Degisenler: build.yml (widget'lar), kisisel (yeni), widget, home, tools, data, diary, layoutpage, about, strings, version.), holidays (yeni), data, tools, home, tips, diary, reminders, notify, layoutpage, about, strings, version.)
+   (Degisenler: build.yml (widget listesi), memo, holidays, kisisel, data, home, tools, widget, notify, diary, about, strings, version.), kisisel (yeni), widget, home, tools, data, diary, layoutpage, about, strings, version.), holidays (yeni), data, tools, home, tips, diary, reminders, notify, layoutpage, about, strings, version.)
 3) Actions > yeşil tik > Artifacts > gunluk-apk indir, telefona kur (veriler kalır).
 Derleme hatası olursa Actions'taki kırmızı satırları gönder.
+
+v1.25.46 yenilikleri:
+- Yapılacaklar artık Notlar içinde: + ile Metin notu ya da Yapılacak listesi eklenir; maddelerin yanında tik ve isteğe bağlı alarm vardır. Kartlara dokununca pop-up açılır.
+- Ev, İş gibi etiketlerle ayrı yapılacak listeleri; istediğin not ya da etiketi ana ekrana kendi bölümü olarak ekleyebilirsin.
+- Önemli günler artık kişisel tarihlerini de tutar: doğum günü, kasko, muayene, bakım. Başlıklarla gruplanır, tekrar ve 'ne zaman haber verilsin' seçilir.
+- Rutinler sayfası ana ekrandaki gibi işaretlenebilir. Ayrı Hatırlatıcı ve Yapılacaklar araçları kalktı; eski veriler korunur (eski hatırlatıcılar Önemli günler > ⋮ menüsünde).
+- Eski Yapılacaklar 'Eski yapılacaklar' listesine, tarihli tekrarlı hatırlatıcılar Önemli günler'e taşındı.
+- GitHub'da DEGISIKLIK VAR ama kucuk: build.yml degismedi (widget kodu ayni). Tum dosyalari TEK commit ile yukle.
+
 
 v1.25.45 yenilikleri:
 - Ana ekranda varsayılan olarak yalnız Rutinler görünür. Yapılacaklar, Günlük, Hatırlatıcı ve Notlar isteğe bağlı eklenir; sola çekince kalıcı gizlenir.

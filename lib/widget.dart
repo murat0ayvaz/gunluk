@@ -117,12 +117,18 @@ class WidgetSvc {
     out.add(['h', '${tx('Rutinler')} $met/$total', false]);
     if (rows.isEmpty) out.add(['r', tx('Bugün için rutin yok'), false]);
     out.addAll(rows);
-    final todos = store.todosFor(date);
-    final open = todos.where((t) => !t.done).length;
-    out.add(['h', '${tx('Yapılacaklar')}${open > 0 ? ' $open' : ''}', false]);
-    if (todos.isEmpty) out.add(['t', tx('Bugün için yapılacak yok'), false]);
-    for (final t in todos.take(40)) {
-      out.add(['t', t.text, t.done]);
+    // Yapılacaklar: Notlar içindeki yapılacak listelerinin tamamlanmamış maddeleri
+    final open = <String>[];
+    for (final m in store.memosSorted()) {
+      if (!m.isList) continue;
+      for (final c in m.checks) {
+        if (!c.d && c.t.trim().isNotEmpty) open.add(c.t.trim());
+      }
+    }
+    out.add(['h', '${tx('Yapılacaklar')}${open.isNotEmpty ? ' ${open.length}' : ''}', false]);
+    if (open.isEmpty) out.add(['t', tx('Yapılacak yok'), false]);
+    for (final t in open.take(40)) {
+      out.add(['t', t, false]);
     }
     return out;
   }

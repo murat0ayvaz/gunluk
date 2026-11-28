@@ -71,11 +71,89 @@ String memoDateText(int ms) {
   return '${d.day} ${monName(d.month)}, ${d.year}';
 }
 
-Future<void> openMemoEditor(BuildContext context, [MemoItem? m]) async {
+Future<void> openMemoEditor(BuildContext context, [MemoItem? m, bool list = false]) async {
   await _ensureDir();
   if (!context.mounted) return;
   await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => MemoEditor(item: m)));
+      .push(MaterialPageRoute<void>(builder: (_) => MemoEditor(item: m, startList: list)));
+}
+
+/// + düğmesi: ne eklenecek (metin notu / yapılacak listesi)
+Future<void> addMemoChooser(BuildContext context) async {
+  final p = palOf(context);
+  final pick = await showModalBottomSheet<int>(
+    context: context,
+    backgroundColor: p.card,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.sticky_note_2_outlined),
+          title: Text(tx('Metin notu')),
+          onTap: () => Navigator.pop(ctx, 0),
+        ),
+        ListTile(
+          leading: const Icon(Icons.checklist_rounded),
+          title: Text(tx('Yapılacak listesi')),
+          subtitle: Text(tx('Tikli maddeler, isteğe bağlı alarm')),
+          onTap: () => Navigator.pop(ctx, 1),
+        ),
+      ]),
+    ),
+  );
+  if (pick == null || !context.mounted) return;
+  await openMemoEditor(context, null, pick == 1);
+}
+
+/// Yapılacak listesi: dokununca açılan pencere (maddeler orada işaretlenir)
+Future<void> showMemoListPopup(BuildContext context, MemoItem m) async {
+  final p = palOf(context);
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => AlertDialog(
+        backgroundColor: p.card,
+        title: Text(memoTitleOf(m)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final c in m.checks)
+                if (c.t.trim().isNotEmpty)
+                  CheckboxListTile(
+                    dense: true,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    value: c.d,
+                    title: Text(c.t,
+                        style: TextStyle(
+                            color: c.d ? p.soft : p.ink,
+                            decoration: c.d ? TextDecoration.lineThrough : null)),
+                    secondary: c.rm > 0
+                        ? Icon(Icons.alarm_rounded, size: 18, color: p.soft)
+                        : null,
+                    onChanged: (v) {
+                      c.d = v ?? false;
+                      store.memoSave(m);
+                      Notifier.syncMemoChecks(m);
+                      setS(() {});
+                    },
+                  ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                openMemoEditor(context, m);
+              },
+              child: Text(tx('Düzenle'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Kapat'))),
+        ],
+      ),
+    ),
+  );
 }
 
 void _syncMemoRemind(MemoItem m) {
@@ -94,6 +172,7 @@ class MemoPage extends StatefulWidget {
 
 class _MemoPageState extends State<MemoPage> {
   String _tag = '';
+  String _kind = ''; // '' hepsi, note, list
   String _q = '';
   bool _search = false;
 
@@ -199,7 +278,7 @@ class _MemoPageState extends State<MemoPage> {
   Widget _card(Pal p, MemoItem m) {
     final prev = memoPreviewOf(m);
     return GestureDetector(
-      onTap: () => openMemoEditor(context, m),
+      onTap: () => m.isList ? showMemoListPopup(context, m) : openMemoEditor(context, m),
       onLongPress: () => _menu(m),
       child: Container(
         clipBehavior: Clip.antiAlias,
@@ -244,7 +323,13 @@ class _MemoPageState extends State<MemoPage> {
                         padding: const EdgeInsets.only(right: 4),
                         child: Icon(Icons.label_outline_rounded, size: 14, color: p.soft),
                       ),
-                    if (m.remindMs > 0)
+                    if (m.isList && m.checks.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Text('${m.checks.where((c) => c.d).length}/${m.checks.length}',
+                            style: TextStyle(color: p.soft, fontSize: 12)),
+                      ),
+                    if (m.checks.any((c) => c.rm > 0) || m.remindMs > 0)
                       Padding(
                         padding: const EdgeInsets.only(right: 4),
                         child: Icon(Icons.notifications_active_outlined, size: 14, color: p.soft),
@@ -300,11 +385,56 @@ class _MemoPageState extends State<MemoPage> {
               onSelected: (_) => setState(() => _tag = ''),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              avatar: const Icon(Icons.sticky_note_2_outlined, size: 16),
+              label: Text(tx('Notlar')),
+              selected: _kind == 'note',
+              onSelected: (v) => setState(() => _kind = v ? 'note' : ''),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              avatar: const Icon(Icons.checklist_rounded, size: 16),
+              label: Text(tx('Yapılacaklar')),
+              selected: _kind == 'list',
+              onSelected: (v) => setState(() => _kind = v ? 'list' : ''),
+            ),
+          ),
           for (final t in store.memoTags)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
                 onLongPress: () async {
+                  final act = await showModalBottomSheet<int>(
+                    context: context,
+                    backgroundColor: p.card,
+                    builder: (ctx) => SafeArea(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        ListTile(
+                          leading: Icon(store.memoHomeTags.contains(t)
+                              ? Icons.home_outlined
+                              : Icons.home_rounded),
+                          title: Text(store.memoHomeTags.contains(t)
+                              ? tx('Ana ekrandan kaldır')
+                              : tx('Ana ekrana ekle')),
+                          onTap: () => Navigator.pop(ctx, 0),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.delete_outline_rounded),
+                          title: Text(tx('Etiketi sil')),
+                          onTap: () => Navigator.pop(ctx, 1),
+                        ),
+                      ]),
+                    ),
+                  );
+                  if (act == 0) {
+                    store.setMemoHomeTag(t, !store.memoHomeTags.contains(t));
+                    return;
+                  }
+                  if (act != 1) return;
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
@@ -352,6 +482,8 @@ class _MemoPageState extends State<MemoPage> {
       listenable: store,
       builder: (context, _) {
         var list = store.memosSorted(_tag);
+        if (_kind == 'note') list = [for (final x in list) if (!x.isList) x];
+        if (_kind == 'list') list = [for (final x in list) if (x.isList) x];
         final q = _q.trim().toLowerCase();
         if (q.isNotEmpty) {
           list = [
@@ -396,7 +528,7 @@ class _MemoPageState extends State<MemoPage> {
             ],
           ),
           floatingActionButton: FloatingActionButton(
-            onPressed: () => openMemoEditor(context),
+            onPressed: () => addMemoChooser(context),
             child: const Icon(Icons.add_rounded),
           ),
           body: Column(
@@ -438,18 +570,21 @@ class _MemoPageState extends State<MemoPage> {
 // ---------------------------------------------------------------
 class MemoEditor extends StatefulWidget {
   final MemoItem? item;
-  const MemoEditor({super.key, this.item});
+  final bool startList;
+  const MemoEditor({super.key, this.item, this.startList = false});
 
   @override
   State<MemoEditor> createState() => _MemoEditorState();
 }
 
 class _MemoEditorState extends State<MemoEditor> {
-  late final MemoItem m = widget.item ?? MemoItem(store.newId());
+  late final MemoItem m = widget.item ?? MemoItem(store.newId(), isList: widget.startList);
   late final TextEditingController _title = TextEditingController(text: m.title);
   late final TextEditingController _text = TextEditingController(text: m.text);
   final List<TextEditingController> _cc = [];
   final List<bool> _cd = [];
+  final List<int> _cr = []; // madde alarm zamanı
+  final List<int> _cn = []; // madde alarm numarası
   Timer? _t;
 
   @override
@@ -458,6 +593,8 @@ class _MemoEditorState extends State<MemoEditor> {
     for (final c in m.checks) {
       _cc.add(TextEditingController(text: c.t));
       _cd.add(c.d);
+      _cr.add(c.rm);
+      _cn.add(c.nid);
     }
     if (m.isList && _cc.isEmpty) _addRow('');
   }
@@ -469,7 +606,8 @@ class _MemoEditorState extends State<MemoEditor> {
       m.title = _title.text;
       m.text = _text.text;
       m.checks = [
-        for (var i = 0; i < _cc.length; i++) MemoCheck(_cc[i].text, _cd[i])
+        for (var i = 0; i < _cc.length; i++)
+          MemoCheck(_cc[i].text, _cd[i], rm: _cr[i], nid: _cn[i])
       ];
       // kapanma sırasında dinleyicileri tetiklememek için bir sonraki döngüde kaydet
       Future.microtask(() {
@@ -488,6 +626,30 @@ class _MemoEditorState extends State<MemoEditor> {
   void _addRow(String t) {
     _cc.add(TextEditingController(text: t));
     _cd.add(false);
+    _cr.add(0);
+    _cn.add(0);
+  }
+
+  /// Maddeye alarm: tarih ve saat seçilir; geçmiş seçilemez
+  Future<void> _rowAlarm(int i) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _cr[i] > now.millisecondsSinceEpoch
+          ? DateTime.fromMillisecondsSinceEpoch(_cr[i])
+          : now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (d == null || !mounted) return;
+    final t = await showTimePicker(
+        context: context, initialTime: TimeOfDay(hour: now.hour, minute: now.minute));
+    if (t == null) return;
+    setState(() {
+      _cr[i] = DateTime(d.year, d.month, d.day, t.hour, t.minute).millisecondsSinceEpoch;
+      if (_cn[i] == 0) _cn[i] = store.newNid();
+    });
+    _changed();
   }
 
   void _changed() {
@@ -500,7 +662,8 @@ class _MemoEditorState extends State<MemoEditor> {
     m.title = _title.text;
     m.text = _text.text;
     m.checks = [
-      for (var i = 0; i < _cc.length; i++) MemoCheck(_cc[i].text, _cd[i])
+      for (var i = 0; i < _cc.length; i++)
+        MemoCheck(_cc[i].text, _cd[i], rm: _cr[i], nid: _cn[i])
     ];
     store.memoSave(m);
     _syncMemoRemind(m);
@@ -515,6 +678,8 @@ class _MemoEditorState extends State<MemoEditor> {
         }
         _cc.clear();
         _cd.clear();
+        _cr.clear();
+        _cn.clear();
         for (final l in _text.text.split('\n')) {
           if (l.trim().isNotEmpty) _addRow(l.trim());
         }
@@ -625,6 +790,7 @@ class _MemoEditorState extends State<MemoEditor> {
     // düzenleyici kapanırken _flush yeniden kaydetmesin
     store.memoDelete(m.id);
     Notifier.cancelOnce(m.nid * 100);
+    Notifier.cancelMemoChecks(m);
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     _deleted = true;
@@ -687,20 +853,20 @@ class _MemoEditorState extends State<MemoEditor> {
               icon: const Icon(Icons.image_outlined),
               onPressed: _addImages,
             ),
-            IconButton(
-              tooltip: tx('Hatırlatma'),
-              icon: Icon(m.remindMs > 0
-                  ? Icons.notifications_active_rounded
-                  : Icons.notifications_none_rounded),
-              onPressed: _remind,
-            ),
             PopupMenuButton<int>(
               onSelected: (v) {
                 if (v == 0) _tag();
                 if (v == 1) _delete();
+                if (v == 2) {
+                  setState(() => m.home = !m.home);
+                  _changed();
+                }
               },
               itemBuilder: (_) => [
                 PopupMenuItem(value: 0, child: Text(tx('Etiket'))),
+                PopupMenuItem(
+                    value: 2,
+                    child: Text(m.home ? tx('Ana ekrandan kaldır') : tx('Ana ekrana ekle'))),
                 PopupMenuItem(value: 1, child: Text(tx('Sil'))),
               ],
             ),
@@ -812,12 +978,28 @@ class _MemoEditorState extends State<MemoEditor> {
                       decoration: const InputDecoration(border: InputBorder.none),
                     ),
                   ),
+                  if (_cr[i] > DateTime.now().millisecondsSinceEpoch)
+                    Text(
+                        '${DateTime.fromMillisecondsSinceEpoch(_cr[i]).day}.${DateTime.fromMillisecondsSinceEpoch(_cr[i]).month} ${two(DateTime.fromMillisecondsSinceEpoch(_cr[i]).hour)}:${two(DateTime.fromMillisecondsSinceEpoch(_cr[i]).minute)}',
+                        style: TextStyle(color: p.accent, fontSize: 12)),
+                  IconButton(
+                    icon: Icon(
+                        _cr[i] > DateTime.now().millisecondsSinceEpoch
+                            ? Icons.alarm_on_rounded
+                            : Icons.alarm_add_outlined,
+                        size: 20,
+                        color: _cr[i] > 0 ? p.accent : p.soft),
+                    onPressed: () => _rowAlarm(i),
+                  ),
                   IconButton(
                     icon: Icon(Icons.close_rounded, size: 18, color: p.soft),
                     onPressed: () {
                       setState(() {
+                        if (_cn[i] != 0) Notifier.cancelOnce(_cn[i] * 100);
                         _cc.removeAt(i).dispose();
                         _cd.removeAt(i);
+                        _cr.removeAt(i);
+                        _cn.removeAt(i);
                         if (_cc.isEmpty) _addRow('');
                       });
                       _changed();
@@ -1087,5 +1269,110 @@ Future<void> importMemos(BuildContext context) async {
             : tx('Aktarılacak not bulunamadı.'))));
   } catch (e) {
     m.showSnackBar(SnackBar(content: Text(tx('İçe aktarılamadı: {0}', ['$e']))));
+  }
+}
+
+// ---------------------------------------------------------------
+// ANA EKRAN: tek bir not / yapılacak listesi bölümü (maddeler işaretlenebilir)
+// ---------------------------------------------------------------
+class MemoNoteHome extends StatelessWidget {
+  final String id;
+  const MemoNoteHome({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final m = store.memoById(id);
+        if (m == null) return const SizedBox.shrink();
+        if (!m.isList) {
+          return InkWell(
+            onTap: () => openMemoEditor(context, m),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Text(m.text.trim().isEmpty ? memoTitleOf(m) : m.text.trim(),
+                  maxLines: 8,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.ink, height: 1.35)),
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+          child: Column(children: [
+            for (final c in m.checks)
+              if (c.t.trim().isNotEmpty)
+                CheckboxListTile(
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: c.d,
+                  title: Text(c.t,
+                      style: TextStyle(
+                          color: c.d ? p.soft : p.ink,
+                          decoration: c.d ? TextDecoration.lineThrough : null)),
+                  secondary: c.rm > 0
+                      ? Icon(Icons.alarm_rounded, size: 18, color: p.soft)
+                      : null,
+                  onChanged: (v) {
+                    c.d = v ?? false;
+                    store.memoSave(m);
+                    Notifier.syncMemoChecks(m);
+                  },
+                ),
+            TextButton(
+              onPressed: () => openMemoEditor(context, m),
+              child: Text(tx('Düzenle')),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// Ana ekran: bir etiketin tüm notları (listeler "3/5" ile)
+class MemoTagHome extends StatelessWidget {
+  final String tag;
+  const MemoTagHome({super.key, required this.tag});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final l = store.memosSorted(tag);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+          child: Column(children: [
+            if (l.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(tx('Bu etikette not yok.'), style: TextStyle(color: p.soft)),
+              ),
+            for (final m in l)
+              ListTile(
+                dense: true,
+                leading: Icon(
+                    m.isList ? Icons.checklist_rounded : Icons.sticky_note_2_outlined,
+                    color: p.soft),
+                title: Text(memoTitleOf(m),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
+                trailing: m.isList && m.checks.isNotEmpty
+                    ? Text('${m.checks.where((c) => c.d).length}/${m.checks.length}',
+                        style: TextStyle(color: p.soft))
+                    : null,
+                onTap: () => m.isList
+                    ? showMemoListPopup(context, m)
+                    : openMemoEditor(context, m),
+              ),
+          ]),
+        );
+      },
+    );
   }
 }
