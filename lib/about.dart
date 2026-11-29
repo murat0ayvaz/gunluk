@@ -10,6 +10,7 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Hava ve imsak widget damlaları gerçekçi hâle geldi ve widget büyüyünce bozulmaz. Yazılar daha beyaz ve net, saatlik şerit ile imsak kutuları kesilmez.'),
       tx('Hava ve imsak widget\'ı yenilendi: arka plan anlık havaya göre değişir (yağmurda cam damlaları, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte kompakt Anlık ve Günlük bölümleri, altında saatlik şerit, namaz şeridi ve \'İkindiye … kaldı\' satırı var.'),
       tx('Saatlik şeritte gün değişen saatin üstünde "Yarın" etiketi çıkar. Oklar 2-3 saat birden kaydırır, baştaki/sondaki ok sönük olur. Şeride dokununca uygulama açılır.'),
       tx('Uygulamadaki hava kartında üst satır "en yüksek, en düşük, yağış" ve yağış özetini birlikte gösterir, sığmazsa kendiliğinden kayar; alttaki ayrı satır kalktı.'),

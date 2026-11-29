@@ -259,6 +259,9 @@ class WidgetSvc {
     final dsc = code == null ? '' : wxText(code);
     var sub = sum;
     if (dsc.isNotEmpty && sum.startsWith('$dsc, ')) sub = sum.substring(dsc.length + 2);
+    // "yağış yok. En yakın yağış ..." uzun olduğundan yalnız ilk cümle ("yağış yok") kalır
+    final dot = sub.indexOf('. ');
+    if (dot > 0) sub = sub.substring(0, dot);
     return {
       'wxa_sub': _cap(sub),
       'wxa_lab': tx('Anlık'),

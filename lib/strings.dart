@@ -83,6 +83,8 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Hava ve imsak widget damlaları gerçekçi hâle geldi ve widget büyüyünce bozulmaz. Yazılar daha beyaz ve net, saatlik şerit ile imsak kutuları kesilmez.':
+      'The Weather and prayer widget drops look more realistic and no longer distort when the widget is resized. Texts are whiter and clearer; the hourly strip and prayer boxes are no longer cut off.',
   'Anlık':
       'Now',
   'Konum':

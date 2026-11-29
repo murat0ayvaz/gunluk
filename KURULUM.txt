@@ -1,4 +1,4 @@
-DAILY ROUTINE v1.25.48 - TAM PAKET
+DAILY ROUTINE v1.25.49 - TAM PAKET
 
 Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml.
 1) Zipi çıkar. GitHub'da "gunluk" reposunun ANA sayfasında: Add file > Upload files.
@@ -6,6 +6,13 @@ Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml
    (Degisenler: build.yml (widget'lar), widget, weather, wxdetail, ambient, settings, about, strings, version. Eskiler: build.yml (widget listesi), memo, holidays, kisisel, data, home, tools, widget, notify, diary, about, strings, version.), kisisel (yeni), widget, home, tools, data, diary, layoutpage, about, strings, version.), holidays (yeni), data, tools, home, tips, diary, reminders, notify, layoutpage, about, strings, version.)
 3) Actions > yeşil tik > Artifacts > gunluk-apk indir, telefona kur (veriler kalır).
 Derleme hatası olursa Actions'taki kırmızı satırları gönder.
+
+v1.25.49 duzeltmeleri (1.25.48 uzerine):
+- Hava ve imsak widget'i: yagmur damlalari gercek cam damlasi gorunumunde ve resim olarak tekrar eder; widget buyuyunce bozulmaz.
+- Yazilar saf beyaz, golge guclu, zemin bir ton koyu. Saatlik serit ve imsak kutulari artik kesilmez (sabit asgari yukseklik, yazilar dp).
+- Anlik'in alt satiri kisa: "18'de yagmur %58" ya da "Yagis yok".
+- GitHub'da DEGISIKLIK VAR: build.yml degisti (damla resmi ve yerlesim). ONCE build.yml'yi yapistir, SONRA tum dosyalari TEK commit ile yukle.
+
 
 v1.25.48 duzeltmeleri (1.25.47 uzerine):
 - Hava ve imsak widget'i: yagmur efekti cam uzerindeki irili ufakli, kenari parlak damlalara cevrildi (acik gri zemin).
