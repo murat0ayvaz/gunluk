@@ -3766,6 +3766,20 @@ class AppStore extends ChangeNotifier {
   double? pNum(String k) => (prof[k] as num?)?.toDouble();
   String pStr(String k, [String d = '']) => (prof[k] ?? d).toString();
   bool pBool(String k, bool d) => prof[k] is bool ? prof[k] as bool : d;
+  // ---- Ana ekran kısayolları (araç sayfalarındaki raptiye) ----
+  static const kDefaultShortcuts = ['routinetool', 'memo', 'diarytool', 'holidays', 'wx'];
+  List<String> get homeShortcuts {
+    if (!prof.containsKey('hsc')) return List.of(kDefaultShortcuts);
+    final s = pStr('hsc');
+    return s.isEmpty ? <String>[] : s.split(',');
+  }
+  bool shortcutOn(String id) => homeShortcuts.contains(id);
+  void setShortcut(String id, bool on) {
+    final l = homeShortcuts..remove(id);
+    if (on) l.add(id);
+    setProf('hsc', l.join(','));
+  }
+
   void setProf(String k, dynamic v) {
     if (v == null) {
       prof.remove(k);
@@ -3786,7 +3800,7 @@ class AppStore extends ChangeNotifier {
   /// Bölüm ana ekranda gösteriliyor mu (Notlar varsayılan kapalı; diğerleri açık)
   bool homeOn(String id) {
     if (id == 'memo') return pBool('memohome', false);
-    if (id == 'routine') return !pBool('hoff_routine', false);
+    if (id == 'routine') return pBool('hon_routine', false); // 1.25.51: Rutinler satırı artık varsayılan kapalı (kısayol var)
     // Yapılacaklar, Günlük, Hatırlatıcı: varsayılan kapalı (ana ekranda yalnız Rutinler); anahtarla eklenir
     return pBool('hon_$id', false);
   }

@@ -117,10 +117,10 @@ List<_ToolInfo> _allTools() => [
           group: 'time'),
       _ToolInfo('wx', Icons.wb_sunny_outlined, tx('Hava durumu'),
           const Color(0xFF3E9FD6), () => const WxDetailPage(),
-          group: 'weather'),
+          group: 'health'),
       _ToolInfo('wallet', Icons.account_balance_wallet_rounded, tx('Cüzdan'),
           const Color(0xFF2E9E6B), () => const WalletPage(),
-          group: 'para'),
+          group: 'kisisel'),
       _ToolInfo('routinetool', Icons.checklist_rounded, tx('Rutinler'),
           const Color(0xFF4F8EF7), () => const RoutinesPage(),
           group: 'kisisel'),
@@ -138,9 +138,62 @@ List<_ToolInfo> _allTools() => [
 /// Bir aracın sayfası (rutine bağlamak için); araç yoksa null
 Widget? toolPageOf(String id) {
   for (final t in _allTools()) {
-    if (t.id == id) return t.page();
+    if (t.id == id) return ToolScope(id: t.id, child: t.page());
   }
   return null;
+}
+
+/// Ana ekran kısayolları: kullanıcının raptiyelediği araçlar (kimlik, ad, simge, renk)
+List<(String, String, IconData, Color)> homeShortcutList() {
+  final all = {for (final t in _allTools()) t.id: t};
+  return [
+    for (final id in store.homeShortcuts)
+      if (all[id] != null &&
+          !store.hiddenTools.contains(id) &&
+          !(id == 'wallet' && store.appHidden('wallet')))
+        (id, all[id]!.name, all[id]!.icon, all[id]!.tone)
+  ];
+}
+
+/// Açılan araç sayfasının kimliğini aşağıya taşır (raptiye düğmesi buradan okur)
+class ToolScope extends InheritedWidget {
+  final String id;
+  const ToolScope({super.key, required this.id, required super.child});
+  static String? idOf(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<ToolScope>()?.id;
+  @override
+  bool updateShouldNotify(ToolScope o) => o.id != id;
+}
+
+/// Araç sayfasının üst çubuğundaki raptiye: ana ekrana kısayol ekler / kaldırır
+class ToolPin extends StatelessWidget {
+  const ToolPin({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final id = ToolScope.idOf(context);
+    if (id == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: store,
+      builder: (ctx, _) {
+        final on = store.shortcutOn(id);
+        return IconButton(
+          tooltip: tx('Ana ekrana kısayol'),
+          icon: Icon(on ? Icons.push_pin_rounded : Icons.push_pin_outlined),
+          onPressed: () {
+            store.setShortcut(id, !on);
+            final m = ScaffoldMessenger.of(ctx);
+            m.hideCurrentSnackBar();
+            m.showSnackBar(SnackBar(
+              content: Text(on
+                  ? tx('Ana ekrandan kaldırıldı')
+                  : tx('Ana ekrana eklendi')),
+              duration: const Duration(milliseconds: 1400),
+            ));
+          },
+        );
+      },
+    );
+  }
 }
 
 /// Ayarlar'daki araç seçimi için: (kimlik, ad, simge, renk)
@@ -201,10 +254,16 @@ class ToolsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Builder(
-        builder: (ctx) => IconButton(
-          tooltip: tx('Araçlar'),
-          onPressed: () => Scaffold.of(ctx).openEndDrawer(),
-          icon: const Icon(Icons.handyman_outlined),
+        builder: (ctx) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ToolPin(),
+            IconButton(
+              tooltip: tx('Araçlar'),
+              onPressed: () => Scaffold.of(ctx).openEndDrawer(),
+              icon: const Icon(Icons.handyman_outlined),
+            ),
+          ],
         ),
       );
 }
@@ -225,9 +284,9 @@ class _ToolsDrawerState extends State<ToolsDrawer> {
     final nav = Navigator.of(context);
     nav.pop(); // menüyü kapat
     if (widget.replace) {
-      nav.pushReplacement(_route(t.page()));
+      nav.pushReplacement(_route(ToolScope(id: t.id, child: t.page())));
     } else {
-      nav.push(_route(t.page()));
+      nav.push(_route(ToolScope(id: t.id, child: t.page())));
     }
   }
 

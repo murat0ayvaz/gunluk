@@ -764,13 +764,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               dynSec('mt_$tg', Icons.label_outline_rounded, tg, MemoTagHome(tag: tg),
                   () => store.setMemoHomeTag(tg, false)),
         ];
+        // Kısayol ızgarası (araç sayfalarındaki raptiyeyle eklenenler); klavyeli bölüm açıkken gizlenir
+        final gridOn = !_openSec.any(
+            (k) => k == 'routine' || k == 'todo' || k == 'note' || k == 'rem' || k == 'memo');
         final children = <Widget>[
+          if (gridOn)
+            _ShortcutGrid(
+              badges: {'routinetool': '$routinesMet/$routinesTotal'},
+              onAdd: store.appHidden('tools')
+                  ? null
+                  : () => _scaffoldKey.currentState?.openEndDrawer(),
+            ),
           for (final id in store.secOrder) ...[
             if (secW[id] != null) secW[id]!,
             if (id == 'memo') ...memoDyn,
           ],
         ];
-        final emptyList = !secW.containsKey('routine') && !secW.containsKey('other');
+        final emptyList = !gridOn && !secW.containsKey('routine') && !secW.containsKey('other');
 
         final bodyColumn = Column(
           children: [
@@ -994,7 +1004,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     !_hidden.contains('er') &&
                     store.pBool('erOn', true) &&
                     date == dKey(DateTime.now()))
-                ? EntryLine(onTap: () => setState(() => _openSec.add('routine')))
+                ? EntryLine(onTap: () {
+                    if (store.homeOn('routine')) {
+                      setState(() => _openSec.add('routine'));
+                    } else {
+                      final pg = toolPageOf('routinetool');
+                      if (pg != null) Navigator.of(context).push(slideFromRight(pg));
+                    }
+                  })
                 : null;
             final bkLine = (!kbSection &&
                     !_hidden.contains('bk') &&
@@ -1764,6 +1781,122 @@ class _FreeRowTile extends StatelessWidget {
           },
           child: FxShine(radius: 14, phase: index, child: content),
         ),
+      ),
+    );
+  }
+}
+
+
+/// Ana ekran kısayolları: yuvarlak köşeli kare simgeler. Araç sayfasındaki raptiyeyle eklenir.
+class _ShortcutGrid extends StatelessWidget {
+  final Map<String, String> badges;
+  final VoidCallback? onAdd;
+  const _ShortcutGrid({required this.badges, this.onAdd});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final items = homeShortcutList();
+    final tiles = <Widget>[
+      for (final it in items)
+        _tile(
+          context,
+          p,
+          label: it.$2,
+          color: p.tint(it.$4),
+          icon: it.$3,
+          badge: badges[it.$1],
+          onTap: () {
+            final page = toolPageOf(it.$1);
+            if (page != null) {
+              Navigator.of(context).push(slideFromRight(page));
+            }
+          },
+        ),
+      if (onAdd != null)
+        _tile(context, p,
+            label: tx('Ekle'),
+            color: null,
+            icon: Icons.add_rounded,
+            onTap: onAdd!),
+    ];
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 14),
+      child: GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 4,
+        childAspectRatio: 0.82,
+        children: tiles,
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, Pal p,
+      {required String label,
+      required Color? color,
+      required IconData icon,
+      String? badge,
+      required VoidCallback onTap}) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: color ?? p.ink.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(18),
+                  border: color == null
+                      ? Border.all(color: p.soft.withOpacity(0.6), width: 1.4)
+                      : null,
+                  boxShadow: color == null
+                      ? null
+                      : [
+                          BoxShadow(
+                              color: color.withOpacity(0.28),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3))
+                        ],
+                ),
+                child: Icon(icon,
+                    size: 28, color: color == null ? p.soft : Colors.white),
+              ),
+              if (badge != null && badge.isNotEmpty)
+                Positioned(
+                  top: -5,
+                  right: -8,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFE0643A),
+                        borderRadius: BorderRadius.circular(9)),
+                    child: Text(badge,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, height: 1.15, color: p.ink)),
+        ],
       ),
     );
   }

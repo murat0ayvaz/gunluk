@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tools.dart' show ToolPin;
 import 'ambient.dart';
 import 'data.dart';
 import 'notify.dart';
@@ -354,6 +355,7 @@ class HolidaysPage extends StatelessWidget {
             scrolledUnderElevation: 0,
             title: Text(tx('Önemli günler')),
             actions: [
+              const ToolPin(),
               PopupMenuButton<int>(
                 onSelected: (v) {
                   if (v == 0) {

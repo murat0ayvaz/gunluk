@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ana ekranda yeni kısayol ızgarası: yuvarlak köşeli kare simgeler. Her araç sayfasının üst çubuğundaki raptiyeyle o aracı ana ekrana ekler ya da kaldırırsın (Meditasyon, Su, Namaz dahil hepsi). Rutinler simgesinde 0/14 rozeti var; üstteki Rutinler satırı kalktı.'),
+      tx('Araçlar: Hava durumu "Sağlık ve denge" grubuna, Cüzdan "Kişisel" grubuna taşındı.'),
+      tx('Hava ve imsak widget\'ında sıradaki namaz vakti belirgin halkayla, şu anki saat "Şimdi" yazısı ve halkayla vurgulanır. İmsak kutusu artık kesilmez. Şeritler ~2 dakika dokunulmayınca başa döner.'),
+      tx('Ayarlar sadeleşti: 13 bölüm 7\'ye indi (Profil ve hatırlatma, Ana ekran, Görünüm ve dil, Uygulamalar ve araçlar, Sesli komut, Güvenlik ve yedek, Hakkında). Hiçbir ayar silinmedi, sadece yerleri birleşti.'),
+      tx('İpucu ve soz kartlarında da gizle artık diğer satırlardaki gibi sola kaydırınca sağ tarafta çıkar; sağa kaydırınca yenisi gelir.'),
       tx('Hava ve imsak widget damlaları gerçekçi hâle geldi ve widget büyüyünce bozulmaz. Yazılar daha beyaz ve net, saatlik şerit ile imsak kutuları kesilmez.'),
       tx('Hava ve imsak widget\'ı yenilendi: arka plan anlık havaya göre değişir (yağmurda cam damlaları, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte kompakt Anlık ve Günlük bölümleri, altında saatlik şerit, namaz şeridi ve \'İkindiye … kaldı\' satırı var.'),
       tx('Saatlik şeritte gün değişen saatin üstünde "Yarın" etiketi çıkar. Oklar 2-3 saat birden kaydırır, baştaki/sondaki ok sönük olur. Şeride dokununca uygulama açılır.'),

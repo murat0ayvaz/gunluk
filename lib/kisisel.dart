@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tools.dart' show ToolPin;
 import 'ambient.dart';
 import 'data.dart';
 import 'home.dart' show DayRow;
@@ -97,6 +98,7 @@ class RoutinesPage extends StatelessWidget {
             elevation: 0,
             scrolledUnderElevation: 0,
             title: Text('${tx('Rutinler')} $met/${rows.length}'),
+            actions: const [ToolPin()],
           ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 40),

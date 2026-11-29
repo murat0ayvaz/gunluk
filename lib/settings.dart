@@ -109,6 +109,19 @@ class SettingsPage extends StatelessWidget {
         final dark = p.dark;
 
 
+        Widget sub(String s) => Padding(
+              padding: const EdgeInsets.fromLTRB(0, 16, 0, 6),
+              child: Row(children: [
+                Text(s,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                        color: p.accent)),
+                const SizedBox(width: 10),
+                Expanded(child: Divider(height: 1, color: p.line)),
+              ]),
+            );
         Widget sec(String s, List<Widget> kids) => Container(
               margin: const EdgeInsets.only(top: 10),
               decoration: BoxDecoration(
@@ -155,6 +168,25 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => Navigator.of(context)
                       .push(slideFromRight(const ProfilePage())),
                 ),
+              sub(tx('Hatırlatıcılar')),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.verified_user_outlined),
+                title: Text(tx('İzin durumunu kontrol et')),
+                onTap: () => showPermissionStatus(context),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: Text(tx('Deneme bildirimi')),
+                onTap: () => sendTestNotification(context),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.help_outline_rounded),
+                title: Text(tx('Çalışmıyorsa ne yapmalı?')),
+                onTap: () => showReminderHelp(context),
+              ),
               ]),
               sec(tx('Ana ekran'), [
                 const WidgetSetupTile(),
@@ -290,8 +322,144 @@ class SettingsPage extends StatelessWidget {
                     if (v) prayer.ensure();
                   },
                 ),
+              sub(tx('Özlü sözler')),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tx('Ana ekranda özlü söz göster')),
+                value: store.quotesOn,
+                onChanged: store.setQuotesOn,
+              ),
+              if (store.quotesOn) ...[
+                const SizedBox(height: 4),
+                Text(tx('Türler'), style: TextStyle(color: p.soft)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final k in [
+                    ['motivation', tx('Motivasyon')],
+                    ['ayet', tx('Ayet')],
+                    ['hadis', tx('Hadis')],
+                    ['custom', tx('Kendi sözlerim')],
+                  ])
+                    FilterChip(
+                      label: Text(k[1]),
+                      selected: store.quoteKinds.contains(k[0]),
+                      onSelected: (_) => store.toggleQuoteKind(k[0]),
+                    ),
+                ]),
+                const SizedBox(height: 16),
+                Text(tx('Ne sıklıkla değişsin?'),
+                    style: TextStyle(color: p.soft)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final h in [
+                    [0, tx('Her açılışta')],
+                    [1, tx('Saatte bir')],
+                    [3, tx('3 saatte bir')],
+                    [6, tx('6 saatte bir')],
+                    [12, tx('12 saatte bir')],
+                    [24, tx('Günde bir')],
+                  ])
+                    ChoiceChip(
+                      label: Text(h[1] as String),
+                      selected: store.quoteHours == h[0],
+                      onSelected: (_) => store.setQuoteHours(h[0] as int),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.edit_outlined),
+                  title: Text(tx('Kendi sözlerimi yönet')),
+                  trailing: Text('${store.customQuotes.length}',
+                      style: TextStyle(color: p.soft)),
+                  onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const CustomQuotesPage()));
+                  },
+                ),
+                Text(
+                  tx('Ayet ve hadisler kısa meâl / anlam özetleridir; kaynak numaraları baskıya göre değişebilir. Önemli bir yerde kullanmadan önce kaynağından doğrulamanı öneririz.'),
+                  style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
+                ),
+              ],
               ]),
-              sec(tx('Uygulamalar'), [
+              sec(tx('Görünüm ve dil'), [
+              Text(tx('Görünüm'), style: TextStyle(color: p.soft)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                ChoiceChip(
+                  label: Text(tx('Telefona uy')),
+                  selected: store.themeMode == ThemeMode.system,
+                  onSelected: (_) => store.setThemeMode(ThemeMode.system),
+                ),
+                ChoiceChip(
+                  label: Text(tx('Açık')),
+                  selected: store.themeMode == ThemeMode.light,
+                  onSelected: (_) => store.setThemeMode(ThemeMode.light),
+                ),
+                ChoiceChip(
+                  label: Text(tx('Koyu')),
+                  selected: store.themeMode == ThemeMode.dark,
+                  onSelected: (_) => store.setThemeMode(ThemeMode.dark),
+                ),
+              ]),
+              const SizedBox(height: 18),
+              Text(tx('Vurgu rengi'), style: TextStyle(color: p.soft)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < accentColors.length; i++)
+                    GestureDetector(
+                      onTap: () => store.setAccent(i),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: accentFor(i, dark),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: store.accent == i ? p.ink : p.line,
+                                width: store.accent == i ? 2.5 : 1,
+                              ),
+                            ),
+                            child: store.accent == i
+                                ? Icon(Icons.check_rounded, color: p.onAccent)
+                                : null,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(tx(accentNames[i]),
+                              style: TextStyle(fontSize: 11, color: p.soft)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _ColorScale(key: ValueKey(store.accent)),
+              sub(tx('Dil')),
+              Wrap(spacing: 8, children: [
+                ChoiceChip(
+                  label: const Text('Türkçe'),
+                  selected: store.lang == 'tr',
+                  onSelected: (_) => store.setLang('tr'),
+                ),
+                ChoiceChip(
+                  label: const Text('English'),
+                  selected: store.lang == 'en',
+                  onSelected: (_) => store.setLang('en'),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              Text(
+                tx('Kendi eklediğin kategori ve alt kategori adları çevrilmez. Adını değiştirmediğin hazır kategoriler yeni dile çevrilir.'),
+                style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
+              ),
+              ]),
+              sec(tx('Uygulamalar ve araçlar'), [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
@@ -322,6 +490,20 @@ class SettingsPage extends StatelessWidget {
                     title: Text(tx(a.$2)),
                     value: !store.appHidden(a.$1),
                     onChanged: (v) => store.setAppHidden(a.$1, !v),
+                  ),
+              sub(tx('Araçlar')),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(tx('Seçtiklerin Araçlar menüsünde görünür.'),
+                      style: TextStyle(color: p.soft, fontSize: 13)),
+                ),
+                for (final t in toolList())
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(t.$3, color: t.$4),
+                    title: Text(t.$2),
+                    value: !store.hiddenTools.contains(t.$1),
+                    onChanged: (v) => store.setToolHidden(t.$1, !v),
                   ),
               ]),
               sec(tx('Sesli komut'), [
@@ -384,180 +566,7 @@ class SettingsPage extends StatelessWidget {
                   onChanged: store.setVoiceConfirm,
                 ),
               ]),
-              sec(tx('Araçlar'), [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(tx('Seçtiklerin Araçlar menüsünde görünür.'),
-                      style: TextStyle(color: p.soft, fontSize: 13)),
-                ),
-                for (final t in toolList())
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    secondary: Icon(t.$3, color: t.$4),
-                    title: Text(t.$2),
-                    value: !store.hiddenTools.contains(t.$1),
-                    onChanged: (v) => store.setToolHidden(t.$1, !v),
-                  ),
-              ]),
-              sec(tx('Dil'), [
-              Wrap(spacing: 8, children: [
-                ChoiceChip(
-                  label: const Text('Türkçe'),
-                  selected: store.lang == 'tr',
-                  onSelected: (_) => store.setLang('tr'),
-                ),
-                ChoiceChip(
-                  label: const Text('English'),
-                  selected: store.lang == 'en',
-                  onSelected: (_) => store.setLang('en'),
-                ),
-              ]),
-              const SizedBox(height: 8),
-              Text(
-                tx('Kendi eklediğin kategori ve alt kategori adları çevrilmez. Adını değiştirmediğin hazır kategoriler yeni dile çevrilir.'),
-                style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
-              ),
-              ]),
-              sec(tx('Tema'), [
-              Text(tx('Görünüm'), style: TextStyle(color: p.soft)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                ChoiceChip(
-                  label: Text(tx('Telefona uy')),
-                  selected: store.themeMode == ThemeMode.system,
-                  onSelected: (_) => store.setThemeMode(ThemeMode.system),
-                ),
-                ChoiceChip(
-                  label: Text(tx('Açık')),
-                  selected: store.themeMode == ThemeMode.light,
-                  onSelected: (_) => store.setThemeMode(ThemeMode.light),
-                ),
-                ChoiceChip(
-                  label: Text(tx('Koyu')),
-                  selected: store.themeMode == ThemeMode.dark,
-                  onSelected: (_) => store.setThemeMode(ThemeMode.dark),
-                ),
-              ]),
-              const SizedBox(height: 18),
-              Text(tx('Vurgu rengi'), style: TextStyle(color: p.soft)),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  for (var i = 0; i < accentColors.length; i++)
-                    GestureDetector(
-                      onTap: () => store.setAccent(i),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: accentFor(i, dark),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: store.accent == i ? p.ink : p.line,
-                                width: store.accent == i ? 2.5 : 1,
-                              ),
-                            ),
-                            child: store.accent == i
-                                ? Icon(Icons.check_rounded, color: p.onAccent)
-                                : null,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(tx(accentNames[i]),
-                              style: TextStyle(fontSize: 11, color: p.soft)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _ColorScale(key: ValueKey(store.accent)),
-              ]),
-              sec(tx('Özlü sözler'), [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tx('Ana ekranda özlü söz göster')),
-                value: store.quotesOn,
-                onChanged: store.setQuotesOn,
-              ),
-              if (store.quotesOn) ...[
-                const SizedBox(height: 4),
-                Text(tx('Türler'), style: TextStyle(color: p.soft)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  for (final k in [
-                    ['motivation', tx('Motivasyon')],
-                    ['ayet', tx('Ayet')],
-                    ['hadis', tx('Hadis')],
-                    ['custom', tx('Kendi sözlerim')],
-                  ])
-                    FilterChip(
-                      label: Text(k[1]),
-                      selected: store.quoteKinds.contains(k[0]),
-                      onSelected: (_) => store.toggleQuoteKind(k[0]),
-                    ),
-                ]),
-                const SizedBox(height: 16),
-                Text(tx('Ne sıklıkla değişsin?'),
-                    style: TextStyle(color: p.soft)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  for (final h in [
-                    [0, tx('Her açılışta')],
-                    [1, tx('Saatte bir')],
-                    [3, tx('3 saatte bir')],
-                    [6, tx('6 saatte bir')],
-                    [12, tx('12 saatte bir')],
-                    [24, tx('Günde bir')],
-                  ])
-                    ChoiceChip(
-                      label: Text(h[1] as String),
-                      selected: store.quoteHours == h[0],
-                      onSelected: (_) => store.setQuoteHours(h[0] as int),
-                    ),
-                ]),
-                const SizedBox(height: 8),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.edit_outlined),
-                  title: Text(tx('Kendi sözlerimi yönet')),
-                  trailing: Text('${store.customQuotes.length}',
-                      style: TextStyle(color: p.soft)),
-                  onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const CustomQuotesPage()));
-                  },
-                ),
-                Text(
-                  tx('Ayet ve hadisler kısa meâl / anlam özetleridir; kaynak numaraları baskıya göre değişebilir. Önemli bir yerde kullanmadan önce kaynağından doğrulamanı öneririz.'),
-                  style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
-                ),
-              ],
-              ]),
-              sec(tx('Hatırlatıcılar'), [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.verified_user_outlined),
-                title: Text(tx('İzin durumunu kontrol et')),
-                onTap: () => showPermissionStatus(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.notifications_active_outlined),
-                title: Text(tx('Deneme bildirimi')),
-                onTap: () => sendTestNotification(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.help_outline_rounded),
-                title: Text(tx('Çalışmıyorsa ne yapmalı?')),
-                onTap: () => showReminderHelp(context),
-              ),
-              ]),
-              sec(tx('Güvenlik'), [
+              sec(tx('Güvenlik ve yedek'), [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tx('Uygulama kilidi')),
@@ -577,8 +586,7 @@ class SettingsPage extends StatelessWidget {
                 tx('Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme ve Ayarlar’daki yedek metni de korunmaz.'),
                 style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
               ),
-              ]),
-              sec(tx('Yedek'), [
+              sub(tx('Yedek')),
               Text(
                 tx('Uygulamayı kaldırırsan tüm verilerin silinir. Yedek dosyası günlük notların, yapılacakların ve ses kayıtların dahil tüm verini tek bir .zip dosyasında toplar. Sakladığın yeri başkalarıyla paylaşma.'),
                 style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
@@ -665,8 +673,7 @@ class SettingsPage extends StatelessWidget {
                 trailing: Text('$appVersion ($appBuild)',
                     style: TextStyle(color: p.soft)),
               ),
-              ]),
-              sec(tx('Kullanım şartları'), [
+              sub(tx('Kullanım şartları')),
                 for (final line in [
                   tx('Ticari amacı yoktur.'),
                   tx('Maddi gelir sağlanmamaktadır.'),

@@ -1,4 +1,4 @@
-DAILY ROUTINE v1.25.49 - TAM PAKET
+DAILY ROUTINE v1.25.51 - TAM PAKET
 
 Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml.
 1) Zipi çıkar. GitHub'da "gunluk" reposunun ANA sayfasında: Add file > Upload files.
@@ -6,6 +6,18 @@ Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml
    (Degisenler: build.yml (widget'lar), widget, weather, wxdetail, ambient, settings, about, strings, version. Eskiler: build.yml (widget listesi), memo, holidays, kisisel, data, home, tools, widget, notify, diary, about, strings, version.), kisisel (yeni), widget, home, tools, data, diary, layoutpage, about, strings, version.), holidays (yeni), data, tools, home, tips, diary, reminders, notify, layoutpage, about, strings, version.)
 3) Actions > yeşil tik > Artifacts > gunluk-apk indir, telefona kur (veriler kalır).
 Derleme hatası olursa Actions'taki kırmızı satırları gönder.
+
+v1.25.51:
+- Ana ekranda kisayol izgarasi (yuvarlak koseli kare simgeler). Her arac sayfasinin ust cubugundaki raptiye ile ana ekrana eklenir/kaldirilir. Ustteki Rutinler satiri kalkti (Rutinler simgesinde 0/14 rozeti).
+- Araclar: Hava durumu "Saglik ve denge"ye, Cuzdan "Kisisel"e tasindi.
+- Widget: siradaki namaz ve su anki saat ("Simdi") belirgin halka ile; imsak kutusu kesilmiyor; seritler ~2 dk sonra basa doner.
+- Ayarlar 13 bolumden 7 bolume indi.
+- GitHub'da DEGISIKLIK VAR: .github/workflows/build.yml (widget dosyalari degisti). .github klasoru surukle-birakta yuklenmez: GitHub'da build.yml dosyasini acip (kalem simgesi) icerigini yeni build.yml ile degistir. Diger tum dosyalari TEK commit ile yukle.
+
+v1.25.50 duzeltmesi:
+- Ipucu ve soz kartlarinda Gizle diger satirlardaki gibi: sola kaydirinca sagda cikar, saga kaydirinca yenisi gelir.
+- GitHub'da DEGISIKLIK YOK: build.yml ayni. Tum dosyalari TEK commit ile yukle.
+
 
 v1.25.49 duzeltmeleri (1.25.48 uzerine):
 - Hava ve imsak widget'i: yagmur damlalari gercek cam damlasi gorunumunde ve resim olarak tekrar eder; widget buyuyunce bozulmaz.

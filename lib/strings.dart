@@ -83,12 +83,34 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'İpucu ve soz kartlarında da gizle artık diğer satırlardaki gibi sola kaydırınca sağ tarafta çıkar; sağa kaydırınca yenisi gelir.':
+      'On tip and quote cards, hide now appears on the right when you swipe left, like on other rows; swiping right brings a new one.',
   'Hava ve imsak widget damlaları gerçekçi hâle geldi ve widget büyüyünce bozulmaz. Yazılar daha beyaz ve net, saatlik şerit ile imsak kutuları kesilmez.':
       'The Weather and prayer widget drops look more realistic and no longer distort when the widget is resized. Texts are whiter and clearer; the hourly strip and prayer boxes are no longer cut off.',
   'Anlık':
       'Now',
   'Konum':
       'Location',
+  'Ana ekrana kısayol':
+      'Add shortcut to home',
+  'Ana ekrandan kaldırıldı':
+      'Removed from home',
+  'Ana ekrana eklendi':
+      'Added to home',
+  'Görünüm ve dil':
+      'Appearance & language',
+  'Uygulamalar ve araçlar':
+      'Apps & tools',
+  'Güvenlik ve yedek':
+      'Security & backup',
+  'Ana ekranda yeni kısayol ızgarası: yuvarlak köşeli kare simgeler. Her araç sayfasının üst çubuğundaki raptiyeyle o aracı ana ekrana ekler ya da kaldırırsın (Meditasyon, Su, Namaz dahil hepsi). Rutinler simgesinde 0/14 rozeti var; üstteki Rutinler satırı kalktı.':
+      'New home shortcut grid: rounded-square icons. Use the pin in the top bar of any tool page to add or remove that tool on the home screen (Meditation, Water, Prayer and all others). The Routines icon shows a 0/14 badge; the top Routines row is gone.',
+  'Araçlar: Hava durumu "Sağlık ve denge" grubuna, Cüzdan "Kişisel" grubuna taşındı.':
+      'Tools: Weather moved to the "Health & balance" group and Wallet to "Personal".',
+  'Hava ve imsak widget\'ında sıradaki namaz vakti belirgin halkayla, şu anki saat "Şimdi" yazısı ve halkayla vurgulanır. İmsak kutusu artık kesilmez. Şeritler ~2 dakika dokunulmayınca başa döner.':
+      'In the weather and prayer widget the next prayer time is shown with a clear ring and the current hour with a "Now" label and ring. The Imsak box is no longer clipped. The strips return to the start after ~2 minutes without a tap.',
+  'Ayarlar sadeleşti: 13 bölüm 7\'ye indi (Profil ve hatırlatma, Ana ekran, Görünüm ve dil, Uygulamalar ve araçlar, Sesli komut, Güvenlik ve yedek, Hakkında). Hiçbir ayar silinmedi, sadece yerleri birleşti.':
+      'Settings simplified: 13 sections became 7 (Profile & reminders, Home screen, Appearance & language, Apps & tools, Voice command, Security & backup, About). No setting was removed, only merged.',
   'Sade gradyan':
       'Plain gradient',
   'Şekil yok; yukarıdan aşağı gittikçe açılan sade renk geçişi.':

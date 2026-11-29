@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'tools.dart' show ToolPin;
 import 'ambient.dart';
 import 'data.dart';
 import 'notify.dart';
@@ -510,6 +511,7 @@ class _MemoPageState extends State<MemoPage> {
                   )
                 : Text(tx('Notlar')),
             actions: [
+              const ToolPin(),
               IconButton(
                 icon: Icon(_search ? Icons.close_rounded : Icons.search_rounded),
                 onPressed: () => setState(() {

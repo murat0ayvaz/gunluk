@@ -402,6 +402,7 @@ class WidgetSvc {
         'wxl': _wxFull(),
         'hr': _hourly(),
         'wxs': _scene(),
+        'wxnow': tx('Şimdi'),
         'wxcity': _city(),
         'wxtom': tx('Yarın'),
         ..._wxBlocks(),

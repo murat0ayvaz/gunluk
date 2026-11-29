@@ -144,11 +144,11 @@ class _HomeTipCardState extends State<HomeTipCard> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Dismissible(
         key: ValueKey('${sl.quote ? 'q' : 't'}${sl.serial}'),
-        // sağa kaydır: gizle, sola kaydır: yenisi gelsin
-        background: bg(Icons.visibility_off_outlined, Alignment.centerLeft),
-        secondaryBackground: bg(Icons.refresh_rounded, Alignment.centerRight),
+        // diğer satırlarla aynı: sola kaydır = gizle (sağda), sağa kaydır = yenisi gelsin
+        background: bg(Icons.refresh_rounded, Alignment.centerLeft),
+        secondaryBackground: bg(Icons.visibility_off_outlined, Alignment.centerRight),
         onDismissed: (d) {
-          if (d == DismissDirection.startToEnd) {
+          if (d == DismissDirection.endToStart) {
             sl.dismiss();
           } else {
             sl.next();

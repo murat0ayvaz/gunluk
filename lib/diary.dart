@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tools.dart' show ToolPin;
 import 'ambient.dart';
 import 'data.dart';
 import 'holidays.dart';
@@ -146,6 +147,7 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
             elevation: 0,
             scrolledUnderElevation: 0,
             title: Text(tx('Günlük')),
+            actions: const [ToolPin()],
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
