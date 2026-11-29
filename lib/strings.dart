@@ -91,7 +91,7 @@ const _en = <String, String>{
       'Plain gradient',
   'Şekil yok; yukarıdan aşağı gittikçe açılan sade renk geçişi.':
       'No shapes; a plain color fade that gets lighter from top to bottom.',
-  'Hava ve imsak widget\'ı yenilendi: arka plan anlık havaya göre değişir (yağmurda cam damlaları, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte kompakt Anlık ve Günlük bölümleri, altında saatlik şerit, namaz şeridi ve \'İkindiye … kaldı\' satırı var.:
+  'Hava ve imsak widget\'ı yenilendi: arka plan anlık havaya göre değişir (yağmurda cam damlaları, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte kompakt Anlık ve Günlük bölümleri, altında saatlik şerit, namaz şeridi ve \'İkindiye … kaldı\' satırı var.':
       'The Weather and prayer widget is redesigned: the background follows the current weather (rain drops on glass, sun, clouds, snow, storm, fog; stars and moon at night). Compact Now and Daily sections on top, then the hourly strip, the prayer strip and the \'time to next prayer\' line.',
   'Saatlik şeritte gün değişen saatin üstünde "Yarın" etiketi çıkar. Oklar 2-3 saat birden kaydırır, baştaki/sondaki ok sönük olur. Şeride dokununca uygulama açılır.':
       'In the hourly strip the first hour of a new day gets a "Tomorrow" tag. The arrows move 2-3 hours at a time and the arrow at the start/end dims. Tapping the strip opens the app.',
