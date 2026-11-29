@@ -240,7 +240,9 @@ class WidgetSvc {
 
   String _city() {
     final sel = store.wxSel;
-    if (sel >= 0 && sel < store.wxFavs.length) return store.wxFavs[sel].name;
+    if (sel >= 0 && sel < store.wxFavs.length) {
+      return store.wxFavs[sel].name.split(',').first.trim();
+    }
     return tx('Konum');
   }
 
@@ -252,7 +254,13 @@ class WidgetSvc {
     final night = _isNight(now);
     final code = d.nowCode;
     final day = d.days[dKey(now)];
+    // Anlık altındaki satır: "18'de yağmur %58" (başındaki hava adı sıcaklığın yanında yazıldığı için atılır)
+    final sum = wxSummaryNow();
+    final dsc = code == null ? '' : wxText(code);
+    var sub = sum;
+    if (dsc.isNotEmpty && sum.startsWith('$dsc, ')) sub = sum.substring(dsc.length + 2);
     return {
+      'wxa_sub': _cap(sub),
       'wxa_lab': tx('Anlık'),
       'wxa_ico': _wxEmoji(code, night),
       'wxa_t': '${d.nowTemp!.round()}°',

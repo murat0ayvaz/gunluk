@@ -1,4 +1,4 @@
-DAILY ROUTINE v1.25.47 - TAM PAKET
+DAILY ROUTINE v1.25.48 - TAM PAKET
 
 Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml.
 1) Zipi çıkar. GitHub'da "gunluk" reposunun ANA sayfasında: Add file > Upload files.
@@ -7,8 +7,15 @@ Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml
 3) Actions > yeşil tik > Artifacts > gunluk-apk indir, telefona kur (veriler kalır).
 Derleme hatası olursa Actions'taki kırmızı satırları gönder.
 
+v1.25.48 duzeltmeleri (1.25.47 uzerine):
+- Hava ve imsak widget'i: yagmur efekti cam uzerindeki irili ufakli, kenari parlak damlalara cevrildi (acik gri zemin).
+- Ustteki Anlik ve Gunluk bolumleri kutusuz, kompakt ve widget'in en ustunden basliyor; sehir adi kisa yazilir. Anlik'in altinda "18'de yagmur %58" ozeti var.
+- Saatlik seritte yagis yuzdesi sicakligin yanina yazilir; imsak seridi ve "Ikindiye ... kaldi" satiri kesilmez. Widget kisaysa en alttaki kucuk bildirim satiri gizlenir.
+- GitHub'da DEGISIKLIK VAR: build.yml degisti. ONCE build.yml'yi yapistir, SONRA tum dosyalari TEK commit ile yukle.
+
+
 v1.25.47 yenilikleri:
-- Hava ve imsak widget'ı yenilendi: arka plan anlık havaya göre değişir (yağmur, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte Anlık ve Günlük blokları, altında saatlik şerit ve namaz şeridi var.
+- Hava ve imsak widget'ı yenilendi: arka plan anlık havaya göre değişir (yağmurda cam damlaları, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte kompakt Anlık ve Günlük bölümleri, altında saatlik şerit, namaz şeridi ve 'İkindiye … kaldı' satırı var.
 - Saatlik şeritte gün değişen saatin üstünde "Yarın" etiketi çıkar. Oklar 2-3 saat birden kaydırır, baştaki/sondaki ok sönük olur. Şeride dokununca uygulama açılır.
 - Uygulamadaki hava kartında üst satır "en yüksek, en düşük, yağış" ve yağış özetini birlikte gösterir, sığmazsa kendiliğinden kayar; alttaki ayrı satır kalktı.
 - Hava durumu sayfasında üst çubuk ve sekmeler şeffaf, kartlar yarı saydam: arka plan görünür.
