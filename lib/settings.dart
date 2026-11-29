@@ -202,6 +202,15 @@ class SettingsPage extends StatelessWidget {
                   value: store.pBool('amb', true),
                   onChanged: (v) => store.setProf('amb', v),
                 ),
+                if (store.pBool('amb', true))
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.blur_linear_rounded),
+                    title: Text(tx('Sade gradyan')),
+                    subtitle: Text(tx('Şekil yok; yukarıdan aşağı gittikçe açılan sade renk geçişi.')),
+                    value: store.pBool('ambflat', false),
+                    onChanged: (v) => store.setProf('ambflat', v),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 2),
                   child: Text(tx('Satır efektleri'), style: TextStyle(color: p.soft)),

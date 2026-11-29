@@ -186,6 +186,84 @@ class WidgetSvc {
   bool _wetCode(int c) =>
       (c >= 51 && c <= 67) || (c >= 71 && c <= 77) || (c >= 80 && c <= 86) || c >= 95;
 
+  String _cap(String t) {
+    if (t.isEmpty) return t;
+    final f = t[0];
+    final up = f == 'i' ? 'İ' : (f == 'ı' ? 'I' : f.toUpperCase());
+    return up + t.substring(1);
+  }
+
+  /// Gece mi: güneş doğmadan önce ya da akşam vaktinden sonra (vakit yoksa 06-20 arası gündüz)
+  bool _isNight(DateTime now) {
+    final t = prayer.times;
+    if (t != null && t.length >= 5) {
+      int? mins(String x) {
+        final p = x.split(':');
+        if (p.length < 2) return null;
+        final h = int.tryParse(p[0]), m = int.tryParse(p[1]);
+        return (h == null || m == null) ? null : h * 60 + m;
+      }
+
+      final sr = mins(t[1]), ss = mins(t[4]);
+      if (sr != null && ss != null) {
+        final cur = now.hour * 60 + now.minute;
+        return cur < sr || cur >= ss;
+      }
+    }
+    return now.hour < 6 || now.hour >= 20;
+  }
+
+  /// Arka plan sahnesi: ANLIK hava durumuna göre (clear, cloud, rain, snow, storm, fog; gece için _n)
+  String _scene() {
+    final d = weather.data;
+    final now = DateTime.now();
+    final night = _isNight(now);
+    final c = (store.wxOn && d != null) ? d.nowCode : null;
+    String base;
+    if (c == null) {
+      base = 'cloud';
+    } else if (c == 0 || c == 1) {
+      base = 'clear';
+    } else if (c == 2 || c == 3) {
+      base = 'cloud';
+    } else if (c == 45 || c == 48) {
+      return 'fog';
+    } else if ((c >= 71 && c <= 77) || c == 85 || c == 86) {
+      return 'snow';
+    } else if (c >= 95) {
+      return 'storm';
+    } else {
+      base = 'rain';
+    }
+    return night ? '${base}_n' : base;
+  }
+
+  String _city() {
+    final sel = store.wxSel;
+    if (sel >= 0 && sel < store.wxFavs.length) return store.wxFavs[sel].name;
+    return tx('Konum');
+  }
+
+  /// Hava ve imsak aracının üst blokları: Anlık ve Günlük
+  Map<String, String> _wxBlocks() {
+    final d = weather.data;
+    if (!store.wxOn || d == null || d.nowTemp == null) return const {};
+    final now = DateTime.now();
+    final night = _isNight(now);
+    final code = d.nowCode;
+    final day = d.days[dKey(now)];
+    return {
+      'wxa_lab': tx('Anlık'),
+      'wxa_ico': _wxEmoji(code, night),
+      'wxa_t': '${d.nowTemp!.round()}°',
+      'wxa_d': code == null ? '' : _cap(wxText(code)),
+      'wxb_lab': tx('Günlük'),
+      'wxb_ico': day == null ? '' : _wxEmoji(day.code, false),
+      'wxb_t': day == null ? '' : '${day.tmax.round()}° / ${day.tmin.round()}°',
+      'wxb_d': day == null ? '' : _cap(wxText(day.code)),
+    };
+  }
+
   /// Saatlik şerit: önümüzdeki 48 saat. [ms, "HH:00", gün kısaltması, simge, sıcaklık, yağış %, yağışlı mı]
   List<List<Object>> _hourly() {
     final d = weather.data;
@@ -312,6 +390,10 @@ class WidgetSvc {
         'wxsum': wxSummaryNow(),
         'wxl': _wxFull(),
         'hr': _hourly(),
+        'wxs': _scene(),
+        'wxcity': _city(),
+        'wxtom': tx('Yarın'),
+        ..._wxBlocks(),
         'prl': _prayerStrip(),
         'wnote': _oneNote(),
         'rfav': _favs(true),

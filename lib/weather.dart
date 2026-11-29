@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'data.dart';
@@ -445,6 +446,19 @@ class _WxPanelState extends State<WxPanel> {
         final nowHr = DateTime.now().hour;
         final today = _isToday(widget.date);
         final alerts = wxAlerts(d);
+        // Üst yazı: en yüksek/en düşük + yağış özeti (alttaki ayrı satır yerine)
+        final dayCode = today ? (d.nowCode ?? day?.code) : day?.code;
+        final sumTxt = dayCode == null
+            ? ''
+            : _precipText(d, widget.date, wxText(dayCode));
+        final hiLo = day == null
+            ? ''
+            : (day.rain >= 0
+                ? tx('En yüksek {0} • en düşük {1} • yağış %{2}',
+                    [_deg(day.tmax), _deg(day.tmin), day.rain])
+                : tx('En yüksek {0} • en düşük {1}',
+                    [_deg(day.tmax), _deg(day.tmin)]));
+        final topTxt = [hiLo, sumTxt].where((e) => e.isNotEmpty).join(' • ');
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => Navigator.of(context)
@@ -462,20 +476,19 @@ class _WxPanelState extends State<WxPanel> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (alerts.isNotEmpty) wxAlertRows(context, p, alerts),
-              if (day != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                  child: Text(
-                    day.rain >= 0
-                        ? tx('En yüksek {0} • en düşük {1} • yağış %{2}',
-                            [_deg(day.tmax), _deg(day.tmin), day.rain])
-                        : tx('En yüksek {0} • en düşük {1}',
-                            [_deg(day.tmax), _deg(day.tmin)]),
-                    style: TextStyle(fontSize: 12.5, color: p.soft),
+              if (day != null || sumTxt.isNotEmpty)
+                InkWell(
+                  onTap: () => store.setWxBarOpen(false),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                    child: AutoSlideText(
+                      text: topTxt,
+                      style: TextStyle(fontSize: 12.5, color: p.soft),
+                    ),
                   ),
                 ),
               SizedBox(
-                height: 82,
+                height: 96,
                 child: ListView.builder(
                   controller: _sc,
                   scrollDirection: Axis.horizontal,
@@ -485,17 +498,28 @@ class _WxPanelState extends State<WxPanel> {
                     final c = cells[i];
                     final h = c.h;
                     final isNow = today && c.key == widget.date && h.hour == nowHr;
+                    final newDay = h.hour == 0 && i > 0;
+                    String? dayTag;
+                    if (newDay) {
+                      final t = parseKey(c.key);
+                      dayTag = dKey(DateTime.now().add(const Duration(days: 1))) == c.key
+                          ? tx('Yarın')
+                          : '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')}';
+                    }
                     return Container(
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: isNow ? p.bg : null,
+                        color: (isNow || newDay) ? p.bg : null,
                         borderRadius: BorderRadius.circular(10),
-                        border: isNow ? Border.all(color: p.line) : null,
+                        border: (isNow || newDay) ? Border.all(color: p.line) : null,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(wxCellLabel(c),
+                          if (dayTag != null)
+                            Text(dayTag,
+                                style: TextStyle(fontSize: 10.5, color: p.soft)),
+                          Text(newDay ? _hh(0) : wxCellLabel(c),
                               style: TextStyle(fontSize: 11, color: p.soft)),
                           const SizedBox(height: 2),
                           Icon(
@@ -1060,6 +1084,61 @@ class WxLine extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+
+/// Tek satır yazı: sığarsa durur, sığmazsa kendi kendine sağa kayar, bekler, başa döner
+class AutoSlideText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  const AutoSlideText({super.key, required this.text, required this.style});
+
+  @override
+  State<AutoSlideText> createState() => _AutoSlideTextState();
+}
+
+class _AutoSlideTextState extends State<AutoSlideText> {
+  final ScrollController _c = ScrollController();
+  bool _run = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loop();
+  }
+
+  @override
+  void dispose() {
+    _run = false;
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loop() async {
+    while (_run) {
+      await Future.delayed(const Duration(milliseconds: 2200));
+      if (!_run || !_c.hasClients) continue;
+      final max = _c.position.maxScrollExtent;
+      if (max <= 1) continue;
+      await _c.animateTo(max,
+          duration: Duration(milliseconds: (max * 28).round().clamp(600, 12000)),
+          curve: Curves.linear);
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (!_run || !_c.hasClients) continue;
+      await _c.animateTo(0,
+          duration: const Duration(milliseconds: 500), curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      controller: _c,
+      scrollDirection: Axis.horizontal,
+      physics: const NeverScrollableScrollPhysics(),
+      child: Text(widget.text, maxLines: 1, softWrap: false, style: widget.style),
     );
   }
 }

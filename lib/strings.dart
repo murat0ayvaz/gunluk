@@ -83,6 +83,24 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Anlık':
+      'Now',
+  'Konum':
+      'Location',
+  'Sade gradyan':
+      'Plain gradient',
+  'Şekil yok; yukarıdan aşağı gittikçe açılan sade renk geçişi.':
+      'No shapes; a plain color fade that gets lighter from top to bottom.',
+  'Hava ve imsak widget\'ı yenilendi: arka plan anlık havaya göre değişir (yağmur, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte Anlık ve Günlük blokları, altında saatlik şerit ve namaz şeridi var.':
+      'The Weather and prayer widget is redesigned: the background follows the current weather (rain, sun, clouds, snow, storm, fog; stars and moon at night). Now and Daily blocks on top, then the hourly strip and the prayer strip.',
+  'Saatlik şeritte gün değişen saatin üstünde "Yarın" etiketi çıkar. Oklar 2-3 saat birden kaydırır, baştaki/sondaki ok sönük olur. Şeride dokununca uygulama açılır.':
+      'In the hourly strip the first hour of a new day gets a "Tomorrow" tag. The arrows move 2-3 hours at a time and the arrow at the start/end dims. Tapping the strip opens the app.',
+  'Uygulamadaki hava kartında üst satır "en yüksek, en düşük, yağış" ve yağış özetini birlikte gösterir, sığmazsa kendiliğinden kayar; alttaki ayrı satır kalktı.':
+      'In the app\'s weather card the top line shows high, low, rain chance and the rain summary together and slides by itself when too long; the separate line below is gone.',
+  'Hava durumu sayfasında üst çubuk ve sekmeler şeffaf, kartlar yarı saydam: arka plan görünür.':
+      'On the Weather page the app bar and tabs are transparent and the cards semi-transparent, so the background shows.',
+  'Ayarlar > Ana ekran > Ambiyans arka plan altında yeni \'Sade gradyan\' seçeneği. Medya, Rutinler ve Bildirimler widget\'larında pastel gradyan arka plan.':
+      'New \'Plain gradient\' option under Settings > Home > Ambience background. Pastel gradient backgrounds on the Media, Routines and Notifications widgets.',
   'Yeni kategori':
       'New category',
   'Kategori adı':

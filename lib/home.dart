@@ -967,7 +967,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             final kbSection = _openSec.any(
                 (k) => k == 'routine' || k == 'todo' || k == 'note' || k == 'rem' || k == 'memo');
             final lines = store.linesOn && !kbSection;
-            final wxLine = (lines && store.wxOn && !_hidden.contains('wx'))
+            final wxLine = (lines && store.wxOn && !_hidden.contains('wx') && !(_wxOpen && weather.data != null))
                 ? WxLine(
                     key: ValueKey('wxl_$date'),
                     date: date,

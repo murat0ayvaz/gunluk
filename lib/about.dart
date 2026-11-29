@@ -10,11 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
-      tx('Yapılacaklar artık Notlar içinde: + ile Metin notu ya da Yapılacak listesi eklenir; maddelerin yanında tik ve isteğe bağlı alarm vardır. Kartlara dokununca pop-up açılır.'),
-      tx('Ev, İş gibi etiketlerle ayrı yapılacak listeleri; istediğin not ya da etiketi ana ekrana kendi bölümü olarak ekleyebilirsin.'),
-      tx('Önemli günler artık kişisel tarihlerini de tutar: doğum günü, kasko, muayene, bakım. Başlıklarla gruplanır, tekrar ve \'ne zaman haber verilsin\' seçilir.'),
-      tx('Rutinler sayfası ana ekrandaki gibi işaretlenebilir. Ayrı Hatırlatıcı ve Yapılacaklar araçları kalktı; eski veriler korunur (eski hatırlatıcılar Önemli günler > ⋮ menüsünde).'),
-      tx('Eski Yapılacaklar \'Eski yapılacaklar\' listesine, tarihli tekrarlı hatırlatıcılar Önemli günler\'e taşındı.'),
+      tx('Hava ve imsak widget\'ı yenilendi: arka plan anlık havaya göre değişir (yağmur, güneş, bulut, kar, fırtına, sis; geceleri yıldız ve ay). Üstte Anlık ve Günlük blokları, altında saatlik şerit ve namaz şeridi var.'),
+      tx('Saatlik şeritte gün değişen saatin üstünde "Yarın" etiketi çıkar. Oklar 2-3 saat birden kaydırır, baştaki/sondaki ok sönük olur. Şeride dokununca uygulama açılır.'),
+      tx('Uygulamadaki hava kartında üst satır "en yüksek, en düşük, yağış" ve yağış özetini birlikte gösterir, sığmazsa kendiliğinden kayar; alttaki ayrı satır kalktı.'),
+      tx('Hava durumu sayfasında üst çubuk ve sekmeler şeffaf, kartlar yarı saydam: arka plan görünür.'),
+      tx('Ayarlar > Ana ekran > Ambiyans arka plan altında yeni \'Sade gradyan\' seçeneği. Medya, Rutinler ve Bildirimler widget\'larında pastel gradyan arka plan.'),
     ];
 
 Future<void> showWhatsNew(BuildContext context, {bool updated = false}) {

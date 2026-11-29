@@ -89,7 +89,7 @@ class _SecState extends State<_Sec> {
     return Container(
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
-        color: p.card,
+        color: p.card.withOpacity(0.72),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: p.line),
       ),
@@ -570,7 +570,7 @@ class _WxDetailPageState extends State<WxDetailPage> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: p.card,
+        color: p.card.withOpacity(0.72),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: p.line),
       ),
@@ -1108,7 +1108,7 @@ class _WxDetailPageState extends State<WxDetailPage> {
             key: ValueKey('o_${ids[i]}'),
             margin: const EdgeInsets.only(top: 8),
             decoration: BoxDecoration(
-              color: p.card,
+              color: p.card.withOpacity(0.72),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: p.line),
             ),
@@ -1147,6 +1147,10 @@ class _WxDetailPageState extends State<WxDetailPage> {
           backgroundColor: ambBg(p),
           endDrawer: const ToolsDrawer(replace: true),
           appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
             title: Text(tx('Hava durumu')),
             actions: [
               const ToolsButton(),
@@ -1173,6 +1177,10 @@ class _WxDetailPageState extends State<WxDetailPage> {
               const SizedBox(height: 10),
               SegmentedButton<int>(
                 showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  backgroundColor: p.card.withOpacity(0.5),
+                  selectedBackgroundColor: p.card.withOpacity(0.9),
+                ),
                 segments: [
                   ButtonSegment(value: 0, label: Text(tx('Saatlik'))),
                   ButtonSegment(value: 2, label: Text(tx('Günlük'))),

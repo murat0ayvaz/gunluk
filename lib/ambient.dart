@@ -15,6 +15,9 @@ import 'ui.dart';
 // ---------------------------------------------------------------
 bool ambienceOn() => store.pBool('amb', true);
 
+/// Sade gradyan: şekilsiz, yukarıdan aşağı açılan ton (Ayarlar > Ana ekran)
+bool ambFlat() => store.pBool('ambflat', false);
+
 /// AppBar / Scaffold rengi: ambiyans açıkken saydam (arkadaki geçiş görünsün)
 Color ambBg(Pal p) => ambienceOn() ? Colors.transparent : p.bg;
 
@@ -79,20 +82,32 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
     Color mix(double o) => Color.alphaBlend(base.withOpacity(o), p.bg);
     // tonlar belirgin: açık temada 0.30'a, koyu temada 0.34'e kadar
     final a = p.dark ? [0.34, 0.12, 0.26] : [0.30, 0.10, 0.24];
+    final flat = ambFlat();
+    // Sade gradyan: yukarıdan aşağı gittikçe açılan ton, şekil yok
+    final fa = p.dark ? [0.40, 0.22, 0.07] : [0.36, 0.18, 0.05];
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [mix(a[0]), mix(a[1]), mix(a[2])],
-            stops: const [0.0, 0.5, 1.0],
-          ),
+          gradient: flat
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [mix(fa[0]), mix(fa[1]), mix(fa[2])],
+                  stops: const [0.0, 0.5, 1.0],
+                )
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [mix(a[0]), mix(a[1]), mix(a[2])],
+                  stops: const [0.0, 0.5, 1.0],
+                ),
         ),
-        child: CustomPaint(
-          painter: _ShapePainter(p.dark, base, k.$2, _v),
-          child: const SizedBox.expand(),
-        ),
+        child: flat
+            ? const SizedBox.expand()
+            : CustomPaint(
+                painter: _ShapePainter(p.dark, base, k.$2, _v),
+                child: const SizedBox.expand(),
+              ),
       ),
     );
   }
