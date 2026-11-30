@@ -36,14 +36,49 @@ const kImpIcons = <(String, IconData, Color)>[
 const _kMilliTone = Color(0xFFE8913A);
 const _kDiniTone = Color(0xFF2E9E8F);
 
-/// Başlığın simge sırası: seçilmişse o; Doğum günü ve Araba için ilk değer pasta ve araba; yoksa genel takvim
+/// Başlıktaki kelimeye göre otomatik simge (kImpIcons sırasıyla)
+/// Kısa kelimeler (ev, iş) yalnız tam kelime olarak eşleşir, uzunlar içerik olarak
+const _kImpWords = <List<String>>[
+  ['dogum', 'yas gunu', 'dogumgunu'],
+  ['arac', 'araba', 'kasko', 'muayene', 'otomobil'],
+  ['yildonum', 'nisan', 'evlilik', 'dugun'],
+  ['kira', 'aidat', 'tapu', 'ev'],
+  ['doktor', 'kontrol', 'asi', 'saglik', 'hastane', 'randevu'],
+  ['ilac', 'vitamin'],
+  ['fatura', 'abonelik', 'vergi'],
+  ['sigorta', 'police'],
+  ['okul', 'sinav', 'kurs', 'ders'],
+  ['is', 'toplanti', 'mesai'],
+  ['tatil', 'ucus', 'bilet', 'seyahat', 'otel'],
+  ['kedi', 'kopek', 'veteriner'],
+  ['hediye', 'kutlama'],
+  ['bakim', 'tamir', 'servis'],
+];
+
+String _impNorm(String t) {
+  var x = t.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+  const m = {'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u'};
+  m.forEach((k, v) => x = x.replaceAll(k, v));
+  return x;
+}
+
+int _impAuto(String group) {
+  final g = _impNorm(group);
+  final words = g.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+  for (var i = 0; i < _kImpWords.length; i++) {
+    for (final k in _kImpWords[i]) {
+      final hit = k.length <= 3 ? words.contains(k) : g.contains(k);
+      if (hit) return i;
+    }
+  }
+  return kImpIcons.length - 1;
+}
+
+/// Başlığın simge sırası: elle seçilmişse o; yoksa başlıktaki kelimeye göre; yoksa Diğer
 int impIconIndex(String group) {
   final v = store.pInt('impic_$group', -1);
   if (v >= 0 && v < kImpIcons.length) return v;
-  final g = group.toLowerCase();
-  if (g.startsWith('doğum')) return 0;
-  if (g == 'araba') return 1;
-  return kImpIcons.length - 1;
+  return _impAuto(group);
 }
 
 Future<void> pickImpIcon(BuildContext context, String group) async {
@@ -155,17 +190,93 @@ Widget _box(BuildContext context, Pal p,
   );
 }
 
-/// Notlar ızgarasına eklenecek hatırlatıcı kutuları ([holidays] true ise Milli ve Dini günler de)
-List<Widget> impBoxes(BuildContext context, Pal p, {required bool holidays}) {
+/// Kaydedilmiş sıraya göre dizer; kayıtsız (yeni) öğeler en üstte kendi sırasıyla kalır
+List<T> applyOrder<T>(List<T> items, String pref, String Function(T) idOf,
+    {int Function(T)? group}) {
+  final ord = store.pStr(pref).split('|').where((e) => e.isNotEmpty).toList();
+  final idx = <String, int>{for (var i = 0; i < ord.length; i++) ord[i]: i};
+  final dec = <(int, T)>[for (var i = 0; i < items.length; i++) (i, items[i])];
+  dec.sort((x, y) {
+    final gx = group?.call(x.$2) ?? 0, gy = group?.call(y.$2) ?? 0;
+    if (gx != gy) return gx.compareTo(gy);
+    final ix = idx[idOf(x.$2)] ?? -1, iy = idx[idOf(y.$2)] ?? -1;
+    if (ix != iy) return ix.compareTo(iy);
+    return x.$1.compareTo(y.$1);
+  });
+  return [for (final d in dec) d.$2];
+}
+
+/// [from] öğesini [to] öğesinin yerine taşır ve sırayı kaydeder ([full]: şu anki tam sıra)
+void moveOrder(String pref, List<String> full, String from, String to) {
+  final l = [...full];
+  final a = l.indexOf(from), b = l.indexOf(to);
+  if (a < 0 || b < 0 || a == b) return;
+  l.removeAt(a);
+  l.insert(b, from);
+  store.setProf(pref, l.join('|'));
+}
+
+/// Uzun basıp sürükleyerek yer değiştirme; yalnız aynı [kind] arasında
+class DragSlot extends StatelessWidget {
+  /// Sürükleme sürerken true (ızgara kenarda kendiliğinden kayar)
+  static final ValueNotifier<bool> active = ValueNotifier<bool>(false);
+  final String id;
+  final String kind;
+  final Widget child;
+  final void Function(String from, String to) onDrop;
+  const DragSlot(
+      {super.key,
+      required this.id,
+      required this.kind,
+      required this.child,
+      required this.onDrop});
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Theme.of(context).colorScheme.primary;
+    return LayoutBuilder(
+      builder: (context, c) => DragTarget<(String, String)>(
+        onWillAcceptWithDetails: (d) => d.data.$1 == kind && d.data.$2 != id,
+        onAcceptWithDetails: (d) => onDrop(d.data.$2, id),
+        builder: (context, cand, _) => LongPressDraggable<(String, String)>(
+          data: (kind, id),
+          onDragStarted: () => DragSlot.active.value = true,
+          onDragEnd: (_) => DragSlot.active.value = false,
+          feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(
+                width: c.maxWidth, child: Opacity(opacity: 0.92, child: child)),
+          ),
+          childWhenDragging: Opacity(opacity: 0.25, child: child),
+          child: Container(
+            decoration: cand.isEmpty
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: hi, width: 2)),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Notlar ızgarasına eklenecek hatırlatıcı kutuları ([holidays] true ise Milli ve Dini günler de;
+/// [hideOff] true ise kapalı olan Milli/Dini kutusu gizlenir). Uzun basıp sürükleyerek sıralanır.
+List<Widget> impBoxes(BuildContext context, Pal p,
+    {required bool holidays, bool hideOff = false}) {
   final now = DateTime.now();
-  final out = <Widget>[];
+  final keyed = <(String, Widget)>[];
   final groups = <String>[
     ...store.impGroups,
     if (store.impDates.any((x) => x.group.isEmpty)) '',
   ];
+  final allKeys = <String>[];
   for (final g in groups) {
     final items = [for (final x in store.impDates) if (x.group == g) x];
     if (items.isEmpty) continue;
+    allKeys.add('g:$g');
     items.sort((a, b) {
       final da = a.nextOn(now), db = b.nextOn(now);
       if (da == null && db == null) return 0;
@@ -174,18 +285,23 @@ List<Widget> impBoxes(BuildContext context, Pal p, {required bool holidays}) {
       return da.compareTo(db);
     });
     final ic = kImpIcons[impIconIndex(g)];
-    out.add(_box(context, p,
-        ic: ic.$2,
-        tone: ic.$3,
-        title: g.isEmpty ? tx('Diğer') : g,
-        rows: [for (final x in items.take(3)) (x.title, _leftText(x.nextOn(now)))],
-        more: items.length > 3 ? items.length - 3 : 0,
-        onTap: () => Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => ImpGroupPage(group: g)))));
+    keyed.add((
+      'g:$g',
+      _box(context, p,
+          ic: ic.$2,
+          tone: ic.$3,
+          title: g.isEmpty ? tx('Diğer') : g,
+          rows: [for (final x in items.take(3)) (x.title, _leftText(x.nextOn(now)))],
+          more: items.length > 3 ? items.length - 3 : 0,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => ImpGroupPage(group: g)))),
+    ));
   }
+  allKeys.addAll(['h:0', 'h:1']);
   if (holidays) {
     for (final rel in [false, true]) {
       final on = store.pBool(rel ? 'hol_dini' : 'hol_milli', true);
+      if (hideOff && !on) continue;
       final t0 = DateTime(now.year, now.month, now.day);
       final list = on
           ? [
@@ -193,18 +309,32 @@ List<Widget> impBoxes(BuildContext context, Pal p, {required bool holidays}) {
                 if (!h.date.isBefore(t0) && !h.custom && h.religious == rel) h
             ]
           : <Holiday>[];
-      out.add(_box(context, p,
-          ic: rel ? Icons.mosque_rounded : Icons.flag_rounded,
-          tone: rel ? _kDiniTone : _kMilliTone,
-          title: rel ? tx('Dini günler') : tx('Milli günler'),
-          note: on ? null : tx('Kapalı'),
-          rows: [for (final h in list.take(2)) (tx(h.name), _leftText(h.date))],
-          more: list.length > 2 ? list.length - 2 : 0,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => HolidayGroupPage(religious: rel)))));
+      keyed.add((
+        rel ? 'h:1' : 'h:0',
+        _box(context, p,
+            ic: rel ? Icons.mosque_rounded : Icons.flag_rounded,
+            tone: rel ? _kDiniTone : _kMilliTone,
+            title: rel ? tx('Dini günler') : tx('Milli günler'),
+            note: on ? null : tx('Kapalı'),
+            rows: [for (final h in list.take(2)) (tx(h.name), _leftText(h.date))],
+            more: list.length > 2 ? list.length - 2 : 0,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => HolidayGroupPage(religious: rel)))),
+      ));
     }
   }
-  return out;
+  final full = applyOrder<String>(allKeys, 'boxord', (k) => k);
+  final shown = applyOrder<(String, Widget)>(keyed, 'boxord', (k) => k.$1);
+  return [
+    for (final k in shown)
+      DragSlot(
+        key: ValueKey('box_${k.$1}'),
+        id: k.$1,
+        kind: 'box',
+        onDrop: (f, t) => moveOrder('boxord', full, f, t),
+        child: k.$2,
+      ),
+  ];
 }
 
 /// Izgaranın sonundaki kesik çizgili "Yeni başlık" kutusu

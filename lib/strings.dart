@@ -83,6 +83,16 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Hatırlatıcı başlıklarının simgesi başlıktaki kelimeye göre kendiliğinden seçilir (doğum günü → pasta, kasko/muayene → araba, fatura, ilaç, tatil...). Paletten seçtiğin simge her zaman önceliklidir.':
+      'Reminder group icons are picked automatically from words in the title (birthday → cake, insurance/inspection → car, bill, medicine, holiday...). An icon you pick yourself always wins.',
+  'Notlar sayfasında Tümü seçiliyken Milli günler ve Dini günler kutuları da görünür. Hatırlatıcı kutularına ve not kartlarına uzun basıp sürükleyerek yerlerini değiştirebilirsin; not kartının menüsü artık sağ alttaki ⋮ düğmesinde.':
+      'On the Notes page the National and Religious days boxes now also show under All. Long-press and drag reminder boxes and note cards to reorder them; a note card\'s menu is now the ⋮ button at its bottom right.',
+  'Ana ekranda bölüm başlıklarına (Rutinler, Yapılacaklar, Notlar...) uzun basıp sürükleyerek sıralarını değiştirebilirsin.':
+      'On the home screen, long-press and drag section headers (Routines, To-do, Notes...) to reorder them.',
+  'Araç simgesi (raptiye ve çekiç-anahtar) Rutinler, Notlar ve Günlük sayfalarında da var; sağdan Araçlar menüsü açılır.':
+      'The tools icon (pin and hammer-wrench) is now on the Routines, Notes and Diary pages too; it opens the Tools menu from the right.',
+  'Hava ve imsak widget\'ında saat ve namaz kutuları büyütüldü, yazılar artık kesilmiyor; alttaki boşluk kullanıldı. Büyük widget\'taki Hatırlatıcı kartı kaldırıldı.':
+      'In the weather and prayer widget the hour and prayer boxes are taller so text is no longer cut off. The Reminder card in the large widget was removed.',
   'Ana ekranda Notlar, Rutinler, Yapılacaklar ya da Günlük açılınca kısayollar artık kaybolmaz; yalnız klavye açıkken (yazarken) gizlenir.':
       'Shortcuts no longer disappear when Notes, Routines, To-dos or Diary is opened on the home screen; they hide only while the keyboard is open.',
   'Rutinler: "Ana ekrana ekle" anahtarı ve sola kaydırıp kaldırma düzeldi. Araçlar > Rutinler sayfasında biten rutinler en alta iner ve ≡ ile sürüklenerek sıralanır; sıra ana ekranla ortaktır.':

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'tools.dart' show ToolPin;
+import 'tools.dart' show ToolsButton, ToolsDrawer;
 import 'ambient.dart';
 import 'data.dart';
 import 'holidays.dart';
@@ -142,12 +142,13 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
         ];
 
         return AmbScaffold(kind: 'diary', 
+          endDrawer: const ToolsDrawer(replace: true),
           appBar: AppBar(
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
             title: Text(tx('Günlük')),
-            actions: const [ToolPin()],
+            actions: const [ToolsButton()],
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),

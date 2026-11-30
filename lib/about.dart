@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Hatırlatıcı başlıklarının simgesi başlıktaki kelimeye göre kendiliğinden seçilir (doğum günü → pasta, kasko/muayene → araba, fatura, ilaç, tatil...). Paletten seçtiğin simge her zaman önceliklidir.'),
+      tx('Notlar sayfasında Tümü seçiliyken Milli günler ve Dini günler kutuları da görünür. Hatırlatıcı kutularına ve not kartlarına uzun basıp sürükleyerek yerlerini değiştirebilirsin; not kartının menüsü artık sağ alttaki ⋮ düğmesinde.'),
+      tx('Ana ekranda bölüm başlıklarına (Rutinler, Yapılacaklar, Notlar...) uzun basıp sürükleyerek sıralarını değiştirebilirsin.'),
+      tx('Araç simgesi (raptiye ve çekiç-anahtar) Rutinler, Notlar ve Günlük sayfalarında da var; sağdan Araçlar menüsü açılır.'),
+      tx('Hava ve imsak widget\'ında saat ve namaz kutuları büyütüldü, yazılar artık kesilmiyor; alttaki boşluk kullanıldı. Büyük widget\'taki Hatırlatıcı kartı kaldırıldı.'),
       tx('Ana ekranda Notlar, Rutinler, Yapılacaklar ya da Günlük açılınca kısayollar artık kaybolmaz; yalnız klavye açıkken (yazarken) gizlenir.'),
       tx('Rutinler: "Ana ekrana ekle" anahtarı ve sola kaydırıp kaldırma düzeldi. Araçlar > Rutinler sayfasında biten rutinler en alta iner ve ≡ ile sürüklenerek sıralanır; sıra ana ekranla ortaktır.'),
       tx('Hatırlatıcılar artık Notlar\'ın içinde: + düğmesinden "Hatırlatıcı" ekle, her başlık (Doğum günü, Araba...) bir kutu olur, kayıtlar kutunun içinde görünür. Kayıt başına 3 hatırlatma (kaç gün önce ve saat) yazılır; başlık simgesini sen seçersin. Milli ve Dini günler kutularında bayram hatırlatma günleri ayarlanır. Eski Hatırlatıcılar sistemi kaldırıldı.'),

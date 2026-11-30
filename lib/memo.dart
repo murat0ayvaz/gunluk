@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'tools.dart' show ToolPin;
+import 'tools.dart' show ToolsButton, ToolsDrawer;
 import 'ambient.dart';
 import 'data.dart';
 import 'hatirlat.dart';
@@ -294,7 +294,6 @@ class _MemoPageState extends State<MemoPage> {
     final prev = memoPreviewOf(m);
     return GestureDetector(
       onTap: () => m.isList ? showMemoListPopup(context, m) : openMemoEditor(context, m),
-      onLongPress: () => _menu(m),
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
@@ -350,6 +349,14 @@ class _MemoPageState extends State<MemoPage> {
                         child: Icon(Icons.notifications_active_outlined, size: 14, color: p.soft),
                       ),
                     if (m.pinned) Icon(Icons.push_pin, size: 14, color: p.accent),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _menu(m),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 2, 0, 2),
+                        child: Icon(Icons.more_horiz_rounded, size: 20, color: p.soft),
+                      ),
+                    ),
                   ]),
                 ],
               ),
@@ -360,7 +367,35 @@ class _MemoPageState extends State<MemoPage> {
     );
   }
 
+  final ScrollController _sc = ScrollController();
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    super.dispose();
+  }
+
+  void _moveMemo(String from, String to) {
+    final full = applyOrder<MemoItem>(store.memosSorted(), 'memoord', (m) => m.id,
+        group: (m) => m.pinned ? 0 : 1);
+    moveOrder('memoord', [for (final m in full) m.id], from, to);
+  }
+
+  /// Sürükleme sırasında parmak üst/alt kenara yaklaşınca sayfayı kaydırır
+  void _edgeScroll(PointerMoveEvent e) {
+    if (!DragSlot.active.value || !_sc.hasClients) return;
+    final h = MediaQuery.of(context).size.height;
+    final y = e.position.dy;
+    double d = 0;
+    if (y < 170) d = -16;
+    if (y > h - 130) d = 16;
+    if (d == 0) return;
+    final t = (_sc.offset + d).clamp(0.0, _sc.position.maxScrollExtent);
+    _sc.jumpTo(t);
+  }
+
   Widget _grid(Pal p, List<MemoItem> list, [List<Widget> extra = const []]) {
+    list = applyOrder<MemoItem>(list, 'memoord', (m) => m.id, group: (m) => m.pinned ? 0 : 1);
     final cols = <List<Widget>>[[], []];
     final hs = [0.0, 0.0];
     for (final w in extra) {
@@ -374,18 +409,29 @@ class _MemoPageState extends State<MemoPage> {
           (m.images.isNotEmpty ? 120.0 : 0.0) +
           (prev.length / 26).clamp(0, 5).toDouble() * 19.0;
       final i = hs[0] <= hs[1] ? 0 : 1;
-      cols[i].add(Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(p, m)));
+      cols[i].add(Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: DragSlot(
+              key: ValueKey('memo_${m.id}'),
+              id: 'm:${m.id}',
+              kind: 'memo',
+              onDrop: (f, t) => _moveMemo(f.substring(2), t.substring(2)),
+              child: _card(p, m))));
       hs[i] += est;
     }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 100),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: Column(children: cols[0])),
-          const SizedBox(width: 10),
-          Expanded(child: Column(children: cols[1])),
-        ],
+    return Listener(
+      onPointerMove: _edgeScroll,
+      child: SingleChildScrollView(
+        controller: _sc,
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 100),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Column(children: cols[0])),
+            const SizedBox(width: 10),
+            Expanded(child: Column(children: cols[1])),
+          ],
+        ),
       ),
     );
   }
@@ -524,17 +570,18 @@ class _MemoPageState extends State<MemoPage> {
                 m
           ];
         }
-        // Hatırlatıcı kutuları: Tümü'nde kişisel başlıklar, "Hatırlatıcılar" filtresinde Milli ve Dini günler de
+        // Hatırlatıcı kutuları (başlıklar + Milli/Dini günler + Yeni başlık): Tümü'nde ve Hatırlatıcılar filtresinde
         final showRem = _tag.isEmpty && q.isEmpty && (_kind == '' || _kind == 'rem');
         final boxes = showRem
             ? [
-                ...impBoxes(context, p, holidays: _kind == 'rem'),
-                if (_kind == 'rem') impNewBox(context, p),
+                ...impBoxes(context, p, holidays: true, hideOff: _kind == ''),
+                impNewBox(context, p),
               ]
             : <Widget>[];
         return AmbScaffold(
           kind: 'settings',
           backgroundColor: ambBg(p),
+          endDrawer: const ToolsDrawer(replace: true),
           appBar: AppBar(
             backgroundColor: ambBg(p),
             elevation: 0,
@@ -548,7 +595,6 @@ class _MemoPageState extends State<MemoPage> {
                   )
                 : Text(tx('Notlar')),
             actions: [
-              const ToolPin(),
               IconButton(
                 icon: Icon(_search ? Icons.close_rounded : Icons.search_rounded),
                 onPressed: () => setState(() {
@@ -564,6 +610,7 @@ class _MemoPageState extends State<MemoPage> {
                   PopupMenuItem(value: 0, child: Text(tx('İçe aktar (Keep, Mi Notlar, dosya)'))),
                 ],
               ),
+              const ToolsButton(),
             ],
           ),
           floatingActionButton: FloatingActionButton(

@@ -1,8 +1,10 @@
-DAILY ROUTINE v1.25.57 - TAM PAKET
+DAILY ROUTINE v1.25.58
 
 ÖNEMLİ (build.yml küçüldü): GitHub 500 KB üstü workflow dosyasını reddediyor. Widget dosyaları artık build.yml'nin
 içinde değil, repoda widget_src/ klasöründe. Sıra: 1) zipteki klasörleri (widget_src DAHİL) yükle > Commit changes;
 2) .github/workflows/build.yml'yi bu zipteki küçük (yaklaşık 28 KB) build.yml ile değiştir (yapıştır). Derleme widget_src'yi kullanır.
+
+v1.25.58: hava widget'ında kutular büyüdü (kesilme yok), Hatırlatıcı kartı widget'tan kalktı; hatırlatıcı simgeleri başlıktaki kelimeye göre otomatik; Notlar'da Tümü'nde Milli/Dini günler görünür; kutular ve not kartları ile ana ekran bölümleri uzun basıp sürükleyerek sıralanır; araç simgesi Rutinler/Notlar/Günlük sayfalarında da var. build.yml 1.25.57 ile AYNI.
 
 v1.25.57: Hatırlatıcılar Notlar'ın içine taşındı (başlık kutuları, 3 hatırlatma, simge seçimi); eski Hatırlatıcı sistemi silindi; süre girilen yerlerde saat/dakika/saniye kutuları; Ayarlar'da Uygulamalar tek liste, Özlü sözler tek bölüm. Rutinler: ana ekrana ekle anahtarı düzeldi, Rutinler sayfasında sıralama ve biten rutinler aşağı. Ana ekranda bölüm açılınca kısayollar kaybolmaz (yalnız klavye açıkken gizlenir). build.yml 1.25.55 ile AYNI (55'i kurmadıysan 55'teki build.yml'yi yapıştır).
 

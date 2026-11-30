@@ -14,6 +14,7 @@ import 'tools.dart';
 import 'manage.dart' show editSubCategory;
 import 'media.dart';
 import 'holidays.dart' show holidayBanner;
+import 'hatirlat.dart' show DragSlot;
 import 'memo.dart';
 import 'drawer.dart';
 import 'notes.dart';
@@ -1130,6 +1131,16 @@ class _HomeSection extends StatelessWidget {
     final tone = p.tint(this.tone);
     final head =
         Color.alphaBlend(tone.withOpacity(p.dark ? 0.20 : 0.13), p.card);
+    // Başlığa uzun basıp sürükleyerek bölüm sırası değişir (Ayarlar > Ana ekran düzeni ile aynı kayıt)
+    final k = key;
+    final secId = (k is ValueKey<String> && k.value.startsWith('sec_')) ? k.value.substring(4) : '';
+    Widget dw(Widget w) => !store.secOrder.contains(secId)
+        ? w
+        : DragSlot(
+            id: secId,
+            kind: 'sec',
+            onDrop: (from, to) => moveSection(from, to),
+            child: w);
     return _SwipeHide(
       label: tx('Gizle'),
       inset: const EdgeInsets.only(bottom: 10),
@@ -1147,7 +1158,7 @@ class _HomeSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           wrap(
-            Material(
+            dw(Material(
             color: head,
             borderRadius: BorderRadius.vertical(
                 top: const Radius.circular(15),
@@ -1206,7 +1217,7 @@ class _HomeSection extends StatelessWidget {
                 ),
               ),
             ),
-          ),
+          )),
           ),
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
@@ -1884,4 +1895,14 @@ class _ShortcutGrid extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ana ekran bölümünü [from]'dan [to]'nun yerine taşır
+void moveSection(String from, String to) {
+  final l = List<String>.of(store.secOrder);
+  final a = l.indexOf(from), b = l.indexOf(to);
+  if (a < 0 || b < 0 || a == b) return;
+  l.removeAt(a);
+  l.insert(b, from);
+  store.setSecOrder(l);
 }

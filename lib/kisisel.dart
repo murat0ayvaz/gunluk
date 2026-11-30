@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'tools.dart' show ToolPin;
+import 'tools.dart' show ToolsButton, ToolsDrawer;
 import 'ambient.dart';
 import 'data.dart';
 import 'home.dart' show DayRow;
@@ -103,12 +103,13 @@ class RoutinesPage extends StatelessWidget {
         return AmbScaffold(
           kind: 'settings',
           backgroundColor: ambBg(p),
+          endDrawer: const ToolsDrawer(replace: true),
           appBar: AppBar(
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
             title: Text('${tx('Rutinler')} $met/${rows.length}'),
-            actions: const [ToolPin()],
+            actions: const [ToolsButton()],
           ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 40),

@@ -1,7 +1,7 @@
 name: gunluk
 description: Daily Routine - günlük rutin, hedef, yapılacaklar ve günlük (not) uygulaması
 publish_to: 'none'
-version: 1.25.57+90
+version: 1.25.58+91
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

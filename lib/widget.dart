@@ -417,8 +417,6 @@ class WidgetSvc {
         'todon': todoN > 0 ? '$todoN' : '',
         'ttnote': tx('Günlük'),
         'noteb': store.noteOf(day).isNotEmpty ? '•' : '',
-        'ttrem': tx('Hatırlatıcı'),
-        'remn': '',
         'date': tx('Bugün') +
             ' ${two(now.day)}.${two(now.month)}.${now.year} ${wdName(now.weekday)}',
         'wtemp': (store.wxOn && wd != null && wd.nowTemp != null)
