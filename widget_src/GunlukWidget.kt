@@ -118,7 +118,6 @@ class GunlukWidget : AppWidgetProvider() {
             setBg(ctx, rv, "gw_rt", "gw_t_blue" + sfx)
             setBg(ctx, rv, "gw_todo", "gw_t_green" + sfx)
             setBg(ctx, rv, "gw_note", "gw_t_purple" + sfx)
-            setBg(ctx, rv, "gw_rem", "gw_t_orange" + sfx)
 
             // Hangi bölümler görünsün (uygulamada Ayarlar > Ana ekran > Ana ekran aracı)
             val showRadio = d.optBoolean("s_radio", true)
@@ -126,7 +125,6 @@ class GunlukWidget : AppWidgetProvider() {
             val showRt = d.optBoolean("s_rt", true)
             val showTodo = d.optBoolean("s_todo", true)
             val showNote = d.optBoolean("s_note", true)
-            val showRem = d.optBoolean("s_rem", true)
             val showPray = d.optBoolean("s_pray", true) && d.optString("pray", "").isNotEmpty()
             val showWx = d.optBoolean("s_wx", true) && d.optString("wx", "").isNotEmpty()
             val showDate = d.optBoolean("s_date", true)
@@ -135,7 +133,6 @@ class GunlukWidget : AppWidgetProvider() {
             vis(ctx, rv, "gw_rt", showRt)
             vis(ctx, rv, "gw_todo", showTodo)
             vis(ctx, rv, "gw_note", showNote)
-            vis(ctx, rv, "gw_rem", showRem)
             vis(ctx, rv, "gw_pray", showPray)
             vis(ctx, rv, "gw_wxl", showWx)
             vis(ctx, rv, "gw_foot", showDate)
@@ -207,8 +204,6 @@ class GunlukWidget : AppWidgetProvider() {
             txt(ctx, rv, "gw_todo_b", d.optString("todon", ""), tc[1])
             txt(ctx, rv, "gw_note_t", d.optString("ttnote", "Günlük"), tc[2])
             txt(ctx, rv, "gw_note_b", d.optString("noteb", ""), tc[2])
-            txt(ctx, rv, "gw_rem_t", d.optString("ttrem", "Hatırlatıcı"), tc[3])
-            txt(ctx, rv, "gw_rem_b", d.optString("remn", ""), tc[3])
 
             // Namaz, hava, tarih
             txt(ctx, rv, "gw_pray", d.optString("pray", ""), ink)
@@ -220,7 +215,6 @@ class GunlukWidget : AppWidgetProvider() {
             rv.setOnClickPendingIntent(rid(ctx, "gw_rt"), launchPi(ctx, "open", 15))
             rv.setOnClickPendingIntent(rid(ctx, "gw_todo"), launchPi(ctx, "open", 17))
             rv.setOnClickPendingIntent(rid(ctx, "gw_note"), launchPi(ctx, "open", 18))
-            rv.setOnClickPendingIntent(rid(ctx, "gw_rem"), launchPi(ctx, "open", 19))
             rv.setOnClickPendingIntent(rid(ctx, "gw_pray"), launchPi(ctx, "open", 20))
             rv.setOnClickPendingIntent(rid(ctx, "gw_wxl"), launchPi(ctx, "open", 16))
             rv.setOnClickPendingIntent(rid(ctx, "gw_foot"), launchPi(ctx, "open", 21))
