@@ -328,7 +328,7 @@ class GwWx : AppWidgetProvider() {
             val rv = RemoteViews(ctx.packageName, ctx.resources.getIdentifier("gwl_wx", "layout", ctx.packageName))
             val d = g.loadData(ctx)
             val white = 0xFFFFFFFF.toInt()
-            val wet = 0xFFCFE8FF.toInt()
+            val wet = 0xFFFFFFFF.toInt()
             // Arka plan: ANLIK hava durumuna göre sahne (yağmur, güneş, gece, kar...)
             var sc = "gw_sc_" + d.optString("wxs", "cloud")
             if (g.rdraw(ctx, sc) == 0) sc = "gw_sc_cloud"
@@ -398,10 +398,11 @@ class GwWx : AppWidgetProvider() {
                 val isNow = idx == 0
                 val timeTxt = if (isNow) d.optString("wxnow", "Şimdi") else a.optString(1)
                 val body = timeTxt + "\n" + a.optString(3) + "\n" + tmp
-                g.txt(ctx, rv, id, if (newDay) tag + "\n" + body else body, if (isWet) wet else white)
-                if (isNow) g.setBg(ctx, rv, id, "gw_pc_hi")
-                else if (newDay) g.setBg(ctx, rv, id, "gw_cellhi")
-                else rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
+                // 1.25.59: kutu yok; yalnız şu anki saatin yazısı altı çizili ve kalın
+                val full = if (newDay) tag + "\n" + body else body
+                rv.setTextViewText(g.rid(ctx, id), if (isNow) gwUnder(full) else full)
+                rv.setTextColor(g.rid(ctx, id), if (isWet) wet else white)
+                rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), openPi)
             }
@@ -440,8 +441,9 @@ class GwWx : AppWidgetProvider() {
                     timeLine = a.optString(3) + " " + timeLine
                 }
                 val txt = a.optString(1) + "\n" + timeLine
-                g.txt(ctx, rv, id, txt, white)
-                g.setBg(ctx, rv, id, if (idx == 0) "gw_pc_hi" else "gw_pc")
+                rv.setTextViewText(g.rid(ctx, id), if (idx == 0) gwUnder(txt) else txt)
+                rv.setTextColor(g.rid(ctx, id), white)
+                rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), g.launchPi(ctx, "open", 70 + i))
             }
@@ -495,4 +497,12 @@ class GwNotes : AppWidgetProvider() {
             return rv
         }
     }
+}
+
+/** Şu anki saat / sıradaki vakit: yazı kalın ve altı çizili (kutu yerine) */
+fun gwUnder(s: String): CharSequence {
+    val sp = android.text.SpannableString(s)
+    sp.setSpan(android.text.style.UnderlineSpan(), 0, s.length, 0)
+    sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, s.length, 0)
+    return sp
 }
