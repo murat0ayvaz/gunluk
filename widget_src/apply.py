@@ -71,7 +71,8 @@ if 'GunlukWidget' not in s:
            + rec('GwMedia', 'Daily Routine · Medya', 'gwi_media')
            + rec('GwRoutine', 'Daily Routine · Rutin ve yapılacaklar', 'gwi_list')
            + rec('GwWx', 'Daily Routine · Hava ve namaz', 'gwi_wx')
-           + rec('GwNotes', 'Daily Routine · Bildirimler', 'gwi_notes')
+           + rec('GwWeather', 'Daily Routine · Hava durumu', 'gwi_weather')
+           + rec('GwPrayer', 'Daily Routine · İmsakiye', 'gwi_pray')
            + '        <service android:name=".GwListService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />\n')
     s = s.replace('</application>', rcv + '    </application>', 1)
     open(m, 'w', encoding='utf-8').write(s)
@@ -164,7 +165,7 @@ if 'gunluk/widget' not in t:
         '                        for (pi in mgr.installedProviders) {\n'
         '                            if (pi.provider.packageName == packageName) n++\n'
         '                        }\n'
-        '                        for (cls in arrayOf<Class<*>>(GunlukWidget::class.java, GwMedia::class.java, GwRoutine::class.java, GwWx::class.java, GwNotes::class.java)) {\n'
+        '                        for (cls in arrayOf<Class<*>>(GunlukWidget::class.java, GwMedia::class.java, GwRoutine::class.java, GwWx::class.java, GwWeather::class.java, GwPrayer::class.java)) {\n'
         '                            placed += mgr.getAppWidgetIds(android.content.ComponentName(this, cls)).size\n'
         '                        }\n'
         '                    } catch (e: Exception) {\n'
@@ -182,7 +183,8 @@ if 'gunluk/widget' not in t:
         '                                    "media" -> GwMedia::class.java\n'
         '                                    "list" -> GwRoutine::class.java\n'
         '                                    "wx" -> GwWx::class.java\n'
-        '                                    "notes" -> GwNotes::class.java\n'
+        '                                    "weather" -> GwWeather::class.java\n'
+        '                                    "pray" -> GwPrayer::class.java\n'
         '                                    else -> GunlukWidget::class.java\n'
         '                                }\n'
         '                                ok = mgr.requestPinAppWidget(android.content.ComponentName(this, cls), null, null)\n'

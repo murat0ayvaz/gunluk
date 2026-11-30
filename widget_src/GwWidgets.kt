@@ -241,12 +241,15 @@ class GwListFactory(private val ctx: Context) : RemoteViewsService.RemoteViewsFa
     private val kinds = ArrayList<String>()
     private val texts = ArrayList<String>()
     private val done = ArrayList<Boolean>()
+    private val acts = ArrayList<String>()
     private var dark = false
 
     private fun load() {
         kinds.clear()
         texts.clear()
         done.clear()
+        acts.clear()
+        var heads = 0
         val d = GunlukWidget.loadData(ctx)
         dark = d.optBoolean("dark", false)
         val arr = d.optJSONArray("rl") ?: return
@@ -255,6 +258,9 @@ class GwListFactory(private val ctx: Context) : RemoteViewsService.RemoteViewsFa
             kinds.add(a.optString(0))
             texts.add(a.optString(1))
             done.add(a.optBoolean(2, false))
+            // ilk başlık ve satırları Rutinler sayfasını, sonrakiler Notlar'ı açar
+            if (a.optString(0) == "h") heads++
+            acts.add(if (heads <= 1) "page:routinetool" else "page:memo")
         }
     }
 
@@ -286,7 +292,7 @@ class GwListFactory(private val ctx: Context) : RemoteViewsService.RemoteViewsFa
             rv.setTextViewText(id, (if (ok) "\u2713 " else "\u2022 ") + texts[position])
             rv.setTextColor(id, if (ok) g.soft(dark) else g.ink(dark))
         }
-        rv.setOnClickFillInIntent(id, Intent())
+        rv.setOnClickFillInIntent(id, Intent().putExtra("widget_action", acts[position]))
         return rv
     }
 
@@ -296,13 +302,16 @@ class GwListFactory(private val ctx: Context) : RemoteViewsService.RemoteViewsFa
     override fun hasStableIds(): Boolean = false
 }
 
-class GwWx : AppWidgetProvider() {
+open class GwWx : AppWidgetProvider() {
+    /// 0: hava + imsak, 1: yalnız hava, 2: yalnız imsakiye
+    open val mode: Int = 0
+
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        for (id in ids) mgr.updateAppWidget(id, build(context, GwPager.widthOf(context, mgr, id), GwPager.heightOf(context, mgr, id)))
+        for (id in ids) mgr.updateAppWidget(id, build(context, GwPager.widthOf(context, mgr, id), GwPager.heightOf(context, mgr, id), mode))
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle?) {
-        mgr.updateAppWidget(id, build(context, GwPager.widthOf(context, mgr, id), GwPager.heightOf(context, mgr, id)))
+        mgr.updateAppWidget(id, build(context, GwPager.widthOf(context, mgr, id), GwPager.heightOf(context, mgr, id), mode))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -323,7 +332,7 @@ class GwWx : AppWidgetProvider() {
             return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
         }
 
-        fun build(ctx: Context, wDp: Int = 300, hDp: Int = 220): RemoteViews {
+        fun build(ctx: Context, wDp: Int = 300, hDp: Int = 220, mode: Int = 0): RemoteViews {
             val g = GunlukWidget
             val rv = RemoteViews(ctx.packageName, ctx.resources.getIdentifier("gwl_wx", "layout", ctx.packageName))
             val d = g.loadData(ctx)
@@ -400,9 +409,11 @@ class GwWx : AppWidgetProvider() {
                 val body = timeTxt + "\n" + a.optString(3) + "\n" + tmp
                 // 1.25.59: kutu yok; yalnız şu anki saatin yazısı altı çizili ve kalın
                 val full = if (newDay) tag + "\n" + body else body
-                rv.setTextViewText(g.rid(ctx, id), if (isNow) gwUnder(full) else full)
+                rv.setTextViewText(g.rid(ctx, id), full)
                 rv.setTextColor(g.rid(ctx, id), if (isWet) wet else white)
-                rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
+                // şu anki saatin altına kalın, yuvarlak beyaz çizgi
+                if (isNow) g.setBg(ctx, rv, id, "gw_ul_h")
+                else rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), openPi)
             }
@@ -441,9 +452,11 @@ class GwWx : AppWidgetProvider() {
                     timeLine = a.optString(3) + " " + timeLine
                 }
                 val txt = a.optString(1) + "\n" + timeLine
-                rv.setTextViewText(g.rid(ctx, id), if (idx == 0) gwUnder(txt) else txt)
+                rv.setTextViewText(g.rid(ctx, id), txt)
                 rv.setTextColor(g.rid(ctx, id), white)
-                rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
+                // sıradaki vaktin altına çizgi (yazı 2 ya da 3 satır olabilir)
+                if (idx == 0) g.setBg(ctx, rv, id, if (txt.count { it == '\n' } >= 2) "gw_ul_p3" else "gw_ul_p2")
+                else rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), g.launchPi(ctx, "open", 70 + i))
             }
@@ -453,56 +466,31 @@ class GwWx : AppWidgetProvider() {
 
             val pray = d.optString("pray", "")
             g.txt(ctx, rv, "gw_w_pray", pray, white)
-            g.vis(ctx, rv, "gw_w_pray", pray.isNotEmpty() && hDp >= 150)
+            g.vis(ctx, rv, "gw_w_pray", pray.isNotEmpty() && (hDp >= 150 || mode == 2))
             val note = d.optString("wnote", "")
             g.txt(ctx, rv, "gw_w_note", note, white)
             g.vis(ctx, rv, "gw_w_note", note.isNotEmpty() && hDp >= 200)
             rv.setOnClickPendingIntent(g.rid(ctx, "gw_w_pray"), g.launchPi(ctx, "open", 52))
+            // 1.25.64: yalnız hava ya da yalnız imsakiye araçları aynı görünümün parçalarını gizler
+            if (mode == 1) {
+                g.vis(ctx, rv, "gw_prow", false)
+                g.vis(ctx, rv, "gw_w_pray", false)
+            } else if (mode == 2) {
+                g.vis(ctx, rv, "gw_blocks", false)
+                g.vis(ctx, rv, "gw_hrow", false)
+                g.vis(ctx, rv, "gw_w_note", false)
+            }
             return rv
         }
     }
 }
 
-class GwNotes : AppWidgetProvider() {
-    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        for (id in ids) mgr.updateAppWidget(id, build(context))
-    }
-
-    companion object {
-        fun build(ctx: Context): RemoteViews {
-            val g = GunlukWidget
-            val rv = RemoteViews(ctx.packageName, ctx.resources.getIdentifier("gwl_notes", "layout", ctx.packageName))
-            val d = g.loadData(ctx)
-            val dark = d.optBoolean("dark", false)
-            g.setBg(ctx, rv, "gw_root", "gw_g_nt" + (if (dark) "_d" else "_l"))
-            g.txt(ctx, rv, "gw_n_head", d.optString("nlhead", "Bildirimler"), g.soft(dark))
-            val arr = d.optJSONArray("nl")
-            var shown = 0
-            for (i in 1..5) {
-                val id = "gw_n" + i
-                val t = if (arr != null && i - 1 < arr.length()) arr.optString(i - 1) else ""
-                if (t.isNotEmpty()) {
-                    g.txt(ctx, rv, id, t, g.ink(dark))
-                    g.vis(ctx, rv, id, true)
-                    shown++
-                } else {
-                    g.vis(ctx, rv, id, false)
-                }
-            }
-            if (shown == 0) {
-                g.txt(ctx, rv, "gw_n1", d.optString("nlnone", ""), g.soft(dark))
-                g.vis(ctx, rv, "gw_n1", true)
-            }
-            rv.setOnClickPendingIntent(g.rid(ctx, "gw_root"), g.launchPi(ctx, "open", 51))
-            return rv
-        }
-    }
+/** Yalnız hava durumu aracı */
+class GwWeather : GwWx() {
+    override val mode: Int = 1
 }
 
-/** Şu anki saat / sıradaki vakit: yazı kalın ve altı çizili (kutu yerine) */
-fun gwUnder(s: String): CharSequence {
-    val sp = android.text.SpannableString(s)
-    sp.setSpan(android.text.style.UnderlineSpan(), 0, s.length, 0)
-    sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, s.length, 0)
-    return sp
+/** Yalnız imsakiye (namaz vakitleri) aracı */
+class GwPrayer : GwWx() {
+    override val mode: Int = 2
 }

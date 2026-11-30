@@ -25,7 +25,7 @@ class GunlukWidget : AppWidgetProvider() {
         fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
             val all = arrayOf<Class<*>>(GunlukWidget::class.java, GwMedia::class.java,
-                GwRoutine::class.java, GwWx::class.java, GwNotes::class.java)
+                GwRoutine::class.java, GwWx::class.java, GwWeather::class.java, GwPrayer::class.java)
             for (cls in all) {
                 val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
                 if (ids.isEmpty()) continue
@@ -34,7 +34,8 @@ class GunlukWidget : AppWidgetProvider() {
                         GwMedia::class.java -> GwMedia.build(ctx, GwPager.widthOf(ctx, mgr, id))
                         GwRoutine::class.java -> GwRoutine.build(ctx)
                         GwWx::class.java -> GwWx.build(ctx, GwPager.widthOf(ctx, mgr, id), GwPager.heightOf(ctx, mgr, id))
-                        GwNotes::class.java -> GwNotes.build(ctx)
+                        GwWeather::class.java -> GwWx.build(ctx, GwPager.widthOf(ctx, mgr, id), GwPager.heightOf(ctx, mgr, id), 1)
+                        GwPrayer::class.java -> GwWx.build(ctx, GwPager.widthOf(ctx, mgr, id), GwPager.heightOf(ctx, mgr, id), 2)
                         else -> build(ctx)
                     }
                     mgr.updateAppWidget(id, rv)
