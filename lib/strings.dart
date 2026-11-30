@@ -83,6 +83,15 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Yeni widget\'lar: yalnız Hava durumu ve yalnız İmsakiye (Ayarlar > Ana ekran araçları ya da ana ekranda uzun basıp Widget\'lar\'dan). Bildirimler widget\'ı kaldırıldı; hava + imsak widget\'ında yazılar bir tık büyüdü.':
+      'New widgets: Weather only and Prayer times only (Settings > Home screen tools, or long-press the home screen > Widgets). The Notifications widget was removed; text in the weather + prayer widget is one step larger.',
+  'İmsakiye': 'Prayer times',
+  'Rutinler widget\'ında hedefi tamamlananlar en alta iner ve sıra uygulamadaki Rutinler ile aynıdır. Widget\'taki bir rutine dokununca uygulama ana ekranı değil Rutinler sayfası, Yapılacaklar maddesine dokununca Notlar sayfası açılır.':
+      'In the Routines widget finished routines sink to the bottom and the order matches the app. Tapping a routine opens the Routines page instead of the home screen; tapping a to-do item opens Notes.',
+  'Ana ekrandaki kısayollar uzun basıp sürüklenerek sıralanır. Kısayol ızgarasındaki \'Ekle\' kutusu kalktı; kısayolları araç sayfalarındaki raptiyeyle ya da Ayarlar > Uygulamalar ve araçlar\'dan eklersin.':
+      'Home screen shortcuts can be reordered by long-press and drag. The \'Add\' tile in the shortcut grid is gone; add shortcuts with the pin on tool pages or from Settings > Apps and tools.',
+  'Hava ve imsak widget\'ında şu anki saatin ve sıradaki vaktin altında kalın, yuvarlak beyaz bir çizgi görünür.':
+      'In the weather and prayer widget a thick rounded white line now sits under the current hour and the next prayer.',
   'Araçlar menüsünden ayrı \'Hatırlatıcılar\' satırı kalktı; hatırlatıcılar Notlar\'ın içinde (Hatırlatıcılar çipi ve kutular).':
       'The separate \'Reminders\' row in the Tools menu is gone; reminders live inside Notes (Reminders chip and boxes).',
   'Notlar\'da hatırlatıcı kutuları ve not kartları artık tek ortak sırada: hepsi birbirinin yerine uzun basıp sürüklenebilir. Sabitli notlar da serbestçe taşınır; \'Yeni başlık\' kutusu hep sonda kalır.':

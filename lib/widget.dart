@@ -11,6 +11,7 @@ import 'media.dart';
 import 'pip.dart';
 import 'prayer.dart' show prayer, prayerNames, prayerNextText;
 import 'tvpop.dart' show tvPop;
+import 'tools.dart' show toolPageOf, slideFromRight;
 import 'strings.dart';
 import 'weather.dart';
 
@@ -104,6 +105,9 @@ class WidgetSvc {
     final out = <List<Object>>[];
     var met = 0, total = 0;
     final rows = <List<Object>>[];
+    // Uygulamadaki Rutinler ile aynı sıra: kullanıcının ≡ sırası; hedefi tamamlananlar en alta iner
+    final tmp = <(String, String, bool, int)>[];
+    var nat = 0;
     for (final c in store.cats) {
       for (final sb in c.subs) {
         if (!sb.scheduledOn(now)) continue;
@@ -111,8 +115,16 @@ class WidgetSvc {
         final e = store.entryFor(sb.id, date);
         final ok = e != null && goalMet(sb, e.value);
         if (ok) met++;
-        if (rows.length < 60) rows.add(['r', sb.name, ok]);
+        tmp.add((sb.id, sb.name, ok, nat++));
       }
+    }
+    tmp.sort((a, b) {
+      if (a.$3 != b.$3) return a.$3 ? 1 : -1;
+      final c = store.rankOf(a.$1).compareTo(store.rankOf(b.$1));
+      return c != 0 ? c : a.$4.compareTo(b.$4);
+    });
+    for (final r in tmp.take(60)) {
+      rows.add(['r', r.$2, r.$3]);
     }
     out.add(['h', '${tx('Rutinler')} $met/$total', false]);
     if (rows.isEmpty) out.add(['r', tx('Bugün için rutin yok'), false]);
@@ -130,21 +142,6 @@ class WidgetSvc {
     for (final t in open.take(40)) {
       out.add(['t', t, false]);
     }
-    return out;
-  }
-
-  /// Bildirimler aracı: hava, ikazlar, yaklaşan namaz vakti
-  List<String> _noteLines() {
-    final out = <String>[];
-    final w = wxSummaryNow();
-    if (w.isNotEmpty) out.add(w);
-    final d = weather.data;
-    if (store.wxOn && d != null) {
-      final al = wxAlertLine(wxAlerts(d), 0);
-      if (al.isNotEmpty) out.add(al);
-    }
-    final pr = prayerNextText();
-    if (pr.isNotEmpty) out.add(pr);
     return out;
   }
 
@@ -393,7 +390,6 @@ class WidgetSvc {
         'mt_podcast': tx('Podcast'),
         'mt_music': tx('Müzik'),
         'rl': _listItems(),
-        'nl': _noteLines(),
         'wxsum': wxSummaryNow(),
         'wxl': _wxFull(),
         'hr': _hourly(),
@@ -409,8 +405,6 @@ class WidgetSvc {
         'mid': active ? (media.nowId ?? '') : '',
         'tvid': tvPop.chan?.id ?? '',
         'wxhead': tx('Hava durumu'),
-        'nlhead': tx('Bildirimler'),
-        'nlnone': tx('Şimdilik bildirim yok'),
         for (final sc in sections) 's_${sc.$1}': store.pBool('wg_${sc.$1}', true),
         'pray': prayerNextText(),
         'tttodo': tx('Yapılacaklar'),
@@ -530,6 +524,10 @@ class WidgetSvc {
             return;
           }
         }
+      } else if (a.startsWith('page:')) {
+        // Widget'tan doğrudan bir araç sayfası: Rutinler / Notlar
+        final page = toolPageOf(a.substring(5));
+        if (page != null) navKey.currentState?.push(slideFromRight(page));
       } else if (a == 'music' || a == 'podcast') {
         await dockLaunch(ctx, a);
       } else if (a == 'tv') {
@@ -625,7 +623,8 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
       ('media', 'Medya'),
       ('list', 'Rutin ve yapılacaklar'),
       ('wx', 'Hava ve imsak'),
-      ('notes', 'Bildirimler'),
+      ('weather', 'Hava durumu'),
+      ('pray', 'İmsakiye'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

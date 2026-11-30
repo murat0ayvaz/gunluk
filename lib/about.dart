@@ -10,6 +10,10 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Yeni widget\'lar: yalnız Hava durumu ve yalnız İmsakiye (Ayarlar > Ana ekran araçları ya da ana ekranda uzun basıp Widget\'lar\'dan). Bildirimler widget\'ı kaldırıldı; hava + imsak widget\'ında yazılar bir tık büyüdü.'),
+      tx('Rutinler widget\'ında hedefi tamamlananlar en alta iner ve sıra uygulamadaki Rutinler ile aynıdır. Widget\'taki bir rutine dokununca uygulama ana ekranı değil Rutinler sayfası, Yapılacaklar maddesine dokununca Notlar sayfası açılır.'),
+      tx('Ana ekrandaki kısayollar uzun basıp sürüklenerek sıralanır. Kısayol ızgarasındaki \'Ekle\' kutusu kalktı; kısayolları araç sayfalarındaki raptiyeyle ya da Ayarlar > Uygulamalar ve araçlar\'dan eklersin.'),
+      tx('Hava ve imsak widget\'ında şu anki saatin ve sıradaki vaktin altında kalın, yuvarlak beyaz bir çizgi görünür.'),
       tx('Araçlar menüsünden ayrı \'Hatırlatıcılar\' satırı kalktı; hatırlatıcılar Notlar\'ın içinde (Hatırlatıcılar çipi ve kutular).'),
       tx('Notlar\'da hatırlatıcı kutuları ve not kartları artık tek ortak sırada: hepsi birbirinin yerine uzun basıp sürüklenebilir. Sabitli notlar da serbestçe taşınır; \'Yeni başlık\' kutusu hep sonda kalır.'),
       tx('Hava ve imsak widget\'ında kutular kalktı: yalnız şu anki saat ve sıradaki vakit kalın ve altı çizili. Yazılar (yağmurlu saatler dahil) beyaz, gölgesi güçlendi; saat ve vakit kutuları yazıya göre büyütüldü, \'Yarın\' etiketli saat artık kesilmiyor.'),
