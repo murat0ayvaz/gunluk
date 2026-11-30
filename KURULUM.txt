@@ -1,4 +1,12 @@
-DAILY ROUTINE v1.25.51 - TAM PAKET
+DAILY ROUTINE v1.25.57 - TAM PAKET
+
+ÖNEMLİ (build.yml küçüldü): GitHub 500 KB üstü workflow dosyasını reddediyor. Widget dosyaları artık build.yml'nin
+içinde değil, repoda widget_src/ klasöründe. Sıra: 1) zipteki klasörleri (widget_src DAHİL) yükle > Commit changes;
+2) .github/workflows/build.yml'yi bu zipteki küçük (yaklaşık 28 KB) build.yml ile değiştir (yapıştır). Derleme widget_src'yi kullanır.
+
+v1.25.57: Hatırlatıcılar Notlar'ın içine taşındı (başlık kutuları, 3 hatırlatma, simge seçimi); eski Hatırlatıcı sistemi silindi; süre girilen yerlerde saat/dakika/saniye kutuları; Ayarlar'da Uygulamalar tek liste, Özlü sözler tek bölüm. Rutinler: ana ekrana ekle anahtarı düzeldi, Rutinler sayfasında sıralama ve biten rutinler aşağı. Ana ekranda bölüm açılınca kısayollar kaybolmaz (yalnız klavye açıkken gizlenir). build.yml 1.25.55 ile AYNI (55'i kurmadıysan 55'teki build.yml'yi yapıştır).
+
+v1.25.56: sol menü ve Ayarlar tonlu gradyan kartlar; yenilemede 'rutin girişi yok' satırı geri gelmez; 'Kategorileri düzenle' menüden kalktı; metin yedeği kaldırıldı. build.yml 1.25.55 ile AYNI (55'i kurmadıysan 55'teki build.yml'yi yapıştır).
 
 Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml.
 1) Zipi çıkar. GitHub'da "gunluk" reposunun ANA sayfasında: Add file > Upload files.
@@ -6,6 +14,26 @@ Bu zipte projenin TAMAMI var: .github, assets, lib, debug.keystore, pubspec.yaml
    (Degisenler: build.yml (widget'lar), widget, weather, wxdetail, ambient, settings, about, strings, version. Eskiler: build.yml (widget listesi), memo, holidays, kisisel, data, home, tools, widget, notify, diary, about, strings, version.), kisisel (yeni), widget, home, tools, data, diary, layoutpage, about, strings, version.), holidays (yeni), data, tools, home, tips, diary, reminders, notify, layoutpage, about, strings, version.)
 3) Actions > yeşil tik > Artifacts > gunluk-apk indir, telefona kur (veriler kalır).
 Derleme hatası olursa Actions'taki kırmızı satırları gönder.
+
+v1.25.55:
+- Widget: "Simdi" ve siradaki namaz kutusu: ici koyu, cercevesi beyaz (yazi net okunur).
+- GitHub'da DEGISIKLIK VAR: .github/workflows/build.yml (widget dosyalari degisti). GitHub'da build.yml'i acip (kalem simgesi) icerigini yeni build.yml ile degistir. Diger tum dosyalari TEK commit ile yukle.
+
+v1.25.54:
+- Alarm: aralikli alarm (baslangic, aralik, bitis) ve hizli alarm (15 dk / 30 dk / 1 saat sonra).
+- Widget: yagmur damlalari azaldi; seritler 15 sn sonra Simdi'ye doner.
+- GitHub'da DEGISIKLIK VAR: .github/workflows/build.yml (widget dosyalari degisti). GitHub'da build.yml'i acip (kalem simgesi) icerigini yeni build.yml ile degistir. Diger tum dosyalari TEK commit ile yukle.
+
+v1.25.53:
+- Meditasyon sesleri kesintisiz dongu (baştan baslarken duraksamaz); sayfadaki "Kesintisiz dongu" anahtariyla kapatilabilir.
+- Yeni sesler: binaural ritimler, saf frekanslar, mavi/mor gurultu, yagmur, okyanus, dere, selale, ruzgar, kutuphane, somine, circir boceği (bilgisayarla uretildi). Liste gruplandi.
+- Acik havada gunes, ay ve yildizlar (uygulama ve widget).
+- GitHub'da DEGISIKLIK VAR: .github/workflows/build.yml (widget dosyalari degisti). GitHub'da build.yml'i acip (kalem simgesi) icerigini yeni build.yml ile degistir. Diger tum dosyalari (assets/freq dahil) TEK commit ile yukle; dosya sayisi cok olabilir, gerekirse iki commit'e bol.
+
+v1.25.52:
+- Hava durumu sayfasi: kartlar daha saydam, yagmur efekti belirgin, kabarik bulutlar.
+- Widget: kabarik bulutlar; alt satir ve imsak kutusu kesilmiyor (bosluklar daraldi).
+- GitHub'da DEGISIKLIK VAR: .github/workflows/build.yml (widget dosyalari degisti). GitHub'da build.yml'i acip (kalem simgesi) icerigini yeni build.yml ile degistir. Diger tum dosyalari TEK commit ile yukle.
 
 v1.25.51:
 - Ana ekranda kisayol izgarasi (yuvarlak koseli kare simgeler). Her arac sayfasinin ust cubugundaki raptiye ile ana ekrana eklenir/kaldirilir. Ustteki Rutinler satiri kalkti (Rutinler simgesinde 0/14 rozeti).

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/gw_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingLeft="14dp" android:paddingRight="14dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:background="@drawable/gw_bg_l">
+  <TextView android:id="@+id/gw_n_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:textColor="#FF7A7F88" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" />
+  <TextView android:id="@+id/gw_n1" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#FF2E3238" android:textSize="13sp" android:layout_marginTop="3dp" />
+  <TextView android:id="@+id/gw_n2" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#FF2E3238" android:textSize="13sp" android:layout_marginTop="3dp" />
+  <TextView android:id="@+id/gw_n3" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#FF2E3238" android:textSize="13sp" android:layout_marginTop="3dp" />
+  <TextView android:id="@+id/gw_n4" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#FF2E3238" android:textSize="13sp" android:layout_marginTop="3dp" />
+  <TextView android:id="@+id/gw_n5" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#FF2E3238" android:textSize="13sp" android:layout_marginTop="3dp" />
+</LinearLayout>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape android:shape="rectangle"><gradient android:angle="270" android:startColor="#FF121A3A" android:centerColor="#FF2A2C63" android:endColor="#FF4B3C7C" /><corners android:radius="22dp" /></shape>
+  </item>
+  <item android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" android:drawable="@drawable/gw_fx_stars_t" />
+  <item android:gravity="top|end" android:top="2dp" android:right="8dp" android:width="116dp" android:height="116dp" android:drawable="@drawable/gw_moon" />
+</layer-list>

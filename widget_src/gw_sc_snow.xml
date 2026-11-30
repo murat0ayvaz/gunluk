@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape android:shape="rectangle"><gradient android:angle="270" android:startColor="#FF6B87A6" android:centerColor="#FF8FA9C2" android:endColor="#FFB4C8DA" /><corners android:radius="22dp" /></shape>
+  </item>
+  <item android:drawable="@drawable/gw_fx_snow" />
+</layer-list>
