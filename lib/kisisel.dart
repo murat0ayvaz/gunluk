@@ -89,7 +89,17 @@ class RoutinesPage extends StatelessWidget {
             rows.add((c, s, store.entryFor(s.id, date)));
           }
         }
-        final met = rows.where((r) => r.$3 != null && goalMet(r.$2, r.$3!.value)).length;
+        // Ana ekrandaki Rutinler ile aynı sıra: kullanıcının ≡ sırası; hedefi tamamlananlar en alta iner
+        bool isMet((Category, SubCat, Entry?) r) => r.$3 != null && goalMet(r.$2, r.$3!.value);
+        var nat = 0;
+        final order = <String, int>{for (final r in rows) r.$2.id: nat++};
+        rows.sort((a, b) {
+          final ma = isMet(a), mb = isMet(b);
+          if (ma != mb) return ma ? 1 : -1;
+          final c = store.rankOf(a.$2.id).compareTo(store.rankOf(b.$2.id));
+          return c != 0 ? c : order[a.$2.id]!.compareTo(order[b.$2.id]!);
+        });
+        final met = rows.where(isMet).length;
         return AmbScaffold(
           kind: 'settings',
           backgroundColor: ambBg(p),
@@ -123,8 +133,21 @@ class RoutinesPage extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   child: Text(tx('Bugün için rutin yok'), style: TextStyle(color: p.soft)),
                 ),
-              for (var i = 0; i < rows.length; i++)
-                DayRow(
+              // ≡ tutamacıyla sürüklenir; sıra ana ekranla ortak (store.setHomeOrder)
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                buildDefaultDragHandles: false,
+                itemCount: rows.length,
+                onReorder: (oldI, newI) {
+                  if (newI > oldI) newI -= 1;
+                  final ids = rows.map((r) => r.$2.id).toList();
+                  final id = ids.removeAt(oldI);
+                  ids.insert(newI, id);
+                  store.setHomeOrder(ids);
+                },
+                itemBuilder: (_, i) => DayRow(
                   key: ValueKey('${rows[i].$2.id}|$date'),
                   index: i,
                   cat: rows[i].$1,
@@ -135,6 +158,7 @@ class RoutinesPage extends StatelessWidget {
                   onRemove: (full) => _remove(context, rows[i].$2, date, full),
                   onBell: () {},
                 ),
+              ),
             ],
           ),
         );

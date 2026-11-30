@@ -17,7 +17,6 @@ import 'ui.dart';
 const _apps = <(String, String, IconData)>[
   ('todo', 'Yapılacaklar', Icons.task_alt_rounded),
   ('diary', 'Günlük', Icons.menu_book_rounded),
-  ('rem', 'Hatırlatıcı', Icons.notifications_active_outlined),
   ('wallet', 'Cüzdan', Icons.account_balance_wallet_rounded),
   ('study', 'Ders çalışma', Icons.school_rounded),
   ('shortcuts', 'Kısayollar', Icons.apps_rounded),

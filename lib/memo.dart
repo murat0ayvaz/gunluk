@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'tools.dart' show ToolPin;
 import 'ambient.dart';
 import 'data.dart';
+import 'hatirlat.dart';
 import 'notify.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -98,10 +99,21 @@ Future<void> addMemoChooser(BuildContext context) async {
           subtitle: Text(tx('Tikli maddeler, isteğe bağlı alarm')),
           onTap: () => Navigator.pop(ctx, 1),
         ),
+        ListTile(
+          leading: const Icon(Icons.notifications_active_outlined),
+          title: Text(tx('Hatırlatıcı')),
+          subtitle: Text(tx('Doğum günü, kasko gibi tarihler; 3 hatırlatmaya kadar')),
+          onTap: () => Navigator.pop(ctx, 2),
+        ),
       ]),
     ),
   );
   if (pick == null || !context.mounted) return;
+  if (pick == 2) {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ImpDateEditor()));
+    return;
+  }
   await openMemoEditor(context, null, pick == 1);
 }
 
@@ -165,7 +177,8 @@ void _syncMemoRemind(MemoItem m) {
 // NOTLAR SAYFASI
 // ---------------------------------------------------------------
 class MemoPage extends StatefulWidget {
-  const MemoPage({super.key});
+  final String initialKind; // '' hepsi, 'rem' = Hatırlatıcılar filtresi
+  const MemoPage({super.key, this.initialKind = ''});
 
   @override
   State<MemoPage> createState() => _MemoPageState();
@@ -173,13 +186,14 @@ class MemoPage extends StatefulWidget {
 
 class _MemoPageState extends State<MemoPage> {
   String _tag = '';
-  String _kind = ''; // '' hepsi, note, list
+  String _kind = ''; // '' hepsi, note, list, rem (hatırlatıcılar)
   String _q = '';
   bool _search = false;
 
   @override
   void initState() {
     super.initState();
+    _kind = widget.initialKind;
     _ensureDir().then((_) {
       if (mounted) setState(() {});
     });
@@ -346,9 +360,14 @@ class _MemoPageState extends State<MemoPage> {
     );
   }
 
-  Widget _grid(Pal p, List<MemoItem> list) {
+  Widget _grid(Pal p, List<MemoItem> list, [List<Widget> extra = const []]) {
     final cols = <List<Widget>>[[], []];
     final hs = [0.0, 0.0];
+    for (final w in extra) {
+      final i = hs[0] <= hs[1] ? 0 : 1;
+      cols[i].add(Padding(padding: const EdgeInsets.only(bottom: 10), child: w));
+      hs[i] += impBoxHeight(w);
+    }
     for (final m in list) {
       final prev = memoPreviewOf(m);
       final est = 90.0 +
@@ -402,6 +421,15 @@ class _MemoPageState extends State<MemoPage> {
               label: Text(tx('Yapılacaklar')),
               selected: _kind == 'list',
               onSelected: (v) => setState(() => _kind = v ? 'list' : ''),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              avatar: const Icon(Icons.notifications_active_outlined, size: 16),
+              label: Text(tx('Hatırlatıcılar')),
+              selected: _kind == 'rem',
+              onSelected: (v) => setState(() => _kind = v ? 'rem' : ''),
             ),
           ),
           for (final t in store.memoTags)
@@ -485,6 +513,7 @@ class _MemoPageState extends State<MemoPage> {
         var list = store.memosSorted(_tag);
         if (_kind == 'note') list = [for (final x in list) if (!x.isList) x];
         if (_kind == 'list') list = [for (final x in list) if (x.isList) x];
+        if (_kind == 'rem') list = <MemoItem>[];
         final q = _q.trim().toLowerCase();
         if (q.isNotEmpty) {
           list = [
@@ -495,6 +524,14 @@ class _MemoPageState extends State<MemoPage> {
                 m
           ];
         }
+        // Hatırlatıcı kutuları: Tümü'nde kişisel başlıklar, "Hatırlatıcılar" filtresinde Milli ve Dini günler de
+        final showRem = _tag.isEmpty && q.isEmpty && (_kind == '' || _kind == 'rem');
+        final boxes = showRem
+            ? [
+                ...impBoxes(context, p, holidays: _kind == 'rem'),
+                if (_kind == 'rem') impNewBox(context, p),
+              ]
+            : <Widget>[];
         return AmbScaffold(
           kind: 'settings',
           backgroundColor: ambBg(p),
@@ -545,7 +582,7 @@ class _MemoPageState extends State<MemoPage> {
               ),
               _tagBar(p),
               Expanded(
-                child: list.isEmpty
+                child: (list.isEmpty && boxes.isEmpty)
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),
@@ -557,7 +594,7 @@ class _MemoPageState extends State<MemoPage> {
                               style: TextStyle(color: p.soft)),
                         ),
                       )
-                    : _grid(p, list),
+                    : _grid(p, list, boxes),
               ),
             ],
           ),

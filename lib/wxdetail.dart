@@ -89,7 +89,7 @@ class _SecState extends State<_Sec> {
     return Container(
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
-        color: p.card.withOpacity(0.72),
+        color: p.card.withOpacity(0.46),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: p.line),
       ),
@@ -570,7 +570,7 @@ class _WxDetailPageState extends State<WxDetailPage> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: p.card.withOpacity(0.72),
+        color: p.card.withOpacity(0.46),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: p.line),
       ),
@@ -1108,7 +1108,7 @@ class _WxDetailPageState extends State<WxDetailPage> {
             key: ValueKey('o_${ids[i]}'),
             margin: const EdgeInsets.only(top: 8),
             decoration: BoxDecoration(
-              color: p.card.withOpacity(0.72),
+              color: p.card.withOpacity(0.46),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: p.line),
             ),

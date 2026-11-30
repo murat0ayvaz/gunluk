@@ -905,11 +905,8 @@ Future<void> runVoiceText(BuildContext context, String heard) async {
   }
   // 5) Hatırlatıcı
   if (has('hatirla')) {
-    if (store.appHidden('rem')) {
-      _snack(context, tx('Bu bölüm kapalı.'));
-      return;
-    }
-    await _doReminder(context, heard, raw, nt);
+    // 1.25.57: eski Hatırlatıcı kalktı; hatırlatıcılar Notlar > Hatırlatıcılar'da
+    _snack(context, tx('Hatırlatıcıları Notlar > Hatırlatıcılar bölümünden ekleyebilirsin.'));
     return;
   }
   // 6) Yapılacak
@@ -1787,11 +1784,6 @@ class _CmdGroup {
 List<_CmdGroup> _cmdGroups() {
   final mediaOff = store.appHidden('media');
   return [
-    if (!store.appHidden('rem'))
-      _CmdGroup(tx('Hatırlatıcı'), Icons.notifications_active_outlined, [
-        (tx('Yarın saat 9\'a toplantı hatırlat'), false),
-        (tx('Cuma günü 14:30\'da doktor hatırlat'), false),
-      ]),
     if (!store.appHidden('todo'))
       _CmdGroup(tx('Yapılacak'), Icons.task_alt_rounded, [
         (tx('Yapılacaklara market alışverişi ekle'), false),

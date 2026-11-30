@@ -266,27 +266,14 @@ class _SleepTimerPageState extends State<SleepTimerPage> {
                 Text(tx('Süre'),
                     style: TextStyle(color: p.soft, fontSize: 12.5)),
                 const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final m in const [15, 30, 45, 60])
-                      ChoiceChip(
-                        label: Text(tx('{0} dk', ['$m'])),
-                        selected: !_custom && _min == m,
-                        onSelected: (_) => setState(() {
-                          _min = m;
-                          _custom = false;
-                        }),
-                      ),
-                    ChoiceChip(
-                      label: Text(_custom
-                          ? tx('{0} dk', ['$_min'])
-                          : tx('Özel')),
-                      selected: _custom,
-                      onSelected: (_) => _askCustom(),
-                    ),
-                  ],
+                DurField(
+                  key: const ValueKey('sleep_dur'),
+                  seconds: _min * 60,
+                  showSec: false,
+                  onChanged: (s) => setState(() {
+                    _min = (s / 60).ceil();
+                    _custom = true;
+                  }),
                 ),
                 const SizedBox(height: 18),
                 Text(tx('Süre bitince ne olsun?'),
@@ -308,7 +295,10 @@ class _SleepTimerPageState extends State<SleepTimerPage> {
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: () => sleepTimer.start(_min, _act),
+                  onPressed: () {
+                    if (_min < 1) return;
+                    sleepTimer.start(_min, _act);
+                  },
                   icon: const Icon(Icons.bedtime_outlined),
                   label: Text(tx('Başlat')),
                 ),
@@ -332,7 +322,9 @@ class _Sched {
   final int h, m;
   final Set<int> days;
   final String label, kind, ref;
-  const _Sched(this.h, this.m, this.days, this.label, this.kind, this.ref);
+  final int iv, eh, em; // aralıklı alarm (iv = 0: tek saat)
+  const _Sched(this.h, this.m, this.days, this.label, this.kind, this.ref,
+      {this.iv = 0, this.eh = 22, this.em = 0});
 }
 
 const _kinds = <String>['meditate', 'pomodoro', 'breath', 'radio', 'music', 'podcast'];
@@ -378,8 +370,12 @@ class _SchedDialog extends StatefulWidget {
   final Set<int> days;
   final String label, kind, ref;
   final bool app; // uygulama kısayolu: yalnız saat ve gün
+  final int iv, eh, em; // aralıklı alarm başlangıç değerleri
   const _SchedDialog(
       {this.app = false,
+      this.iv = 0,
+      this.eh = 22,
+      this.em = 0,
       required this.title,
       required this.launch,
       required this.h,
@@ -401,10 +397,30 @@ class _SchedDialogState extends State<_SchedDialog> {
   late String _kind = widget.kind;
   late String _ref = widget.ref;
   String? _err;
+  late bool _ivOn = widget.iv > 0;
+  late int _eh = widget.eh;
+  late int _em = widget.em;
+  late final TextEditingController _ivc =
+      TextEditingController(text: '${widget.iv > 0 ? widget.iv : 60}');
+
+  int get _iv => int.tryParse(_ivc.text.trim()) ?? 0;
+
+  /// Aralıklı alarmın saatleri (önizleme için)
+  List<String> _slotsText() {
+    final out = <String>[];
+    final iv = _iv;
+    if (iv < 5) return out;
+    final end = _eh * 60 + _em;
+    for (var x = _h * 60 + _m; x <= end && out.length < 48; x += iv) {
+      out.add(_hm(x ~/ 60, x % 60));
+    }
+    return out;
+  }
 
   @override
   void dispose() {
     _l.dispose();
+    _ivc.dispose();
     super.dispose();
   }
 
@@ -479,6 +495,51 @@ class _SchedDialogState extends State<_SchedDialog> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(labelText: tx('Alarm adı (isteğe bağlı)')),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tx('Aralıklı tekrar')),
+                subtitle: Text(tx('Başlangıçtan bitişe belli aralıkla çalar')),
+                value: _ivOn,
+                onChanged: (v) => setState(() => _ivOn = v),
+              ),
+              if (_ivOn) ...[
+                Text(tx('Aralık'), style: const TextStyle(fontSize: 12.5)),
+                const SizedBox(height: 6),
+                DurField(
+                  key: const ValueKey('iv_dur'),
+                  seconds: _iv * 60,
+                  showSec: false,
+                  onChanged: (s) => setState(() => _ivc.text = '${s ~/ 60}'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final x = await _pickT(context, _eh, _em);
+                    if (x != null) {
+                      setState(() {
+                        _eh = x.hour;
+                        _em = x.minute;
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: Text(tx('Bitiş: {0}', [_hm(_eh, _em)])),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _slotsText().isEmpty
+                        ? tx('Aralık en az 5 dakika, bitiş başlangıçtan sonra olmalı.')
+                        : tx('{0} alarm: {1}', [
+                            '${_slotsText().length}',
+                            _slotsText().length > 6
+                                ? '${_slotsText().take(3).join(', ')} … ${_slotsText().last}'
+                                : _slotsText().join(', ')
+                          ]),
+                    style: TextStyle(fontSize: 12, color: p.soft, height: 1.3),
+                  ),
+                ),
+              ],
             ],
             if (_err != null)
               Padding(
@@ -497,6 +558,11 @@ class _SchedDialogState extends State<_SchedDialog> {
               setState(() => _err = tx('Bir seçim yap.'));
               return;
             }
+            final useIv = _ivOn && !widget.launch && !widget.app;
+            if (useIv && _slotsText().isEmpty) {
+              setState(() => _err = tx('Aralık en az 5 dakika, bitiş başlangıçtan sonra olmalı.'));
+              return;
+            }
             Navigator.pop(
                 context,
                 _Sched(
@@ -505,7 +571,10 @@ class _SchedDialogState extends State<_SchedDialog> {
                     _days.length == 7 ? <int>{} : _days,
                     widget.app ? widget.label : (widget.launch ? _launchLabel() : _l.text.trim()),
                     _kind,
-                    _ref));
+                    _ref,
+                    iv: useIv ? _iv : 0,
+                    eh: _eh,
+                    em: _em));
           },
           child: Text(tx('Kaydet')),
         ),
@@ -549,17 +618,23 @@ class AlarmPage extends StatelessWidget {
             m: a?.m ?? 0,
             days: a?.days ?? <int>{},
             label: a?.label ?? '',
+            iv: a?.iv ?? 0,
+            eh: a?.eh ?? 22,
+            em: a?.em ?? 0,
             kind: 'meditate',
             ref: ''));
     if (r == null) return;
     AlarmItem item;
     if (a == null) {
-      item = store.addAlarm(r.h, r.m, r.days, r.label);
+      item = store.addAlarm(r.h, r.m, r.days, r.label, iv: r.iv, eh: r.eh, em: r.em);
     } else {
       a.h = r.h;
       a.m = r.m;
       a.days = r.days;
       a.label = r.label;
+      a.iv = r.iv;
+      a.eh = r.eh;
+      a.em = r.em;
       a.on = true;
       store.touchAlarm();
       item = a;
@@ -571,20 +646,46 @@ class AlarmPage extends StatelessWidget {
     }
   }
 
+  /// Hızlı alarm: şimdiden X dakika sonra, tek seferlik
+  Future<void> _quick(BuildContext context, int min) async {
+    final w = DateTime.now().add(Duration(minutes: min));
+    final when = DateTime(w.year, w.month, w.day, w.hour, w.minute);
+    final item = store.addAlarm(when.hour, when.minute, <int>{}, tx('Hızlı alarm'),
+        at: when.millisecondsSinceEpoch);
+    await Notifier.syncAlarm(item);
+    final msg = await permissionMessage();
+    if (!context.mounted) return;
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+        content: Text(msg ?? tx('{0} için alarm kuruldu', [_hm(when.hour, when.minute)]))));
+  }
+
+  static String _ivText(int iv) =>
+      iv % 60 == 0 ? tx('{0} saat', ['${iv ~/ 60}']) : tx('{0} dk', ['$iv']);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
         final p = palOf(context);
-        final list = [...store.alarms]
-          ..sort((a, b) => (a.h * 60 + a.m).compareTo(b.h * 60 + b.m));
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final list = [
+          for (final a in store.alarms)
+            if (a.at == 0 || a.at > nowMs - 60000) a
+        ]..sort((a, b) {
+            final c = a.at.compareTo(b.at);
+            return c != 0 ? c : (a.h * 60 + a.m).compareTo(b.h * 60 + b.m);
+          });
         return _toolScaffold(
           context,
           tx('Alarm'),
           ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
             children: [
+              _QuickAlarm(onSet: (min) => _quick(context, min)),
+              const SizedBox(height: 8),
               if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(28),
@@ -596,16 +697,21 @@ class AlarmPage extends StatelessWidget {
                 _rowCard(
                   p,
                   child: ListTile(
-                    onTap: () => _edit(context, a),
-                    title: Text(_hm(a.h, a.m),
+                    onTap: a.at > 0 ? null : () => _edit(context, a),
+                    title: Text(
+                        a.iv > 0 ? '${_hm(a.h, a.m)} → ${_hm(a.eh, a.em)}' : _hm(a.h, a.m),
                         style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w300,
                             color: a.on ? p.ink : p.soft)),
                     subtitle: Text(
-                        a.label.isEmpty
-                            ? _daysText(a.days)
-                            : '${a.label} • ${_daysText(a.days)}',
+                        a.at > 0
+                            ? '${a.label.isEmpty ? '' : '${a.label} • '}${tx('Tek seferlik')}'
+                            : a.iv > 0
+                                ? '${a.label.isEmpty ? '' : '${a.label} • '}${tx('her {0}', [_ivText(a.iv)])} • ${tx('{0} alarm', ['${a.slots().length}'])} • ${_daysText(a.days)}'
+                                : (a.label.isEmpty
+                                    ? _daysText(a.days)
+                                    : '${a.label} • ${_daysText(a.days)}'),
                         style: TextStyle(color: p.soft)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -888,5 +994,47 @@ Future<void> handleNotifPayload(NavigatorState nav, String payload) async {
         return;
       }
       break;
+  }
+}
+
+
+/// Hızlı alarm: "şu kadar sonra" saat ve dakika kutuları + Kur (hazır düğmeler kalktı)
+class _QuickAlarm extends StatefulWidget {
+  final ValueChanged<int> onSet;
+  const _QuickAlarm({required this.onSet});
+
+  @override
+  State<_QuickAlarm> createState() => _QuickAlarmState();
+}
+
+class _QuickAlarmState extends State<_QuickAlarm> {
+  int _s = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tx('Şu kadar sonra çal'), style: TextStyle(color: p.soft, fontSize: 12.5)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: DurField(
+              key: const ValueKey('quick_dur'),
+              seconds: 0,
+              showSec: false,
+              onChanged: (s) => setState(() => _s = s),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: _s < 60 ? null : () => widget.onSet((_s / 60).ceil()),
+            icon: const Icon(Icons.bolt_rounded, size: 18),
+            label: Text(tx('Kur')),
+          ),
+        ]),
+      ]),
+    );
   }
 }

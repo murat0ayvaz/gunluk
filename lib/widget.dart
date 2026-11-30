@@ -165,7 +165,6 @@ class WidgetSvc {
     ('rt', 'Rutinler'),
     ('todo', 'Yapılacaklar'),
     ('note', 'Günlük'),
-    ('rem', 'Hatırlatıcı'),
     ('pray', 'Namaz vakti'),
     ('wx', 'Hava durumu'),
     ('date', 'Tarih ve sıcaklık'),
@@ -373,9 +372,6 @@ class WidgetSvc {
       final now = DateTime.now();
       final day = dKey(now);
       final todoN = store.todosFor(day).where((t) => !t.done).length;
-      final remN = store.reminders
-          .where((r) => r.enabled && !reminderFinished(r))
-          .length;
       String two(int n) => n.toString().padLeft(2, '0');
       final wd = weather.data;
       final json = jsonEncode({
@@ -422,7 +418,7 @@ class WidgetSvc {
         'ttnote': tx('Günlük'),
         'noteb': store.noteOf(day).isNotEmpty ? '•' : '',
         'ttrem': tx('Hatırlatıcı'),
-        'remn': remN > 0 ? '$remN' : '',
+        'remn': '',
         'date': tx('Bugün') +
             ' ${two(now.day)}.${two(now.month)}.${now.year} ${wdName(now.weekday)}',
         'wtemp': (store.wxOn && wd != null && wd.nowTemp != null)

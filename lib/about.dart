@@ -10,6 +10,22 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ana ekranda Notlar, Rutinler, Yapılacaklar ya da Günlük açılınca kısayollar artık kaybolmaz; yalnız klavye açıkken (yazarken) gizlenir.'),
+      tx('Rutinler: "Ana ekrana ekle" anahtarı ve sola kaydırıp kaldırma düzeldi. Araçlar > Rutinler sayfasında biten rutinler en alta iner ve ≡ ile sürüklenerek sıralanır; sıra ana ekranla ortaktır.'),
+      tx('Hatırlatıcılar artık Notlar\'ın içinde: + düğmesinden "Hatırlatıcı" ekle, her başlık (Doğum günü, Araba...) bir kutu olur, kayıtlar kutunun içinde görünür. Kayıt başına 3 hatırlatma (kaç gün önce ve saat) yazılır; başlık simgesini sen seçersin. Milli ve Dini günler kutularında bayram hatırlatma günleri ayarlanır. Eski Hatırlatıcılar sistemi kaldırıldı.'),
+      tx('Süre girilen yerlerde hazır düğmeler kalktı; saat, dakika (ve gerekirse saniye) kutularına istediğin süreyi yazarsın: giriş hatırlatması, hızlı alarm, aralıklı alarm, uyku zamanlayıcısı, sayaç, namaz uyarısı, söz sıklığı.'),
+      tx('Ayarlar > Uygulamalar ve araçlar tek listede: her satırda Göster, Araçlar\'da ve Ana ekranda düğmeleri. Özlü sözler, söz kartı ve ipucu kartı tek bölümde. Rutinler ve Yapılacaklar\'ın ana ekran anahtarı yalnız kendi sayfasında.'),
+      tx('Sol menü ve Ayarlar bölümleri tonlu renkli kartlara dönüştü: her biri kendi renginde gradyan, ince çerçeve ve yuvarlak simge taşır. Koyu temada tonlar otomatik koyulaşır.'),
+      tx('Ana ekranda yenileyince (aşağı çekince) "Son N saattir rutin girişi yok" satırı geri gelmez; uygulama yeniden açılınca görünür.'),
+      tx('Sol menüden "Kategorileri düzenle" kalktı (Araçlar > Rutinler > Rutinleri düzenle). Ayarlar > Güvenlik ve yedek\'ten eski metin yedeği (kopyala/yapıştır) kaldırıldı; dosya yedeği ve otomatik yedek duruyor.'),
+      tx('Hava ve imsak widget\'ında "Şimdi" ve sıradaki namaz kutusunun içi koyu, çerçevesi beyaz oldu; beyaz yazı artık net okunur.'),
+      tx('Zamanlama > Alarm: aralıklı alarm eklendi (örn. 13:15\'te başla, 1 saat arayla, 22:00\'de bitir). Tek satırda görünür, tek anahtarla açılıp kapanır. Üstte "15 dk / 30 dk / 1 saat sonra" hızlı alarm düğmeleri var.'),
+      tx('Hava ve imsak widget\'ında yağmur damlaları azaldı. Okla kaydırılan şeritler 15 saniye sonra kendiliğinden Şimdi\'ye döner.'),
+      tx('Meditasyon sesleri artık baştan başlarken duraksamıyor (kesintisiz döngü). Ses seçim sayfasındaki "Kesintisiz döngü" anahtarıyla kapatabilirsin. Gürültüler 24 saniyelik, birleşimi yumuşatılmış yeni kayıtlarla değişti.'),
+      tx('Meditasyona çok sayıda yeni ses eklendi: Delta, Theta, Alfa, Beta ritimleri ve Schumann 7,8 Hz, yeni saf frekanslar (111, Om 136,1, 417, 480 Hz), mavi ve mor gürültü, hafif yağmur, sağanak, okyanus dalgaları, dere, şelale, rüzgâr, kütüphane, şömine ve cırcır böceği. Liste gruplara ayrıldı. Doğa sesleri bilgisayarla üretilmiştir.'),
+      tx('Açık havada gündüz ışıltılı güneş, gece ay ve yıldızlar görünür: hava sayfasında canlı (dönen ışınlar, göz kırpan yıldızlar, ara sıra kayan yıldız), widget\'ta yüksek çözünürlüklü resim olarak.'),
+      tx('Hava durumu sayfasında kartlar daha saydam, yağmur çizgileri kalın ve belirgin, yağmurlu havada gökyüzü rengi daha koyu; arkadaki efekt artık görünür. Bulutlar da kabarık şekle geçti.'),
+      tx('Hava ve imsak widget\'ında bulutlar gerçek bulut gibi kabarık, gölgeli ve farklı boylarda. Alt satır ("İmsaka … kaldı") ve imsak kutusu kesilmez: boşluklar daraltıldı, yarının vakti "Sal 06:26" diye tek satırda yazılır.'),
       tx('Ana ekranda yeni kısayol ızgarası: yuvarlak köşeli kare simgeler. Her araç sayfasının üst çubuğundaki raptiyeyle o aracı ana ekrana ekler ya da kaldırırsın (Meditasyon, Su, Namaz dahil hepsi). Rutinler simgesinde 0/14 rozeti var; üstteki Rutinler satırı kalktı.'),
       tx('Araçlar: Hava durumu "Sağlık ve denge" grubuna, Cüzdan "Kişisel" grubuna taşındı.'),
       tx('Hava ve imsak widget\'ında sıradaki namaz vakti belirgin halkayla, şu anki saat "Şimdi" yazısı ve halkayla vurgulanır. İmsak kutusu artık kesilmez. Şeritler ~2 dakika dokunulmayınca başa döner.'),

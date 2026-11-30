@@ -17,7 +17,7 @@ import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'media.dart';
 import 'online.dart';
 import 'podcast.dart';
-import 'reminders.dart' show dtLabel, permissionMessage, RemindersPage;
+import 'reminders.dart' show dtLabel, permissionMessage;
 import 'theme.dart' show Pal;
 import 'strings.dart';
 import 'timing.dart';
@@ -131,7 +131,7 @@ List<_ToolInfo> _allTools() => [
           const Color(0xFF9A6BF0), () => const DiaryCalendarPage(),
           group: 'kisisel'),
       _ToolInfo('holidays', Icons.event_available_rounded,
-          tx('Önemli günler'), const Color(0xFFD64545), () => const HolidaysPage(),
+          tx('Hatırlatıcılar'), const Color(0xFFD64545), () => const MemoPage(initialKind: 'rem'),
           group: 'kisisel'),
     ];
 
@@ -1073,20 +1073,10 @@ class _TimerPageState extends State<TimerPage> {
             ),
             const SizedBox(height: 20),
             if (!c.running)
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final m in [1, 5, 10, 15, 25, 45])
-                    ChoiceChip(
-                      label: Text('$m ${tx('dk')}'),
-                      selected: c.total == m * 60,
-                      onSelected: (_) => c.set(m * 60),
-                    ),
-                  ActionChip(
-                      avatar: const Icon(Icons.edit_outlined, size: 16),
-                      label: Text(tx('Özel')),
-                      onPressed: _custom),
-                ],
+              DurField(
+                key: const ValueKey('timer_dur'),
+                seconds: c.total,
+                onChanged: (s) => c.set(s),
               ),
             const SizedBox(height: 20),
             Wrap(
@@ -2267,16 +2257,30 @@ final _Snd _snd = _Snd();
 /// gürültüler. Kesintisiz döngü olarak çalar; başlarken yükselir, bitince alçalıp durur.
 /// Seçim: prof 'medfreq' (boş = kapalı), ses seviyesi: prof 'medfv'. Rahatlama amaçlıdır; sağlık iddiası yoktur.
 const _freqList = <(String, String, String)>[
-  // (dosya, başlık, açıklama)
+  // (dosya, başlık, açıklama). Gruplar dosya adının başına göre: bin_ / hz_ / noise_ / diğerleri
+  ('bin_d1', 'Delta 1 Hz', 'çok derin dinlenme · kulaklık'),
   ('bin_delta', 'Delta 2 Hz', 'derin dinlenme · kulaklık'),
+  ('bin_d3', 'Delta 3 Hz', 'derin uyku · kulaklık'),
+  ('bin_t4', 'Theta 4 Hz', 'derin gevşeme · kulaklık'),
+  ('bin_t5', 'Theta 5 Hz', 'hayal gücü · kulaklık'),
   ('bin_theta', 'Theta 6 Hz', 'meditasyon · kulaklık'),
+  ('bin_t7', 'Theta 7 Hz', 'sakin farkındalık · kulaklık'),
+  ('bin_schumann', 'Schumann 7,8 Hz', 'doğa ritmi · kulaklık'),
+  ('bin_a8', 'Alfa 8 Hz', 'yumuşak odak · kulaklık'),
   ('bin_alpha', 'Alfa 10 Hz', 'sakin odak · kulaklık'),
+  ('bin_a12', 'Alfa 12 Hz', 'rahat dikkat · kulaklık'),
+  ('bin_b14', 'Beta 14 Hz', 'hafif uyanıklık · kulaklık'),
   ('bin_beta', 'Beta 18 Hz', 'uyanık odak · kulaklık'),
+  ('bin_b25', 'Beta 25 Hz', 'yüksek tempo · kulaklık'),
   ('bin_gamma', 'Gama 40 Hz', 'dikkat · kulaklık'),
+  ('hz_111', '111 Hz', 'saf frekans'),
+  ('hz_136', 'Om 136,1 Hz', 'saf frekans'),
   ('hz_174', '174 Hz', 'saf frekans'),
   ('hz_285', '285 Hz', 'saf frekans'),
   ('hz_396', '396 Hz', 'saf frekans'),
+  ('hz_417', '417 Hz', 'saf frekans'),
   ('hz_432', '432 Hz', 'saf frekans'),
+  ('hz_480', '480 Hz', 'saf frekans'),
   ('hz_528', '528 Hz', 'saf frekans'),
   ('hz_639', '639 Hz', 'saf frekans'),
   ('hz_741', '741 Hz', 'saf frekans'),
@@ -2285,7 +2289,49 @@ const _freqList = <(String, String, String)>[
   ('noise_pink', 'Pembe gürültü', 'odak ve uyku'),
   ('noise_brown', 'Kahverengi gürültü', 'derin, yumuşak'),
   ('noise_white', 'Beyaz gürültü', 'dış sesleri bastırır'),
+  ('noise_blue', 'Mavi gürültü', 'ince, hafif tiz'),
+  ('noise_violet', 'Mor gürültü', 'çok ince, tiz'),
+  ('rain_light', 'Hafif yağmur', 'üretilmiş doğa sesi'),
+  ('rain_heavy', 'Sağanak yağmur', 'üretilmiş doğa sesi'),
+  ('ocean', 'Okyanus dalgaları', 'üretilmiş doğa sesi'),
+  ('stream', 'Dere suyu', 'üretilmiş doğa sesi'),
+  ('waterfall', 'Şelale', 'üretilmiş doğa sesi'),
+  ('wind', 'Rüzgâr', 'üretilmiş doğa sesi'),
+  ('library', 'Kütüphane', 'sessiz oda, sayfa hışırtısı'),
+  ('fire', 'Şömine ateşi', 'çıtırdayan odun'),
+  ('crickets', 'Gece ve cırcır böcekleri', 'üretilmiş doğa sesi'),
 ];
+
+/// Seçim sayfasındaki grup başlığı
+String _freqGroup(String id) {
+  if (id.startsWith('bin_')) return 'Binaural ritimler';
+  if (id.startsWith('hz_')) return 'Saf frekanslar';
+  if (id.startsWith('noise_')) return 'Gürültüler';
+  return 'Doğa ve ortam';
+}
+
+IconData _freqIcon(String id) {
+  if (id.startsWith('bin_')) return Icons.headphones_rounded;
+  if (id.startsWith('hz_')) return Icons.graphic_eq_rounded;
+  if (id.startsWith('noise_')) return Icons.grain_rounded;
+  switch (id) {
+    case 'rain_light':
+    case 'rain_heavy':
+      return Icons.water_drop_outlined;
+    case 'ocean':
+    case 'stream':
+    case 'waterfall':
+      return Icons.waves_rounded;
+    case 'wind':
+      return Icons.air_rounded;
+    case 'library':
+      return Icons.local_library_outlined;
+    case 'fire':
+      return Icons.local_fire_department_outlined;
+    default:
+      return Icons.nightlight_round;
+  }
+}
 
 class _Freq extends ChangeNotifier {
   final AudioPlayer _p = AudioPlayer();
@@ -2311,8 +2357,15 @@ class _Freq extends ChangeNotifier {
       // Ses odağı istenmez: çalan podcast / müzik duraklamasın
       await _p.setAudioContext(AudioContext(
           android: AudioContextAndroid(audioFocus: AndroidAudioFocus.none)));
-      await _p.setReleaseMode(ReleaseMode.loop);
     } catch (_) {}
+  }
+
+  /// Kesintisiz döngü (SoundPool): ses baştan başlarken boşluk bırakmaz. Sorun olursa kapatılır.
+  bool get gapless => store.pBool('medloopll', true);
+  void setGapless(bool v) {
+    store.setProf('medloopll', v);
+    if (playing) play();
+    notifyListeners();
   }
 
   void select(String id) {
@@ -2361,6 +2414,9 @@ class _Freq extends ChangeNotifier {
     final g = ++_gen;
     await _init();
     try {
+      await _p.stop();
+      await _p.setPlayerMode(gapless ? PlayerMode.lowLatency : PlayerMode.mediaPlayer);
+      await _p.setReleaseMode(ReleaseMode.loop);
       await _p.setVolume(0);
       await _p.play(AssetSource('freq/$id.wav'));
       if (g != _gen) return;
@@ -2647,23 +2703,37 @@ class _MeditatePageState extends State<MeditatePage>
                       trailing: _freq.sel.isEmpty ? Icon(Icons.check_rounded, color: p.accent) : null,
                       onTap: () => _freq.select(''),
                     ),
-                    for (final f in _freqList)
+                    for (var fi = 0; fi < _freqList.length; fi++) ...[
+                      if (fi == 0 || _freqGroup(_freqList[fi].$1) != _freqGroup(_freqList[fi - 1].$1))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                          child: Text(tx(_freqGroup(_freqList[fi].$1)),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.accent)),
+                        ),
                       ListTile(
                         dense: true,
-                        leading: Icon(
-                            f.$1.startsWith('bin_')
-                                ? Icons.headphones_rounded
-                                : (f.$1.startsWith('noise_')
-                                    ? Icons.grain_rounded
-                                    : Icons.graphic_eq_rounded),
-                            color: p.soft),
-                        title: Text(tx(f.$2)),
-                        subtitle: Text(tx(f.$3)),
-                        trailing: _freq.sel == f.$1 ? Icon(Icons.check_rounded, color: p.accent) : null,
-                        onTap: () => _freq.select(f.$1),
+                        leading: Icon(_freqIcon(_freqList[fi].$1), color: p.soft),
+                        title: Text(tx(_freqList[fi].$2)),
+                        subtitle: Text(tx(_freqList[fi].$3)),
+                        trailing: _freq.sel == _freqList[fi].$1
+                            ? Icon(Icons.check_rounded, color: p.accent)
+                            : null,
+                        onTap: () => _freq.select(_freqList[fi].$1),
                       ),
+                    ],
                   ],
                 ),
+              ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                title: Text(tx('Kesintisiz döngü')),
+                subtitle: Text(tx('Ses baştan başlarken duraksamaz. Ses gelmezse ya da bozuksa kapat.')),
+                value: _freq.gapless,
+                onChanged: _freq.setGapless,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -3416,21 +3486,32 @@ class _NamazPageState extends State<NamazPage> {
                                 : () => _change(i, store.prayAlert[i] - 1),
                             icon: const Icon(Icons.remove_circle_outline),
                           ),
-                          SizedBox(
-                            width: 62,
-                            child: Text(
-                                store.prayAlert[i] == 0
-                                    ? tx('Vaktinde')
-                                    : tx('{0} dk önce', [store.prayAlert[i]]),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    color: p.ink,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13)),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () async {
+                              final v = await askNumber(context,
+                                  title: tx('Kaç dakika önce?'),
+                                  unit: tx('dk'),
+                                  initial: store.prayAlert[i].toDouble());
+                              if (v == null || v < 0) return;
+                              _change(i, v.round().clamp(0, 720));
+                            },
+                            child: SizedBox(
+                              width: 70,
+                              child: Text(
+                                  store.prayAlert[i] == 0
+                                      ? tx('Vaktinde')
+                                      : tx('{0} dk önce', [store.prayAlert[i]]),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13)),
+                            ),
                           ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
-                            onPressed: store.prayAlert[i] >= 180
+                            onPressed: store.prayAlert[i] >= 720
                                 ? null
                                 : () => _change(i, store.prayAlert[i] + 1),
                             icon: const Icon(Icons.add_circle_outline),

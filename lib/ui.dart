@@ -860,3 +860,119 @@ Future<T?> showGrow<T>(BuildContext context, Offset? origin,
     },
   );
 }
+
+
+// ---------------------------------------------------------------
+// TONLU KARTLAR (Ayarlar bölümleri + sol menü): sol üstte tonun
+// ~%22'si, sağ alta doğru kart rengine akan gradyan + ince ton çerçeve
+// ---------------------------------------------------------------
+BoxDecoration toneCardDeco(Pal p, Color tone, {double radius = 14, bool light = false}) {
+  final t = p.tint(tone);
+  final a = light ? (p.dark ? 0.12 : 0.10) : (p.dark ? 0.26 : 0.22);
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color.alphaBlend(t.withOpacity(a), p.card), p.card],
+    ),
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: t.withOpacity(light ? 0.28 : 0.45)),
+  );
+}
+
+/// Tonda yuvarlak simge kutusu
+Widget toneIcon(Pal p, Color tone, IconData ic, {double size = 34}) {
+  final t = p.tint(tone);
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: t.withOpacity(p.dark ? 0.30 : 0.20),
+    ),
+    child: Icon(ic, size: size * 0.56, color: p.dark ? p.ink : Color.lerp(t, Colors.black, 0.25)),
+  );
+}
+
+// ---------------------------------------------------------------
+// SÜRE KUTULARI (1.25.57): hazır düğme yerine saat · dakika · saniye yazılır.
+// Boş kutu 0 sayılır; sınır yoktur (dakikaya 90 yazılırsa 1 saat 30 dk olur).
+// [seconds] yalnız ilk değeri verir; yazdıkça [onChanged] toplam saniyeyi bildirir.
+// ---------------------------------------------------------------
+class DurField extends StatefulWidget {
+  final int seconds;
+  final bool showSec;
+  final ValueChanged<int> onChanged;
+  const DurField(
+      {super.key, required this.seconds, required this.onChanged, this.showSec = true});
+
+  @override
+  State<DurField> createState() => _DurFieldState();
+}
+
+class _DurFieldState extends State<DurField> {
+  late final TextEditingController _h;
+  late final TextEditingController _m;
+  late final TextEditingController _s;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.seconds < 0 ? 0 : widget.seconds;
+    String f(int v) => v > 0 ? '$v' : '';
+    _h = TextEditingController(text: f(t ~/ 3600));
+    _m = TextEditingController(text: f((t % 3600) ~/ 60));
+    _s = TextEditingController(text: f(t % 60));
+  }
+
+  @override
+  void dispose() {
+    _h.dispose();
+    _m.dispose();
+    _s.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    int v(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
+    widget.onChanged(v(_h) * 3600 + v(_m) * 60 + (widget.showSec ? v(_s) : 0));
+  }
+
+  Widget _box(TextEditingController c, String label) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+                isDense: true,
+                labelText: label,
+                hintText: '0',
+                border: const OutlineInputBorder()),
+            onChanged: (_) => _changed(),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      _box(_h, tx('saat')),
+      _box(_m, tx('dakika')),
+      if (widget.showSec) _box(_s, tx('saniye')),
+    ]);
+  }
+}
+
+/// Saniyeyi "1 sa 30 dk 15 sn" gibi kısa yazıya çevirir
+String durText(int s) {
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, x = s % 60;
+  final parts = <String>[
+    if (h > 0) '$h ${tx('sa')}',
+    if (m > 0) '$m ${tx('dk')}',
+    if (x > 0) '$x ${tx('sn')}',
+  ];
+  return parts.isEmpty ? '0' : parts.join(' ');
+}

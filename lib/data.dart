@@ -292,7 +292,22 @@ class AlarmItem {
   String label;
   bool on;
   int nid;
-  AlarmItem(this.id, this.h, this.m, this.days, this.label, this.on, this.nid);
+  int iv; // aralıklı alarm: dakika (0 = tek saat)
+  int eh, em; // aralıklı alarm: bitiş saati
+  int at; // tek seferlik alarm: kesin zaman (ms), 0 = yok
+  AlarmItem(this.id, this.h, this.m, this.days, this.label, this.on, this.nid,
+      {this.iv = 0, this.eh = 22, this.em = 0, this.at = 0});
+
+  /// Günün alarm saatleri: tek saat ya da başlangıçtan bitişe aralıklı (en çok 48)
+  List<(int, int)> slots() {
+    if (iv <= 0) return [(h, m)];
+    final out = <(int, int)>[];
+    final end = eh * 60 + em;
+    for (var t = h * 60 + m; t <= end && out.length < 48; t += iv) {
+      out.add((t ~/ 60, t % 60));
+    }
+    return out.isEmpty ? [(h, m)] : out;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -302,6 +317,10 @@ class AlarmItem {
         'l': label,
         'o': on,
         'n': nid,
+        'iv': iv,
+        'eh': eh,
+        'em': em,
+        'at': at,
       };
 
   factory AlarmItem.fromJson(Map<String, dynamic> j) => AlarmItem(
@@ -311,7 +330,11 @@ class AlarmItem {
       {for (final d in ((j['d'] as List?) ?? [])) (d as num).toInt()},
       (j['l'] ?? '').toString(),
       j['o'] != false,
-      (j['n'] as num?)?.toInt() ?? 0);
+      (j['n'] as num?)?.toInt() ?? 0,
+      iv: (j['iv'] as num?)?.toInt() ?? 0,
+      eh: (j['eh'] as num?)?.toInt() ?? 22,
+      em: (j['em'] as num?)?.toInt() ?? 0,
+      at: (j['at'] as num?)?.toInt() ?? 0);
 
   bool onDay(int weekday) => days.isEmpty || days.contains(weekday);
 }
@@ -765,7 +788,8 @@ class ImpDate {
   int dateMs; // ilk / asıl tarih (gün başı, ms)
   int rep; // 0 = bir kez; aksi halde her [rep] [unit] bir
   String unit; // d gün, w hafta, m ay, y yıl
-  List<int> leads; // kaç gün önce haber verilsin (0 = gününde)
+  List<int> leads; // kaç gün önce haber verilsin (0 = gününde); en fazla 3
+  List<int> lt; // her hatırlatmanın saati (gün başından dakika); leads ile aynı sırada, eksikse varsayılan
   int nid; // bildirim numarası tabanı
   ImpDate(this.id,
       {this.group = '',
@@ -774,8 +798,23 @@ class ImpDate {
       this.rep = 1,
       this.unit = 'y',
       List<int>? leads,
+      List<int>? lt,
       this.nid = 0})
-      : leads = leads ?? [7, 0];
+      : leads = leads ?? [7, 0],
+        lt = lt ?? [];
+
+  /// k. hatırlatmanın saati (dakika): yazılmadıysa gününde 08:00, diğerleri 09:00
+  int timeOf(int k) => (k < lt.length && lt[k] >= 0) ? lt[k] : (leads[k] == 0 ? 480 : 540);
+
+  /// En fazla 3 hatırlatma: fazlaysa 3 gün önce olan düşer (yoksa ortadakiler)
+  static List<int> cap3(List<int> l) {
+    final s = List<int>.of(l)..sort((a, b) => b.compareTo(a));
+    while (s.length > 3) {
+      final i = s.indexOf(3);
+      s.removeAt(i >= 0 ? i : s.length - 2);
+    }
+    return s;
+  }
 
   DateTime get date => DateTime.fromMillisecondsSinceEpoch(dateMs);
 
@@ -814,7 +853,7 @@ class ImpDate {
 
   Map<String, dynamic> toJson() => {
         'id': id, 'g': group, 'ti': title, 'dt': dateMs,
-        'rp': rep, 'un': unit, 'ld': leads, 'nid': nid,
+        'rp': rep, 'un': unit, 'ld': leads, 'lt': lt, 'nid': nid,
       };
 
   factory ImpDate.fromJson(Map<String, dynamic> j) => ImpDate(
@@ -824,7 +863,8 @@ class ImpDate {
         dateMs: (j['dt'] as num?)?.toInt() ?? 0,
         rep: (j['rp'] as num?)?.toInt() ?? 1,
         unit: (j['un'] ?? 'y').toString(),
-        leads: [for (final x in ((j['ld'] as List?) ?? [7, 0])) (x as num).toInt()],
+        leads: cap3([for (final x in ((j['ld'] as List?) ?? [7, 0])) (x as num).toInt()]),
+        lt: [for (final x in ((j['lt'] as List?) ?? [])) (x as num).toInt()],
         nid: (j['nid'] as num?)?.toInt() ?? 0,
       );
 }
@@ -1594,8 +1634,10 @@ class AppStore extends ChangeNotifier {
   List<AlarmItem> alarms = [];
   List<LaunchItem> launchers = [];
 
-  AlarmItem addAlarm(int h, int m, Set<int> days, String label) {
-    final a = AlarmItem(newId(), h, m, days, label.trim(), true, newNid());
+  AlarmItem addAlarm(int h, int m, Set<int> days, String label,
+      {int iv = 0, int eh = 22, int em = 0, int at = 0}) {
+    final a = AlarmItem(newId(), h, m, days, label.trim(), true, newNid(),
+        iv: iv, eh: eh, em: em, at: at);
     alarms.add(a);
     _commit();
     return a;
@@ -3795,7 +3837,7 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---- Ana ekran düzeni: bölüm sırası ve üst bar simgeleri ----
-  static const kHomeOrder = ['wx', 'pr', 'routine', 'todo', 'note', 'rem', 'memo', 'other'];
+  static const kHomeOrder = ['wx', 'pr', 'routine', 'todo', 'note', 'memo', 'other'];
 
   /// Bölüm ana ekranda gösteriliyor mu (Notlar varsayılan kapalı; diğerleri açık)
   bool homeOn(String id) {
@@ -3809,7 +3851,7 @@ class AppStore extends ChangeNotifier {
       setProf('memohome', on);
     } else {
       if (id == 'routine') {
-        setProf('hoff_routine', !on);
+        setProf('hon_routine', on); // homeOn('routine') de 'hon_routine' okur (1.25.57 düzeltmesi)
       } else {
         setProf('hon_$id', on);
       }
@@ -4260,9 +4302,12 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Zaman dilimi numarası: söz bu dilim boyunca aynı kalır
-  int quoteSlot() => quoteHours == 0
+  /// Söz değişim sıklığı (dakika): 'quoteMin' yazılmışsa o; yoksa eski saat ayarı x 60 (0 = her açılışta)
+  int get quoteMinutes => pInt('quoteMin', quoteHours * 60);
+
+  int quoteSlot() => quoteMinutes <= 0
       ? 0
-      : DateTime.now().millisecondsSinceEpoch ~/ (quoteHours * 3600000);
+      : DateTime.now().millisecondsSinceEpoch ~/ (quoteMinutes * 60000);
 
   /// Şu an gösterilecek söz (kapalı / gizli / liste boşsa null)
   QuoteItem? currentQuote() {
@@ -4270,7 +4315,7 @@ class AppStore extends ChangeNotifier {
     if (_hiddenSlot == quoteSlot()) return null;
     final pool = quotePool();
     if (pool.isEmpty) return null;
-    final base = (quoteHours == 0 ? _openSeed : quoteSlot()) + _quoteBump;
+    final base = (quoteMinutes <= 0 ? _openSeed : quoteSlot()) + _quoteBump;
     final idx = ((base * 1103515245 + 12345) & 0x7fffffff) % pool.length;
     return pool[idx];
   }
@@ -4303,6 +4348,12 @@ class AppStore extends ChangeNotifier {
 
   void setQuoteHours(int h) {
     quoteHours = h;
+    _hiddenSlot = -1;
+    _commit();
+  }
+
+  void setQuoteMinutes(int m) {
+    prof['quoteMin'] = m < 0 ? 0 : m;
     _hiddenSlot = -1;
     _commit();
   }

@@ -267,8 +267,21 @@ class Notifier {
       await init();
       await _cancelBase(a.nid);
       if (!a.on) return;
-      final body = a.label.isEmpty ? _hm(a.h, a.m) : '${a.label} • ${_hm(a.h, a.m)}';
-      await _plan(a.nid, body, _dailyTimes(a.h, a.m, a.onDay),
+      final times = <DateTime>[];
+      if (a.at > 0) {
+        // tek seferlik alarm
+        final t = DateTime.fromMillisecondsSinceEpoch(a.at);
+        if (t.isAfter(DateTime.now())) times.add(t);
+      } else {
+        for (final s in a.slots()) {
+          times.addAll(_dailyTimes(s.$1, s.$2, a.onDay));
+        }
+        times.sort();
+      }
+      final body = a.iv > 0
+          ? (a.label.isEmpty ? tx('Aralıklı alarm') : a.label)
+          : (a.label.isEmpty ? _hm(a.h, a.m) : '${a.label} • ${_hm(a.h, a.m)}');
+      await _plan(a.nid, body, times,
           details: _alarmDetails, payload: 'alarm:${a.id}');
     } catch (_) {}
   }
@@ -324,6 +337,11 @@ class Notifier {
       }
       for (final r in store.studyPlan) {
         if (r.remind && r.nid != 0) await syncPlan(r);
+      }
+      // zamanı geçmiş tek seferlik alarmları temizle
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      for (final a in store.alarms.toList()) {
+        if (a.at > 0 && a.at < nowMs - 60000) store.deleteAlarm(a.id);
       }
       for (final a in store.alarms) {
         if (a.on) await syncAlarm(a);

@@ -83,6 +83,84 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Ana ekranda Notlar, Rutinler, Yapılacaklar ya da Günlük açılınca kısayollar artık kaybolmaz; yalnız klavye açıkken (yazarken) gizlenir.':
+      'Shortcuts no longer disappear when Notes, Routines, To-dos or Diary is opened on the home screen; they hide only while the keyboard is open.',
+  'Rutinler: "Ana ekrana ekle" anahtarı ve sola kaydırıp kaldırma düzeldi. Araçlar > Rutinler sayfasında biten rutinler en alta iner ve ≡ ile sürüklenerek sıralanır; sıra ana ekranla ortaktır.':
+      'Routines: the "Add to home" switch and swipe-left removal now work. On the Tools > Routines page finished routines sink to the bottom and can be reordered with ≡; the order is shared with the home screen.',
+  '+ {0} tane daha':
+      '+ {0} more',
+  '0 = gününde. Boş bırakırsan o hatırlatma kapalı.':
+      '0 = on the day. Leave empty to turn that reminder off.',
+  '0 = gününde. Boş bırakırsan o hatırlatma kapalı. Saat boşsa 09:00 (gününde 08:00).':
+      '0 = on the day. Leave empty to turn that reminder off. Empty time means 09:00 (08:00 on the day).',
+  'Ana ekranda':
+      'On home',
+  'Aralık':
+      'Interval',
+  'Araçlar\'da':
+      'In Tools',
+  'Bu başlıkta kayıt yok. + ile ekle.':
+      'No entries in this heading. Add with +.',
+  'Dini günleri göster':
+      'Show religious days',
+  'Doğum günü, kasko gibi tarihler; 3 hatırlatmaya kadar':
+      'Dates like birthdays or insurance; up to 3 reminders',
+  'En az 10 dakika. Mesai saatinde süre 2 katı olur.':
+      'At least 10 minutes. During work hours the time doubles.',
+  'Göster':
+      'Show',
+  'Hatırlatma (kaç gün önce · saat)':
+      'Reminder (days before · time)',
+  'Hatırlatma (kaç gün önce)':
+      'Reminder (days before)',
+  'Hatırlatıcıları Notlar > Hatırlatıcılar bölümünden ekleyebilirsin.':
+      'You can add reminders in Notes > Reminders.',
+  'Her':
+      'Every',
+  'Her satırda: Göster (kapatırsan bölüm ekrandan kalkar, veri silinmez), Araçlar\'da (Araçlar menüsünde görünsün) ve Ana ekranda (kısayol).':
+      'On each row: Show (turn off and the section disappears; data is kept), In Tools (appears in the Tools menu) and On home (shortcut).',
+  'Kaç dakika önce?':
+      'How many minutes before?',
+  'Kur':
+      'Set',
+  'Milli günleri göster':
+      'Show national days',
+  'Milli ve dini günlerin ikisi için de geçerli':
+      'Applies to both national and religious days',
+  'Ne sıklıkla değişsin? (saat · dakika; boş = her açılışta)':
+      'How often to change? (hours · minutes; empty = every launch)',
+  'Simgeyi değiştir':
+      'Change icon',
+  'Süre (saat · dakika)':
+      'Time (hours · minutes)',
+  'Tekrarla':
+      'Repeat',
+  'dakika':
+      'minutes',
+  'gün önce':
+      'days before',
+  'sa':
+      'h',
+  'saniye':
+      'seconds',
+  '{0}. Hatırlatma':
+      'Reminder {0}',
+  'Özlü sözler ve ipuçları':
+      'Quotes and tips',
+  'Şu kadar sonra çal':
+      'Ring after',
+  'Hatırlatıcılar artık Notlar\'ın içinde: + düğmesinden "Hatırlatıcı" ekle, her başlık (Doğum günü, Araba...) bir kutu olur, kayıtlar kutunun içinde görünür. Kayıt başına 3 hatırlatma (kaç gün önce ve saat) yazılır; başlık simgesini sen seçersin. Milli ve Dini günler kutularında bayram hatırlatma günleri ayarlanır. Eski Hatırlatıcılar sistemi kaldırıldı.':
+      'Reminders now live inside Notes: add a "Reminder" with +, each heading (Birthday, Car...) becomes a box with its entries inside. Each entry takes up to 3 reminders (days before and time); you pick the heading icon. Holiday reminder days are set in the National and Religious days boxes. The old Reminders system was removed.',
+  'Süre girilen yerlerde hazır düğmeler kalktı; saat, dakika (ve gerekirse saniye) kutularına istediğin süreyi yazarsın: giriş hatırlatması, hızlı alarm, aralıklı alarm, uyku zamanlayıcısı, sayaç, namaz uyarısı, söz sıklığı.':
+      'Preset time buttons are gone; type any time in hour, minute (and second where needed) boxes: entry reminder, quick alarm, interval alarm, sleep timer, timer, prayer alert, quote frequency.',
+  'Ayarlar > Uygulamalar ve araçlar tek listede: her satırda Göster, Araçlar\'da ve Ana ekranda düğmeleri. Özlü sözler, söz kartı ve ipucu kartı tek bölümde. Rutinler ve Yapılacaklar\'ın ana ekran anahtarı yalnız kendi sayfasında.':
+      'Settings > Apps and tools in one list: Show, In Tools and On home on each row. Quotes, quote card and tip card in one section. The home switch for Routines and To-dos is only on their own pages.',
+  'Sol menü ve Ayarlar bölümleri tonlu renkli kartlara dönüştü: her biri kendi renginde gradyan, ince çerçeve ve yuvarlak simge taşır. Koyu temada tonlar otomatik koyulaşır.':
+      'The left menu and Settings sections are now tonal gradient cards: each has its own color, a thin border and a round icon. Tones darken automatically in dark theme.',
+  'Ana ekranda yenileyince (aşağı çekince) "Son N saattir rutin girişi yok" satırı geri gelmez; uygulama yeniden açılınca görünür.':
+      'Pull-to-refresh no longer brings back the "no routine entry for N hours" line; it returns after the app is restarted.',
+  'Sol menüden "Kategorileri düzenle" kalktı (Araçlar > Rutinler > Rutinleri düzenle). Ayarlar > Güvenlik ve yedek\'ten eski metin yedeği (kopyala/yapıştır) kaldırıldı; dosya yedeği ve otomatik yedek duruyor.':
+      '"Edit categories" was removed from the left menu (use Tools > Routines > Edit routines). The old text backup (copy/paste) was removed from Settings > Security and backup; file backup and auto backup remain.',
   'İpucu ve soz kartlarında da gizle artık diğer satırlardaki gibi sola kaydırınca sağ tarafta çıkar; sağa kaydırınca yenisi gelir.':
       'On tip and quote cards, hide now appears on the right when you swipe left, like on other rows; swiping right brings a new one.',
   'Hava ve imsak widget damlaları gerçekçi hâle geldi ve widget büyüyünce bozulmaz. Yazılar daha beyaz ve net, saatlik şerit ile imsak kutuları kesilmez.':
@@ -111,6 +189,116 @@ const _en = <String, String>{
       'In the weather and prayer widget the next prayer time is shown with a clear ring and the current hour with a "Now" label and ring. The Imsak box is no longer clipped. The strips return to the start after ~2 minutes without a tap.',
   'Ayarlar sadeleşti: 13 bölüm 7\'ye indi (Profil ve hatırlatma, Ana ekran, Görünüm ve dil, Uygulamalar ve araçlar, Sesli komut, Güvenlik ve yedek, Hakkında). Hiçbir ayar silinmedi, sadece yerleri birleşti.':
       'Settings simplified: 13 sections became 7 (Profile & reminders, Home screen, Appearance & language, Apps & tools, Voice command, Security & backup, About). No setting was removed, only merged.',
+  'Hava durumu sayfasında kartlar daha saydam, yağmur çizgileri kalın ve belirgin, yağmurlu havada gökyüzü rengi daha koyu; arkadaki efekt artık görünür. Bulutlar da kabarık şekle geçti.':
+      'On the weather page the cards are more transparent, rain streaks are thicker and clearer, and the sky is darker in rainy weather, so the background effect is visible. Clouds are now fluffy.',
+  'Hava ve imsak widget\'ında bulutlar gerçek bulut gibi kabarık, gölgeli ve farklı boylarda. Alt satır ("İmsaka … kaldı") ve imsak kutusu kesilmez: boşluklar daraltıldı, yarının vakti "Sal 06:26" diye tek satırda yazılır.':
+      'In the weather and prayer widget the clouds are fluffy, shaded and varied in size. The bottom line ("Imsak in ...") and the Imsak box are no longer cut off: spacing is tighter and tomorrow\'s time is written on one line as "Tue 06:26".',
+  'çok derin dinlenme · kulaklık':
+      'very deep rest · headphones',
+  'derin uyku · kulaklık':
+      'deep sleep · headphones',
+  'derin gevşeme · kulaklık':
+      'deep relaxation · headphones',
+  'hayal gücü · kulaklık':
+      'imagination · headphones',
+  'sakin farkındalık · kulaklık':
+      'calm awareness · headphones',
+  'Schumann 7,8 Hz':
+      'Schumann 7.8 Hz',
+  'doğa ritmi · kulaklık':
+      'nature rhythm · headphones',
+  'yumuşak odak · kulaklık':
+      'soft focus · headphones',
+  'rahat dikkat · kulaklık':
+      'easy attention · headphones',
+  'hafif uyanıklık · kulaklık':
+      'light alertness · headphones',
+  'yüksek tempo · kulaklık':
+      'high tempo · headphones',
+  'Om 136,1 Hz':
+      'Om 136.1 Hz',
+  'Mavi gürültü':
+      'Blue noise',
+  'ince, hafif tiz':
+      'thin, slightly bright',
+  'Mor gürültü':
+      'Violet noise',
+  'çok ince, tiz':
+      'very thin, bright',
+  'Hafif yağmur':
+      'Light rain',
+  'üretilmiş doğa sesi':
+      'generated nature sound',
+  'Sağanak yağmur':
+      'Heavy rain',
+  'Okyanus dalgaları':
+      'Ocean waves',
+  'Dere suyu':
+      'Stream',
+  'Şelale':
+      'Waterfall',
+  'Rüzgâr':
+      'Wind',
+  'Kütüphane':
+      'Library',
+  'sessiz oda, sayfa hışırtısı':
+      'quiet room, rustling pages',
+  'Şömine ateşi':
+      'Fireplace',
+  'çıtırdayan odun':
+      'crackling wood',
+  'Gece ve cırcır böcekleri':
+      'Night and crickets',
+  'Binaural ritimler':
+      'Binaural beats',
+  'Saf frekanslar':
+      'Pure frequencies',
+  'Gürültüler':
+      'Noises',
+  'Doğa ve ortam':
+      'Nature & ambience',
+  'Kesintisiz döngü':
+      'Gapless loop',
+  'Ses baştan başlarken duraksamaz. Ses gelmezse ya da bozuksa kapat.':
+      'The sound does not pause when it restarts. Turn off if there is no sound or it is distorted.',
+  'Meditasyon sesleri artık baştan başlarken duraksamıyor (kesintisiz döngü). Ses seçim sayfasındaki "Kesintisiz döngü" anahtarıyla kapatabilirsin. Gürültüler 24 saniyelik, birleşimi yumuşatılmış yeni kayıtlarla değişti.':
+      'Meditation sounds no longer pause when they restart (gapless loop). You can turn it off with the "Gapless loop" switch on the sound picker. The noises were replaced with new 24-second recordings whose loop point is smoothed.',
+  'Meditasyona çok sayıda yeni ses eklendi: Delta, Theta, Alfa, Beta ritimleri ve Schumann 7,8 Hz, yeni saf frekanslar (111, Om 136,1, 417, 480 Hz), mavi ve mor gürültü, hafif yağmur, sağanak, okyanus dalgaları, dere, şelale, rüzgâr, kütüphane, şömine ve cırcır böceği. Liste gruplara ayrıldı. Doğa sesleri bilgisayarla üretilmiştir.':
+      'Many new meditation sounds: Delta, Theta, Alpha and Beta beats and Schumann 7.8 Hz, new pure frequencies (111, Om 136.1, 417, 480 Hz), blue and violet noise, light rain, downpour, ocean waves, stream, waterfall, wind, library, fireplace and crickets. The list is now grouped. Nature sounds are computer-generated.',
+  'Açık havada gündüz ışıltılı güneş, gece ay ve yıldızlar görünür: hava sayfasında canlı (dönen ışınlar, göz kırpan yıldızlar, ara sıra kayan yıldız), widget\'ta yüksek çözünürlüklü resim olarak.':
+      'In clear weather a sparkling sun shows by day and the moon and stars by night: live on the weather page (rotating rays, twinkling stars, an occasional shooting star) and as a high-resolution image in the widget.',
+  'Aralıklı alarm':
+      'Interval alarm',
+  'Aralıklı tekrar':
+      'Repeat at intervals',
+  'Başlangıçtan bitişe belli aralıkla çalar':
+      'Rings at a set interval from start to end',
+  'Aralık (dakika)':
+      'Interval (minutes)',
+  'Bitiş: {0}':
+      'End: {0}',
+  '{0} alarm: {1}':
+      '{0} alarms: {1}',
+  'Aralık en az 5 dakika, bitiş başlangıçtan sonra olmalı.':
+      'Interval must be at least 5 minutes and the end after the start.',
+  'Hızlı alarm':
+      'Quick alarm',
+  '{0} için alarm kuruldu':
+      'Alarm set for {0}',
+  'her {0}':
+      'every {0}',
+  '{0} alarm':
+      '{0} alarms',
+  '1 saat sonra':
+      'In 1 hour',
+  '{0} dk sonra':
+      'In {0} min',
+  'Zamanlama > Alarm: aralıklı alarm eklendi (örn. 13:15\'te başla, 1 saat arayla, 22:00\'de bitir). Tek satırda görünür, tek anahtarla açılıp kapanır. Üstte "15 dk / 30 dk / 1 saat sonra" hızlı alarm düğmeleri var.':
+      'Time > Alarm: interval alarms added (e.g. start at 13:15, every hour, end at 22:00). Shown as one row with a single switch. Quick alarm buttons "15 min / 30 min / 1 hour from now" are at the top.',
+  'Hava ve imsak widget\'ında yağmur damlaları azaldı. Okla kaydırılan şeritler 15 saniye sonra kendiliğinden Şimdi\'ye döner.':
+      'Fewer rain drops in the weather and prayer widget. Strips you scroll with the arrows return to Now by themselves after 15 seconds.',
+  'Hava ve imsak widget\'ında "Şimdi" ve sıradaki namaz kutusunun içi koyu, çerçevesi beyaz oldu; beyaz yazı artık net okunur.':
+      'In the weather and prayer widget the "Now" box and the next prayer box now have a dark fill and a white outline, so the white text is easy to read.',
   'Sade gradyan':
       'Plain gradient',
   'Şekil yok; yukarıdan aşağı gittikçe açılan sade renk geçişi.':
@@ -175,8 +363,8 @@ const _en = <String, String>{
       'Categories',
   'Alt kategori yok':
       'No subcategories',
-  'Henüz kategori yok. “Kategorileri düzenle” veya Ekle ile oluşturabilirsin.':
-      'No categories yet. Create one with “Edit categories” or Add.',
+  'Henüz kategori yok. Ekle ile veya Araçlar > Rutinler > Rutinleri düzenle ile oluşturabilirsin.':
+      'No categories yet. Create one with Add or Tools > Routines > Edit routines.',
   'Kategorileri düzenle':
       'Edit categories',
   'Ayarlar':
@@ -735,8 +923,8 @@ const _en = <String, String>{
       'When on, a password is asked when the app opens and when you return after more than 5 seconds in the background.',
   'Şifreyi değiştir':
       'Change password',
-  'Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme ve Ayarlar’daki yedek metni de korunmaz.':
-      'This lock protects the app screen. Data is stored unencrypted on the phone; the preview in the recent apps screen and the backup text from Settings are not protected either.',
+  'Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme de korunmaz.':
+      'This lock protects the app screen. Data is stored unencrypted on the phone; the preview in the recent apps screen is not protected either.',
   'Uygulama kilidi açıldı.':
       'App lock turned on.',
   'Uygulama kilidi kapatıldı.':

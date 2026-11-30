@@ -72,34 +72,6 @@ class SettingsPage extends StatelessWidget {
     _snack(context, tx('Şifre değiştirildi.'));
   }
 
-  /// Tüm veriyi metin olarak panoya kopyalar
-  Future<void> _copyBackup(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: store.exportBackup()));
-    if (!context.mounted) return;
-    _snack(context,
-        tx('Yedek panoya kopyalandı. Güvenli bir yere yapıştırıp sakla.'));
-  }
-
-  /// Yapıştırılan yedek metniyle tüm veriyi değiştirir
-  Future<void> _restore(BuildContext context) async {
-    final text = await showDialog<String>(
-      context: context,
-      builder: (_) => const _RestoreDialog(),
-    );
-    if (text == null || !context.mounted) return;
-    final ok = await confirmDialog(
-      context,
-      tx('Geri yüklensin mi?'),
-      tx('Mevcut verilerin yedekteki verilerle değiştirilecek. Devam edilsin mi?'),
-      okLabel: tx('Geri yükle'),
-    );
-    if (!ok || !context.mounted) return;
-    final err = store.importBackup(text);
-    if (!context.mounted) return;
-    if (err == null) Notifier.rescheduleAll();
-    _snack(context, err ?? tx('Yedek geri yüklendi.'));
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -122,13 +94,26 @@ class SettingsPage extends StatelessWidget {
                 Expanded(child: Divider(height: 1, color: p.line)),
               ]),
             );
-        Widget sec(String s, List<Widget> kids) => Container(
+        // Uygulama / araç satırı: ad + simge, altında açma kapama düğmeleri
+        Widget appRow(String name, IconData ic, Color? c, List<Widget> chips) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(ic, size: 20, color: c ?? p.soft),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(tx(name),
+                        style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 4, children: chips),
+                Divider(height: 14, color: p.line),
+              ]),
+            );
+        Widget sec(String s, Color tone, IconData ic, List<Widget> kids) => Container(
               margin: const EdgeInsets.only(top: 10),
-              decoration: BoxDecoration(
-                color: p.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.line),
-              ),
+              decoration: toneCardDeco(p, tone),
               child: Theme(
                 data: Theme.of(context)
                     .copyWith(dividerColor: Colors.transparent),
@@ -138,6 +123,9 @@ class SettingsPage extends StatelessWidget {
                   tilePadding: const EdgeInsets.symmetric(horizontal: 14),
                   childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                   expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  leading: toneIcon(p, tone, ic),
                   title: Text(s,
                       style: TextStyle(
                           fontSize: 16,
@@ -158,7 +146,7 @@ class SettingsPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             children: [
-              sec(tx('Profil ve hatırlatma'), [
+              sec(tx('Profil ve hatırlatma'), const Color(0xFF4A90D9), Icons.person_rounded, [
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.person_outline_rounded),
@@ -168,7 +156,7 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => Navigator.of(context)
                       .push(slideFromRight(const ProfilePage())),
                 ),
-              sub(tx('Hatırlatıcılar')),
+              sub(tx('Bildirimler')),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.verified_user_outlined),
@@ -188,7 +176,7 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => showReminderHelp(context),
               ),
               ]),
-              sec(tx('Ana ekran'), [
+              sec(tx('Ana ekran'), const Color(0xFF4CAF7A), Icons.home_rounded, [
                 const WidgetSetupTile(),
                 const WidgetSectionsTile(),
                 SwitchListTile(
@@ -201,22 +189,6 @@ class SettingsPage extends StatelessWidget {
                     store.setProf('tvpip', v);
                     pip.want(v && tvPop.chan != null);
                   },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.tips_and_updates_outlined),
-                  title: Text(tx('İpucu kartı')),
-                  subtitle: Text(tx('Alt bildirim alanında uygulama ipuçları kart olarak görünür. Sağa kaydır: gizle, sola kaydır: yenisi.')),
-                  value: tipsOn(),
-                  onChanged: (v) => store.setProf('tipson', v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.format_quote_rounded),
-                  title: Text(tx('Söz kartı')),
-                  subtitle: Text(tx('Alt bildirim alanında özlü sözler ayrı bir kart olarak görünür.')),
-                  value: quotesOn(),
-                  onChanged: (v) => store.setProf('quoteon', v),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -322,7 +294,23 @@ class SettingsPage extends StatelessWidget {
                     if (v) prayer.ensure();
                   },
                 ),
-              sub(tx('Özlü sözler')),
+              sub(tx('Özlü sözler ve ipuçları')),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.tips_and_updates_outlined),
+                  title: Text(tx('İpucu kartı')),
+                  subtitle: Text(tx('Alt bildirim alanında uygulama ipuçları kart olarak görünür. Sağa kaydır: gizle, sola kaydır: yenisi.')),
+                  value: tipsOn(),
+                  onChanged: (v) => store.setProf('tipson', v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.format_quote_rounded),
+                  title: Text(tx('Söz kartı')),
+                  subtitle: Text(tx('Alt bildirim alanında özlü sözler ayrı bir kart olarak görünür.')),
+                  value: quotesOn(),
+                  onChanged: (v) => store.setProf('quoteon', v),
+                ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tx('Ana ekranda özlü söz göster')),
@@ -347,24 +335,15 @@ class SettingsPage extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 16),
-                Text(tx('Ne sıklıkla değişsin?'),
+                Text(tx('Ne sıklıkla değişsin? (saat · dakika; boş = her açılışta)'),
                     style: TextStyle(color: p.soft)),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  for (final h in [
-                    [0, tx('Her açılışta')],
-                    [1, tx('Saatte bir')],
-                    [3, tx('3 saatte bir')],
-                    [6, tx('6 saatte bir')],
-                    [12, tx('12 saatte bir')],
-                    [24, tx('Günde bir')],
-                  ])
-                    ChoiceChip(
-                      label: Text(h[1] as String),
-                      selected: store.quoteHours == h[0],
-                      onSelected: (_) => store.setQuoteHours(h[0] as int),
-                    ),
-                ]),
+                DurField(
+                  key: const ValueKey('quote_dur'),
+                  seconds: store.quoteMinutes * 60,
+                  showSec: false,
+                  onChanged: (s) => store.setQuoteMinutes(s ~/ 60),
+                ),
                 const SizedBox(height: 8),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -383,7 +362,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ],
               ]),
-              sec(tx('Görünüm ve dil'), [
+              sec(tx('Görünüm ve dil'), const Color(0xFF8E6BD8), Icons.palette_rounded, [
               Text(tx('Görünüm'), style: TextStyle(color: p.soft)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
@@ -459,18 +438,15 @@ class SettingsPage extends StatelessWidget {
                 style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
               ),
               ]),
-              sec(tx('Uygulamalar ve araçlar'), [
+              sec(tx('Uygulamalar ve araçlar'), const Color(0xFFE8913A), Icons.apps_rounded, [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                      tx('Kapattığın bölüm ekrandan kalkar; verilerin silinmez, tekrar açınca geri gelir.'),
+                      tx('Her satırda: Göster (kapatırsan bölüm ekrandan kalkar, veri silinmez), Araçlar\'da (Araçlar menüsünde görünsün) ve Ana ekranda (kısayol).'),
                       style: TextStyle(color: p.soft, fontSize: 13)),
                 ),
                 for (final a in const [
                   ('todo', 'Yapılacaklar', Icons.task_alt_rounded),
-                  ('diary', 'Günlük', Icons.menu_book_rounded),
-                  ('rem', 'Hatırlatıcı', Icons.notifications_active_outlined),
-                  ('wallet', 'Cüzdan', Icons.account_balance_wallet_rounded),
                   ('study', 'Ders çalışma', Icons.school_rounded),
                   ('study_lgs', 'LGS', Icons.menu_book_rounded),
                   ('study_dil', 'Yabancı dil', Icons.translate_rounded),
@@ -484,29 +460,36 @@ class SettingsPage extends StatelessWidget {
                   ('news', 'Haber', Icons.newspaper_rounded),
                   ('online', 'Online', Icons.cloud_queue_rounded),
                 ])
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    secondary: Icon(a.$3),
-                    title: Text(tx(a.$2)),
-                    value: !store.appHidden(a.$1),
-                    onChanged: (v) => store.setAppHidden(a.$1, !v),
-                  ),
-              sub(tx('Araçlar')),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(tx('Seçtiklerin Araçlar menüsünde görünür.'),
-                      style: TextStyle(color: p.soft, fontSize: 13)),
-                ),
+                  appRow(a.$2, a.$3, null, [
+                    FilterChip(
+                      label: Text(tx('Göster')),
+                      selected: !store.appHidden(a.$1),
+                      onSelected: (v) => store.setAppHidden(a.$1, !v),
+                    ),
+                  ]),
                 for (final t in toolList())
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    secondary: Icon(t.$3, color: t.$4),
-                    title: Text(t.$2),
-                    value: !store.hiddenTools.contains(t.$1),
-                    onChanged: (v) => store.setToolHidden(t.$1, !v),
-                  ),
+                  appRow(t.$2, t.$3, t.$4, [
+                    // Günlük ve Cüzdan: uygulama açma kapama da burada
+                    if (t.$1 == 'wallet' || t.$1 == 'diarytool')
+                      FilterChip(
+                        label: Text(tx('Göster')),
+                        selected: !store.appHidden(t.$1 == 'wallet' ? 'wallet' : 'diary'),
+                        onSelected: (v) =>
+                            store.setAppHidden(t.$1 == 'wallet' ? 'wallet' : 'diary', !v),
+                      ),
+                    FilterChip(
+                      label: Text(tx('Araçlar\'da')),
+                      selected: !store.hiddenTools.contains(t.$1),
+                      onSelected: (v) => store.setToolHidden(t.$1, !v),
+                    ),
+                    FilterChip(
+                      label: Text(tx('Ana ekranda')),
+                      selected: store.shortcutOn(t.$1),
+                      onSelected: (v) => store.setShortcut(t.$1, v),
+                    ),
+                  ]),
               ]),
-              sec(tx('Sesli komut'), [
+              sec(tx('Sesli komut'), const Color(0xFF22B3B3), Icons.mic_rounded, [
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.list_alt_rounded),
@@ -566,7 +549,7 @@ class SettingsPage extends StatelessWidget {
                   onChanged: store.setVoiceConfirm,
                 ),
               ]),
-              sec(tx('Güvenlik ve yedek'), [
+              sec(tx('Güvenlik ve yedek'), const Color(0xFFE0607E), Icons.shield_rounded, [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tx('Uygulama kilidi')),
@@ -583,7 +566,7 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => _changePassword(context),
                 ),
               Text(
-                tx('Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme ve Ayarlar’daki yedek metni de korunmaz.'),
+                tx('Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme de korunmaz.'),
                 style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
               ),
               sub(tx('Yedek')),
@@ -634,24 +617,8 @@ class SettingsPage extends StatelessWidget {
                     : tx('Henüz yedek alınmadı.'),
                 style: TextStyle(fontSize: 12.5, color: p.ink),
               ),
-              const SizedBox(height: 12),
-              Text(tx('Metin olarak (eski yöntem)'),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: p.ink)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton.icon(
-                  onPressed: () => _copyBackup(context),
-                  icon: const Icon(Icons.copy_rounded),
-                  label: Text(tx('Yedeği kopyala')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _restore(context),
-                  icon: const Icon(Icons.restore_rounded),
-                  label: Text(tx('Yedeği geri yükle')),
-                ),
               ]),
-              ]),
-              sec(tx('Hakkında'), [
+              sec(tx('Hakkında'), const Color(0xFF7F8FA6), Icons.info_rounded, [
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.auto_awesome_rounded),
@@ -835,82 +802,6 @@ class _CustomQuotesPageState extends State<CustomQuotesPage> {
     );
   }
 }
-
-// ---------------------------------------------------------------
-// YEDEĞİ GERİ YÜKLE penceresi: yedek metni buraya yapıştırılır
-// ---------------------------------------------------------------
-class _RestoreDialog extends StatefulWidget {
-  const _RestoreDialog();
-
-  @override
-  State<_RestoreDialog> createState() => _RestoreDialogState();
-}
-
-class _RestoreDialogState extends State<_RestoreDialog> {
-  final _c = TextEditingController();
-  String? _err;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  Future<void> _paste() async {
-    final d = await Clipboard.getData(Clipboard.kTextPlain);
-    if (d?.text != null && mounted) {
-      setState(() {
-        _c.text = d!.text!;
-        _err = null;
-      });
-    }
-  }
-
-  void _ok() {
-    final t = _c.text.trim();
-    if (t.isEmpty) {
-      setState(() => _err = tx('Yedek metni boş'));
-      return;
-    }
-    Navigator.pop(context, t);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(tx('Yedeği geri yükle')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _c,
-            minLines: 4,
-            maxLines: 6,
-            decoration: InputDecoration(
-              hintText: tx('Yedek metnini buraya yapıştır'),
-              errorText: _err,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _paste,
-            icon: const Icon(Icons.content_paste_rounded),
-            label: Text(tx('Panodan yapıştır')),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tx('Vazgeç'))),
-        FilledButton(onPressed: _ok, child: Text(tx('Geri yükle'))),
-      ],
-    );
-  }
-}
-
 
 // ---------------------------------------------------------------
 // RENK SKALASI: ton (renk), doygunluk ve parlaklık kaydırıcılarıyla

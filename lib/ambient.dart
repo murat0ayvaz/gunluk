@@ -448,16 +448,16 @@ class _WxBgState extends State<_WxBg> with SingleTickerProviderStateMixin {
           break;
         case 'rain':
           t = const [
-            (Color(0xFF4A5D78), 0.44),
-            (Color(0xFF7A8CA6), 0.18),
-            (Color(0xFF3F5068), 0.38)
+            (Color(0xFF566B88), 0.54),
+            (Color(0xFF8396B2), 0.30),
+            (Color(0xFF475A76), 0.50)
           ];
           break;
         case 'storm':
           t = const [
-            (Color(0xFF3B3F63), 0.50),
-            (Color(0xFF6A6A9A), 0.18),
-            (Color(0xFF2E3150), 0.44)
+            (Color(0xFF3B3F63), 0.60),
+            (Color(0xFF6A6A9A), 0.28),
+            (Color(0xFF2E3150), 0.54)
           ];
           break;
         case 'snow':
@@ -520,15 +520,19 @@ class _WxPainter extends CustomPainter {
 
   /// Tek parça (üst üste binmeyen) bulut şekli
   void _cloud(Canvas c, double cx, double cy, double s, double op) {
-    final path = Path()
-      ..addOval(Rect.fromCircle(center: Offset(cx, cy), radius: s * 0.5))
-      ..addOval(
-          Rect.fromCircle(center: Offset(cx + s * 0.5, cy + s * 0.1), radius: s * 0.6))
-      ..addOval(
-          Rect.fromCircle(center: Offset(cx - s * 0.5, cy + s * 0.15), radius: s * 0.4))
-      ..addRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(cx - s * 0.9, cy + s * 0.1, s * 1.8, s * 0.5),
-          Radius.circular(s * 0.25)));
+    // Kabarık bulut: ortası yüksek, yanları alçalan 7 daire + yassı taban
+    final path = Path();
+    const n = 7;
+    for (var i = 0; i < n; i++) {
+      final u = i / (n - 1);
+      final r = s * (0.20 + 0.34 * math.pow(math.sin(math.pi * u), 0.9)) *
+          (0.9 + 0.2 * _h(i + s));
+      final x = cx + (u - 0.5) * s * 1.7;
+      path.addOval(Rect.fromCircle(center: Offset(x, cy + s * 0.35 - r), radius: r));
+    }
+    path.addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx - s * 0.88, cy + s * 0.18, s * 1.76, s * 0.2),
+        Radius.circular(s * 0.1)));
     c.drawPath(path, Paint()..color = Colors.white.withOpacity(op));
   }
 
@@ -543,16 +547,16 @@ class _WxPainter extends CustomPainter {
   }
 
   void _rain(Canvas c, Size z, int n, {double speed = 1}) {
-    final col = dark ? Colors.white : const Color(0xFF3E5A7C);
+    final col = dark ? Colors.white : const Color(0xFF2B4466);
     final pt = Paint()
-      ..strokeWidth = 1.2
+      ..strokeWidth = 1.9
       ..strokeCap = StrokeCap.round
-      ..color = col.withOpacity(dark ? 0.30 : 0.38);
+      ..color = col.withOpacity(dark ? 0.50 : 0.62);
     for (var i = 0; i < n; i++) {
       final x = _h(i * 2 + 1) * z.width * 1.2 - z.width * 0.1;
       final sp = (12 + (i % 5) * 2) * speed;
       final y = ((t * sp + _h(i * 3 + 2)) % 1.0) * (z.height + 60) - 30;
-      c.drawLine(Offset(x, y), Offset(x - 5, y + 16), pt);
+      c.drawLine(Offset(x, y), Offset(x - 6, y + 22), pt);
     }
   }
 
@@ -568,14 +572,158 @@ class _WxPainter extends CustomPainter {
     }
   }
 
+  /// Yıldızlar: farklı boy ve parlaklıkta, göz kırpar; birkaçı 4 uçlu ışıltılı. Ara sıra kayan yıldız.
   void _stars(Canvas c, Size z) {
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 90; i++) {
       final x = _h(i * 2 + 1) * z.width;
-      final y = _h(i * 5 + 2) * z.height * 0.7;
-      final tw = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 3 + _h(i + 9) * 6.28);
-      c.drawCircle(Offset(x, y), 0.8 + _h(i + 3) * 0.9,
-          Paint()..color = Colors.white.withOpacity(0.25 + 0.6 * tw));
+      final y = _h(i * 5 + 2) * z.height * 0.75;
+      final big = i < 16;
+      final tw = 0.5 + 0.5 * math.sin(t * 2 * math.pi * (3 + (i % 3)) + _h(i + 9) * 6.28);
+      final r = big ? 1.3 + _h(i + 3) * 1.1 : 0.6 + _h(i + 3) * 0.8;
+      final warm = _h(i + 17) > 0.7;
+      final col = warm ? const Color(0xFFFFF1CF) : (_h(i + 23) > 0.5 ? Colors.white : const Color(0xFFD6E6FF));
+      final op = (big ? 0.55 : 0.25) + (big ? 0.45 : 0.55) * tw;
+      if (big) {
+        c.drawCircle(Offset(x, y), r * 3.2,
+            Paint()
+              ..color = col.withOpacity(0.18 * op)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      }
+      c.drawCircle(Offset(x, y), r, Paint()..color = col.withOpacity(op));
+      if (i < 6) {
+        final l = r * 7 * (0.6 + 0.4 * tw);
+        final pt = Paint()
+          ..strokeWidth = 0.9
+          ..strokeCap = StrokeCap.round
+          ..color = col.withOpacity(0.55 * op);
+        c.drawLine(Offset(x - l, y), Offset(x + l, y), pt);
+        c.drawLine(Offset(x, y - l), Offset(x, y + l), pt);
+      }
     }
+    // kayan yıldız: 40 sn'lik döngüde 2 kez, kısa
+    for (final s0 in const [0.31, 0.74]) {
+      final d = t - s0;
+      if (d < 0 || d > 0.022) continue;
+      final u = d / 0.022;
+      final sx = z.width * (0.15 + 0.5 * s0);
+      final sy = z.height * 0.06;
+      final head = Offset(sx + u * z.width * 0.34, sy + u * z.height * 0.16);
+      final tail = Offset(head.dx - z.width * 0.12, head.dy - z.height * 0.055);
+      c.drawLine(
+          tail,
+          head,
+          Paint()
+            ..strokeWidth = 1.6
+            ..strokeCap = StrokeCap.round
+            ..shader = LinearGradient(colors: [
+              Colors.white.withOpacity(0),
+              Colors.white.withOpacity(0.9 * (1 - u))
+            ]).createShader(Rect.fromPoints(tail, head)));
+    }
+  }
+
+  /// Güneş: yumuşak hale, yavaş dönen ışınlar ve parlak çekirdek
+  void _sun(Canvas c, Size z) {
+    final w = z.width;
+    final o = Offset(w * 0.82, z.height * 0.09);
+    final pulse = 1 + 0.03 * math.sin(t * 2 * math.pi * 2);
+    _halo(c, o, w * 0.70 * pulse, const Color(0xFFFFE9A8), dark ? 0.26 : 0.55);
+    _halo(c, o, w * 0.34 * pulse, const Color(0xFFFFF4C8), dark ? 0.30 : 0.70);
+    // ışınlar
+    c.save();
+    c.translate(o.dx, o.dy);
+    c.rotate(t * 2 * math.pi * 0.5);
+    const n = 18;
+    for (var i = 0; i < n; i++) {
+      final a = i * 2 * math.pi / n;
+      final len = w * (0.34 + 0.16 * _h(i + 4)) * (1 + 0.05 * math.sin(t * 2 * math.pi * 3 + i));
+      final wd = w * 0.012 * (1 + _h(i + 8));
+      final p = Path()
+        ..moveTo(math.cos(a - 0.03) * w * 0.07, math.sin(a - 0.03) * w * 0.07)
+        ..lineTo(math.cos(a) * len + math.cos(a + math.pi / 2) * 0, math.sin(a) * len)
+        ..lineTo(math.cos(a + 0.03) * w * 0.07, math.sin(a + 0.03) * w * 0.07)
+        ..close();
+      c.drawPath(
+          p,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              const Color(0xFFFFF3C0).withOpacity(dark ? 0.35 : 0.65),
+              const Color(0xFFFFE08A).withOpacity(0)
+            ]).createShader(Rect.fromCircle(center: Offset.zero, radius: len))
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, wd));
+    }
+    c.restore();
+    // çekirdek
+    c.drawCircle(
+        o,
+        w * 0.075,
+        Paint()
+          ..shader = const RadialGradient(colors: [
+            Color(0xFFFFFFF4),
+            Color(0xFFFFEE9C),
+            Color(0xFFFFC84A)
+          ], stops: [0.0, 0.6, 1.0])
+              .createShader(Rect.fromCircle(center: o, radius: w * 0.075)));
+  }
+
+  /// Ay: küre gölgelemeli, lekeli ve kraterli, soluk mavi halesi var
+  void _moon(Canvas c, Size z) {
+    final w = z.width;
+    final o = Offset(w * 0.80, z.height * 0.10);
+    final r = w * 0.085;
+    _halo(c, o, r * 5.2, const Color(0xFFBFD4FF), 0.26);
+    _halo(c, o, r * 2.6, const Color(0xFFE6EEFF), 0.34);
+    final rect = Rect.fromCircle(center: o, radius: r);
+    c.drawCircle(
+        o,
+        r,
+        Paint()
+          ..shader = const RadialGradient(
+                  center: Alignment(-0.35, -0.4),
+                  radius: 1.15,
+                  colors: [Color(0xFFFFFBEA), Color(0xFFF1EAD0), Color(0xFFCFC8AA)],
+                  stops: [0.0, 0.55, 1.0])
+              .createShader(rect));
+    c.save();
+    c.clipPath(Path()..addOval(rect));
+    // maria: koyu yumuşak lekeler
+    for (var i = 0; i < 6; i++) {
+      final mx = o.dx + (_h(i * 3 + 1) - 0.5) * r * 1.3;
+      final my = o.dy + (_h(i * 3 + 2) - 0.5) * r * 1.3;
+      c.drawOval(
+          Rect.fromCenter(
+              center: Offset(mx, my),
+              width: r * (0.4 + _h(i + 6) * 0.5),
+              height: r * (0.3 + _h(i + 7) * 0.4)),
+          Paint()
+            ..color = const Color(0xFF9C9578).withOpacity(0.30)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.12));
+    }
+    // kraterler
+    for (var i = 0; i < 16; i++) {
+      final a = _h(i * 5 + 1) * 6.283, d = math.sqrt(_h(i * 5 + 2)) * r * 0.85;
+      final cx = o.dx + math.cos(a) * d, cy = o.dy + math.sin(a) * d;
+      final cr = r * (0.04 + _h(i + 30) * 0.08);
+      c.drawCircle(Offset(cx, cy), cr, Paint()..color = const Color(0xFF8C866C).withOpacity(0.16));
+      c.drawCircle(
+          Offset(cx + cr * 0.25, cy + cr * 0.25),
+          cr * 0.8,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = cr * 0.25
+            ..color = Colors.white.withOpacity(0.25));
+    }
+    // sağ alt kenar hafif gölge (küre hissi)
+    c.drawCircle(
+        o + Offset(r * 0.25, r * 0.25),
+        r * 1.05,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            Colors.transparent,
+            const Color(0xFF3A3A55).withOpacity(0.28)
+          ], stops: const [0.7, 1.0])
+              .createShader(Rect.fromCircle(center: o + Offset(r * 0.25, r * 0.25), radius: r * 1.05)));
+    c.restore();
   }
 
   void _fog(Canvas c, Size z) {
@@ -610,32 +758,17 @@ class _WxPainter extends CustomPainter {
       case 'sun':
         if (night) {
           _stars(canvas, size);
-          _halo(canvas, Offset(w * 0.8, h * 0.12), w * 0.38,
-              const Color(0xFFFFF3C4), 0.22);
-          canvas.drawCircle(Offset(w * 0.8, h * 0.12), w * 0.055,
-              Paint()..color = const Color(0xFFFFF3C4).withOpacity(0.75));
+          _moon(canvas, size);
         } else {
-          final pulse = 1 + 0.04 * math.sin(t * 2 * math.pi * 2);
-          final o = Offset(w * 0.82, h * 0.10);
-          _halo(canvas, o, w * 0.60 * pulse, const Color(0xFFFFE08A), dark ? 0.30 : 0.60);
-          for (var i = 0; i < 3; i++) {
-            final u = (t * 2 + i / 3) % 1.0;
-            canvas.drawCircle(
-                o,
-                w * (0.16 + 0.34 * u),
-                Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 1.4
-                  ..color = Colors.white.withOpacity((dark ? 0.16 : 0.55) * (1 - u)));
-          }
+          _sun(canvas, size);
         }
         break;
       case 'part':
         if (night) {
           _stars(canvas, size);
+          _moon(canvas, size);
         } else {
-          _halo(canvas, Offset(w * 0.82, h * 0.10), w * 0.45,
-              const Color(0xFFFFE08A), dark ? 0.18 : 0.40);
+          _sun(canvas, size);
         }
         _clouds(canvas, size, 3, cloudOp, 1);
         break;
@@ -646,12 +779,12 @@ class _WxPainter extends CustomPainter {
         _fog(canvas, size);
         break;
       case 'rain':
-        _clouds(canvas, size, 3, dark ? 0.06 : 0.20, 1);
-        _rain(canvas, size, 46);
+        _clouds(canvas, size, 4, dark ? 0.10 : 0.30, 1);
+        _rain(canvas, size, 90);
         break;
       case 'storm':
-        _clouds(canvas, size, 4, dark ? 0.06 : 0.20, 1);
-        _rain(canvas, size, 70, speed: 1.3);
+        _clouds(canvas, size, 5, dark ? 0.10 : 0.30, 1);
+        _rain(canvas, size, 130, speed: 1.3);
         // 40 sn'de 3 kısa şimşek parlaması
         var f = 0.0;
         for (final c0 in const [0.12, 0.47, 0.78]) {

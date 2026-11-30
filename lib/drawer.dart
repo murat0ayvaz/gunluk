@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'diary.dart';
-import 'manage.dart';
 import 'settings.dart';
 import 'stats.dart';
 import 'strings.dart';
@@ -13,7 +12,7 @@ import 'wallet.dart';
 // SOLDAKİ MENÜ (Your Book): verileri topluca görmek için
 //  - Günlük: notu olan günlerin işaretli olduğu takvim
 //  - Kategoriler -> alt kategoriye dokununca istatistik ekranı
-//  - Kategorileri düzenle / Ayarlar
+//  - Ayarlar (tonlu gradyan kartlar)
 //  - En altta sürüm bilgisi
 // ---------------------------------------------------------------
 class AppDrawer extends StatelessWidget {
@@ -27,6 +26,30 @@ class AppDrawer extends StatelessWidget {
         final p = palOf(context);
         final nav = Navigator.of(context);
 
+        const tGun = Color(0xFF8E6BD8);
+        const tCuz = Color(0xFF4CAF7A);
+        const tKat = Color(0xFF4A90D9);
+        const tAyr = Color(0xFF7F8FA6);
+
+        // Tonlu gradyan kart içinde tek satır
+        Widget card(Color tone, IconData ic, String title, VoidCallback onTap) =>
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+              decoration: toneCardDeco(p, tone),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: toneIcon(p, tone, ic),
+                  title: Text(title,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: Icon(Icons.chevron_right_rounded, color: p.soft),
+                  onTap: onTap,
+                ),
+              ),
+            );
+
         return Drawer(
           backgroundColor: p.bg,
           child: SafeArea(
@@ -37,93 +60,96 @@ class AppDrawer extends StatelessWidget {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      if (!store.appHidden('diary')) ListTile(
-                        leading: const Icon(Icons.menu_book_rounded),
-                        title: Text(tx('Günlük')),
-                        onTap: () {
+                      if (!store.appHidden('diary'))
+                        card(tGun, Icons.menu_book_rounded, tx('Günlük'), () {
                           nav.pop();
                           nav.push(MaterialPageRoute<void>(
                               builder: (_) => const DiaryCalendarPage()));
-                        },
-                      ),
-                      if (!store.appHidden('wallet')) ListTile(
-                        leading: const Icon(Icons.account_balance_wallet_rounded),
-                        title: Text(tx('Cüzdan')),
-                        onTap: () {
+                        }),
+                      if (!store.appHidden('wallet'))
+                        card(tCuz, Icons.account_balance_wallet_rounded,
+                            tx('Cüzdan'), () {
                           nav.pop();
                           nav.push(MaterialPageRoute<void>(
                               builder: (_) => const WalletPage(stats: true)));
-                        },
-                      ),
-                      Divider(color: p.line),
-                      ExpansionTile(
-                        shape: const Border(),
-                        collapsedShape: const Border(),
-                        initiallyExpanded: false,
-                        leading: const Icon(Icons.category_outlined),
-                        title: Text(tx('Kategoriler'),
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
-                        children: [
-                      for (final c in store.cats)
-                        ExpansionTile(
-                          shape: const Border(),
-                          collapsedShape: const Border(),
-                          title: Text(c.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          children: [
-                            if (c.subs.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(32, 0, 16, 12),
-                                child: Text(tx('Alt kategori yok'),
-                                    style: TextStyle(color: p.soft)),
-                              ),
-                            for (final s in c.subs)
-                              ListTile(
-                                contentPadding:
-                                    const EdgeInsets.only(left: 32, right: 20),
-                                title: Text(s.name),
-                                trailing: Text(s.unit,
-                                    style: TextStyle(color: p.soft)),
-                                onTap: () {
-                                  nav.pop();
-                                  nav.push(MaterialPageRoute<void>(
-                                      builder: (_) => StatsPage(subId: s.id)));
-                                },
-                              ),
-                          ],
+                        }),
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+                        decoration: toneCardDeco(p, tKat),
+                        child: Theme(
+                          data: Theme.of(context)
+                              .copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            shape: const Border(),
+                            collapsedShape: const Border(),
+                            initiallyExpanded: false,
+                            leading: toneIcon(p, tKat, Icons.category_outlined),
+                            title: Text(tx('Kategoriler'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            childrenPadding:
+                                const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                            children: [
+                              for (final c in store.cats)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 6),
+                                  decoration:
+                                      toneCardDeco(p, tKat, radius: 12, light: true),
+                                  child: Theme(
+                                    data: Theme.of(context).copyWith(
+                                        dividerColor: Colors.transparent),
+                                    child: ExpansionTile(
+                                      shape: const Border(),
+                                      collapsedShape: const Border(),
+                                      title: Text(c.name,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w600)),
+                                      children: [
+                                        if (c.subs.isEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                16, 0, 16, 12),
+                                            child: Text(tx('Alt kategori yok'),
+                                                style: TextStyle(color: p.soft)),
+                                          ),
+                                        for (final s in c.subs)
+                                          ListTile(
+                                            contentPadding:
+                                                const EdgeInsets.only(
+                                                    left: 16, right: 16),
+                                            title: Text(s.name),
+                                            trailing: Text(s.unit,
+                                                style: TextStyle(color: p.soft)),
+                                            onTap: () {
+                                              nav.pop();
+                                              nav.push(MaterialPageRoute<void>(
+                                                  builder: (_) =>
+                                                      StatsPage(subId: s.id)));
+                                            },
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              if (store.cats.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Text(
+                                      tx('Henüz kategori yok. Ekle ile veya Araçlar > Rutinler > Rutinleri düzenle ile oluşturabilirsin.'),
+                                      style: TextStyle(color: p.soft)),
+                                ),
+                            ],
+                          ),
                         ),
-                      if (store.cats.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Text(
-                              tx('Henüz kategori yok. “Kategorileri düzenle” veya Ekle ile oluşturabilirsin.'),
-                              style: TextStyle(color: p.soft)),
-                        ),
-                        ],
                       ),
                     ],
                   ),
                 ),
-                Divider(color: p.line, height: 1),
-                ListTile(
-                  leading: const Icon(Icons.tune_rounded),
-                  title: Text(tx('Kategorileri düzenle')),
-                  onTap: () {
-                    nav.pop();
-                    nav.push(MaterialPageRoute<void>(
-                        builder: (_) => const ManagePage()));
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.settings_outlined),
-                  title: Text(tx('Ayarlar')),
-                  onTap: () {
-                    nav.pop();
-                    nav.push(MaterialPageRoute<void>(
-                        builder: (_) => const SettingsPage()));
-                  },
-                ),
+                card(tAyr, Icons.settings_outlined, tx('Ayarlar'), () {
+                  nav.pop();
+                  nav.push(MaterialPageRoute<void>(
+                      builder: (_) => const SettingsPage()));
+                }),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 10),
                   child: Text('Your Book • v$appVersion',

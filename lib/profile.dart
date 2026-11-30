@@ -43,7 +43,15 @@ bool inWork(DateTime t) {
 }
 
 Duration entryInterval(DateTime t) =>
-    Duration(minutes: store.pInt('erHrs', 1) * 60 * (inWork(t) ? 2 : 1));
+    Duration(minutes: erMinutes() * (inWork(t) ? 2 : 1));
+
+/// Giriş hatırlatma süresi (dakika): 'erMin' yazılmışsa o; yoksa eski saat ayarı ('erHrs') x 60
+int erMinutes() {
+  final m = store.pInt('erMin', 0);
+  if (m >= 1) return m;
+  final h = store.pInt('erHrs', 1);
+  return (h < 1 ? 1 : h) * 60;
+}
 
 /// Uyanık değilse bir sonraki uyanma saatine taşır
 DateTime nextActive(DateTime t) {
@@ -444,14 +452,21 @@ class _ProfileFormState extends State<ProfileForm> {
                 if (store.pBool('erOn', true))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text(tx('Süre:'), style: TextStyle(color: p.soft)),
-                      for (final h in [1, 2, 3, 4])
-                        ChoiceChip(
-                          label: Text(tx('{0} saat', [h])),
-                          selected: store.pInt('erHrs', 1) == h,
-                          onSelected: (_) => _set('erHrs', h),
-                        ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tx('Süre (saat · dakika)'), style: TextStyle(color: p.soft)),
+                      const SizedBox(height: 6),
+                      DurField(
+                        key: const ValueKey('er_dur'),
+                        seconds: erMinutes() * 60,
+                        showSec: false,
+                        onChanged: (s) {
+                          final m = s ~/ 60;
+                          if (m >= 10) _set('erMin', m);
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      Text(tx('En az 10 dakika. Mesai saatinde süre 2 katı olur.'),
+                          style: TextStyle(color: p.soft, fontSize: 12.5)),
                     ]),
                   ),
               ]),

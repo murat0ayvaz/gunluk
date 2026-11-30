@@ -151,7 +151,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _prOpen = false;
       day = dayOnly(DateTime.now());
       _openSec.clear();
+      // Yenilemede gizlenen "rutin girişi yok" satırı geri gelmez (uygulama yeniden açılınca gelir)
+      final erHid = _hidden.contains('er');
       _hidden.clear();
+      if (erHid) _hidden.add('er');
       _catFilter = null;
     });
   }
@@ -697,25 +700,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             title: _label()),
                       ),
                     ),
-                    if (store.homeOn('rem') && !store.appHidden('rem') && !_hidden.contains('rem')) 'rem': _HomeSection(
-                      key: const ValueKey('sec_rem'),
-                      onSwipe: (l) => _swipeSec('rem', l),
-                      icon: Icons.notifications_active_outlined,
-                      title: tx('Hatırlatıcı'),
-                      tone: const Color(0xFFF08A3C),
-                      onAdd: (o) => showReminderSheet(context, origin: o),
-                      badge: () {
-                        final n = store.reminders
-                            .where((r) => r.enabled && !reminderFinished(r))
-                            .length;
-                        return n > 0 ? '$n' : '';
-                      }(),
-                      open: _openSec.contains('rem'),
-                      onToggle: () => setState(() => _openSec.contains('rem')
-                          ? _openSec.remove('rem')
-                          : _openSec.add('rem')),
-                      child: const RemindersBody(),
-                    ),
                     if (store.homeOn('memo') && !_hidden.contains('memo')) 'memo': _HomeSection(
                       key: const ValueKey('sec_memo'),
                       onSwipe: (l) => _swipeSec('memo', l),
@@ -764,9 +748,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               dynSec('mt_$tg', Icons.label_outline_rounded, tg, MemoTagHome(tag: tg),
                   () => store.setMemoHomeTag(tg, false)),
         ];
-        // Kısayol ızgarası (araç sayfalarındaki raptiyeyle eklenenler); klavyeli bölüm açıkken gizlenir
-        final gridOn = !_openSec.any(
-            (k) => k == 'routine' || k == 'todo' || k == 'note' || k == 'rem' || k == 'memo');
+        // Kısayol ızgarası (araç sayfalarındaki raptiyeyle eklenenler); klavye açıkken gizlenir
+        // 1.25.57: bölüm açıkken de görünür; yalnız klavye açıkken (yazarken) gizlenir
+        final gridOn = MediaQuery.of(context).viewInsets.bottom == 0;
         final children = <Widget>[
           if (gridOn)
             _ShortcutGrid(

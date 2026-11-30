@@ -7,7 +7,7 @@ import 'ui.dart';
 
 // ---------------------------------------------------------------
 // ANA EKRAN DÜZENİ
-//  Bölümleri (hava, namaz, Rutinler, Yapılacaklar, Günlük, Hatırlatıcı, Diğer kayıtlar)
+//  Bölümleri (hava, namaz, Rutinler, Yapılacaklar, Günlük, Diğer kayıtlar)
 //  ve üst bardaki simgeleri tutup sürükleyerek sırala. Simgeler açılıp kapatılabilir.
 //  Tema 3'te hava ve namaz alttadır; bunların sırası kendi aralarında değişir.
 // ---------------------------------------------------------------
@@ -17,7 +17,6 @@ const _secNames = {
   'routine': ('Rutinler', Icons.checklist_rounded),
   'todo': ('Yapılacaklar', Icons.task_alt_rounded),
   'note': ('Günlük', Icons.menu_book_rounded),
-  'rem': ('Hatırlatıcı', Icons.notifications_active_outlined),
   'memo': ('Notlar', Icons.sticky_note_2_outlined),
   'other': ('Diğer kayıtlar', Icons.more_horiz_rounded),
 };
@@ -110,7 +109,7 @@ class HomeLayoutPage extends StatelessWidget {
                     child: ListTile(
                       leading: Icon(_secNames[id]!.$2),
                       title: Text(tx(_secNames[id]!.$1)),
-                      trailing: (id == 'wx' || id == 'pr' || id == 'other')
+                      trailing: (id == 'wx' || id == 'pr' || id == 'other' || id == 'routine' || id == 'todo')
                           ? null
                           : Switch(
                               value: store.homeOn(id),

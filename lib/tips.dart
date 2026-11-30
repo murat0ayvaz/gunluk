@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'data.dart';
 import 'holidays.dart';
+import 'memo.dart' show MemoPage;
 import 'strings.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -203,7 +204,7 @@ class _HomeTipCardState extends State<HomeTipCard> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const HolidaysPage())),
+                      MaterialPageRoute<void>(builder: (_) => const MemoPage(initialKind: 'rem'))),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                     child: Row(children: [
