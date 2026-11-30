@@ -130,9 +130,6 @@ List<_ToolInfo> _allTools() => [
       _ToolInfo('diarytool', Icons.menu_book_rounded, tx('Günlük'),
           const Color(0xFF9A6BF0), () => const DiaryCalendarPage(),
           group: 'kisisel'),
-      _ToolInfo('holidays', Icons.event_available_rounded,
-          tx('Hatırlatıcılar'), const Color(0xFFD64545), () => const MemoPage(initialKind: 'rem'),
-          group: 'kisisel'),
     ];
 
 /// Bir aracın sayfası (rutine bağlamak için); araç yoksa null

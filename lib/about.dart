@@ -10,6 +10,9 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Araçlar menüsünden ayrı \'Hatırlatıcılar\' satırı kalktı; hatırlatıcılar Notlar\'ın içinde (Hatırlatıcılar çipi ve kutular).'),
+      tx('Notlar\'da hatırlatıcı kutuları ve not kartları artık tek ortak sırada: hepsi birbirinin yerine uzun basıp sürüklenebilir. Sabitli notlar da serbestçe taşınır; \'Yeni başlık\' kutusu hep sonda kalır.'),
+      tx('Hava ve imsak widget\'ında kutular kalktı: yalnız şu anki saat ve sıradaki vakit kalın ve altı çizili. Yazılar (yağmurlu saatler dahil) beyaz, gölgesi güçlendi; saat ve vakit kutuları yazıya göre büyütüldü, \'Yarın\' etiketli saat artık kesilmiyor.'),
       tx('Hatırlatıcı başlıklarının simgesi başlıktaki kelimeye göre kendiliğinden seçilir (doğum günü → pasta, kasko/muayene → araba, fatura, ilaç, tatil...). Paletten seçtiğin simge her zaman önceliklidir.'),
       tx('Notlar sayfasında Tümü seçiliyken Milli günler ve Dini günler kutuları da görünür. Hatırlatıcı kutularına ve not kartlarına uzun basıp sürükleyerek yerlerini değiştirebilirsin; not kartının menüsü artık sağ alttaki ⋮ düğmesinde.'),
       tx('Ana ekranda bölüm başlıklarına (Rutinler, Yapılacaklar, Notlar...) uzun basıp sürükleyerek sıralarını değiştirebilirsin.'),

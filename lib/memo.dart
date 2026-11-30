@@ -375,12 +375,6 @@ class _MemoPageState extends State<MemoPage> {
     super.dispose();
   }
 
-  void _moveMemo(String from, String to) {
-    final full = applyOrder<MemoItem>(store.memosSorted(), 'memoord', (m) => m.id,
-        group: (m) => m.pinned ? 0 : 1);
-    moveOrder('memoord', [for (final m in full) m.id], from, to);
-  }
-
   /// Sürükleme sırasında parmak üst/alt kenara yaklaşınca sayfayı kaydırır
   void _edgeScroll(PointerMoveEvent e) {
     if (!DragSlot.active.value || !_sc.hasClients) return;
@@ -394,31 +388,42 @@ class _MemoPageState extends State<MemoPage> {
     _sc.jumpTo(t);
   }
 
-  Widget _grid(Pal p, List<MemoItem> list, [List<Widget> extra = const []]) {
-    list = applyOrder<MemoItem>(list, 'memoord', (m) => m.id, group: (m) => m.pinned ? 0 : 1);
+  /// Kutular ve not kartları tek ortak sırada; hepsi birbirinin yerine sürüklenebilir.
+  /// [boxes]: (anahtar, kutu); [newBox]: sürüklenmez, hep en sonda
+  Widget _grid(Pal p, List<MemoItem> list,
+      [List<(String, Widget)> boxes = const [], Widget? newBox]) {
+    final items = <(String, Widget, double)>[
+      for (final b in boxes) (b.$1, b.$2, impBoxHeight(b.$2)),
+      for (final m in list)
+        (
+          'm:${m.id}',
+          _card(p, m),
+          90.0 +
+              (m.images.isNotEmpty ? 120.0 : 0.0) +
+              (memoPreviewOf(m).length / 26).clamp(0, 5).toDouble() * 19.0
+        ),
+    ];
+    final ordered = applyOrder<(String, Widget, double)>(items, 'gridord', (x) => x.$1);
+    final shownKeys = [for (final x in ordered) x.$1];
     final cols = <List<Widget>>[[], []];
     final hs = [0.0, 0.0];
-    for (final w in extra) {
+    void put(Widget w, double h) {
       final i = hs[0] <= hs[1] ? 0 : 1;
       cols[i].add(Padding(padding: const EdgeInsets.only(bottom: 10), child: w));
-      hs[i] += impBoxHeight(w);
+      hs[i] += h;
     }
-    for (final m in list) {
-      final prev = memoPreviewOf(m);
-      final est = 90.0 +
-          (m.images.isNotEmpty ? 120.0 : 0.0) +
-          (prev.length / 26).clamp(0, 5).toDouble() * 19.0;
-      final i = hs[0] <= hs[1] ? 0 : 1;
-      cols[i].add(Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: DragSlot(
-              key: ValueKey('memo_${m.id}'),
-              id: 'm:${m.id}',
-              kind: 'memo',
-              onDrop: (f, t) => _moveMemo(f.substring(2), t.substring(2)),
-              child: _card(p, m))));
-      hs[i] += est;
+
+    for (final x in ordered) {
+      put(
+          DragSlot(
+              key: ValueKey('slot_${x.$1}'),
+              id: x.$1,
+              kind: 'all',
+              onDrop: (f, t) => moveOrder('gridord', shownKeys, f, t),
+              child: x.$2),
+          x.$3);
     }
+    if (newBox != null) put(newBox, 64);
     return Listener(
       onPointerMove: _edgeScroll,
       child: SingleChildScrollView(
@@ -573,11 +578,9 @@ class _MemoPageState extends State<MemoPage> {
         // Hatırlatıcı kutuları (başlıklar + Milli/Dini günler + Yeni başlık): Tümü'nde ve Hatırlatıcılar filtresinde
         final showRem = _tag.isEmpty && q.isEmpty && (_kind == '' || _kind == 'rem');
         final boxes = showRem
-            ? [
-                ...impBoxes(context, p, holidays: true, hideOff: _kind == ''),
-                impNewBox(context, p),
-              ]
-            : <Widget>[];
+            ? impBoxes(context, p, holidays: true, hideOff: _kind == '')
+            : <(String, Widget)>[];
+        final newBox = showRem ? impNewBox(context, p) : null;
         return AmbScaffold(
           kind: 'settings',
           backgroundColor: ambBg(p),
@@ -641,7 +644,7 @@ class _MemoPageState extends State<MemoPage> {
                               style: TextStyle(color: p.soft)),
                         ),
                       )
-                    : _grid(p, list, boxes),
+                    : _grid(p, list, boxes, newBox),
               ),
             ],
           ),

@@ -213,6 +213,10 @@ void moveOrder(String pref, List<String> full, String from, String to) {
   if (a < 0 || b < 0 || a == b) return;
   l.removeAt(a);
   l.insert(b, from);
+  // filtre yüzünden görünmeyenlerin kayıtlı sırası sona eklenerek korunur
+  for (final k in store.pStr(pref).split('|')) {
+    if (k.isNotEmpty && !l.contains(k)) l.add(k);
+  }
   store.setProf(pref, l.join('|'));
 }
 
@@ -263,8 +267,8 @@ class DragSlot extends StatelessWidget {
 }
 
 /// Notlar ızgarasına eklenecek hatırlatıcı kutuları ([holidays] true ise Milli ve Dini günler de;
-/// [hideOff] true ise kapalı olan Milli/Dini kutusu gizlenir). Uzun basıp sürükleyerek sıralanır.
-List<Widget> impBoxes(BuildContext context, Pal p,
+/// [hideOff] true ise kapalı olan Milli/Dini kutusu gizlenir). (anahtar, kutu) çiftleri döner; sıralamayı Notlar sayfası yapar.
+List<(String, Widget)> impBoxes(BuildContext context, Pal p,
     {required bool holidays, bool hideOff = false}) {
   final now = DateTime.now();
   final keyed = <(String, Widget)>[];
@@ -272,11 +276,9 @@ List<Widget> impBoxes(BuildContext context, Pal p,
     ...store.impGroups,
     if (store.impDates.any((x) => x.group.isEmpty)) '',
   ];
-  final allKeys = <String>[];
   for (final g in groups) {
     final items = [for (final x in store.impDates) if (x.group == g) x];
     if (items.isEmpty) continue;
-    allKeys.add('g:$g');
     items.sort((a, b) {
       final da = a.nextOn(now), db = b.nextOn(now);
       if (da == null && db == null) return 0;
@@ -297,7 +299,6 @@ List<Widget> impBoxes(BuildContext context, Pal p,
               .push(MaterialPageRoute<void>(builder: (_) => ImpGroupPage(group: g)))),
     ));
   }
-  allKeys.addAll(['h:0', 'h:1']);
   if (holidays) {
     for (final rel in [false, true]) {
       final on = store.pBool(rel ? 'hol_dini' : 'hol_milli', true);
@@ -323,18 +324,7 @@ List<Widget> impBoxes(BuildContext context, Pal p,
       ));
     }
   }
-  final full = applyOrder<String>(allKeys, 'boxord', (k) => k);
-  final shown = applyOrder<(String, Widget)>(keyed, 'boxord', (k) => k.$1);
-  return [
-    for (final k in shown)
-      DragSlot(
-        key: ValueKey('box_${k.$1}'),
-        id: k.$1,
-        kind: 'box',
-        onDrop: (f, t) => moveOrder('boxord', full, f, t),
-        child: k.$2,
-      ),
-  ];
+  return keyed;
 }
 
 /// Izgaranın sonundaki kesik çizgili "Yeni başlık" kutusu

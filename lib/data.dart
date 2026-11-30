@@ -3809,7 +3809,7 @@ class AppStore extends ChangeNotifier {
   String pStr(String k, [String d = '']) => (prof[k] ?? d).toString();
   bool pBool(String k, bool d) => prof[k] is bool ? prof[k] as bool : d;
   // ---- Ana ekran kısayolları (araç sayfalarındaki raptiye) ----
-  static const kDefaultShortcuts = ['routinetool', 'memo', 'diarytool', 'holidays', 'wx'];
+  static const kDefaultShortcuts = ['routinetool', 'memo', 'diarytool', 'wx'];
   List<String> get homeShortcuts {
     if (!prof.containsKey('hsc')) return List.of(kDefaultShortcuts);
     final s = pStr('hsc');

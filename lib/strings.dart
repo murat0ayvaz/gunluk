@@ -83,6 +83,12 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Araçlar menüsünden ayrı \'Hatırlatıcılar\' satırı kalktı; hatırlatıcılar Notlar\'ın içinde (Hatırlatıcılar çipi ve kutular).':
+      'The separate \'Reminders\' row in the Tools menu is gone; reminders live inside Notes (Reminders chip and boxes).',
+  'Notlar\'da hatırlatıcı kutuları ve not kartları artık tek ortak sırada: hepsi birbirinin yerine uzun basıp sürüklenebilir. Sabitli notlar da serbestçe taşınır; \'Yeni başlık\' kutusu hep sonda kalır.':
+      'In Notes, reminder boxes and note cards now share one order: long-press and drag any of them onto any other. Pinned notes move freely too; the \'New title\' box always stays last.',
+  'Hava ve imsak widget\'ında kutular kalktı: yalnız şu anki saat ve sıradaki vakit kalın ve altı çizili. Yazılar (yağmurlu saatler dahil) beyaz, gölgesi güçlendi; saat ve vakit kutuları yazıya göre büyütüldü, \'Yarın\' etiketli saat artık kesilmiyor.':
+      'In the weather and prayer widget the boxes are gone: only the current hour and the next prayer are bold and underlined. All text (rainy hours included) is white with a stronger shadow; hour and prayer cells are taller so the \'Tomorrow\' hour is no longer cut off.',
   'Hatırlatıcı başlıklarının simgesi başlıktaki kelimeye göre kendiliğinden seçilir (doğum günü → pasta, kasko/muayene → araba, fatura, ilaç, tatil...). Paletten seçtiğin simge her zaman önceliklidir.':
       'Reminder group icons are picked automatically from words in the title (birthday → cake, insurance/inspection → car, bill, medicine, holiday...). An icon you pick yourself always wins.',
   'Notlar sayfasında Tümü seçiliyken Milli günler ve Dini günler kutuları da görünür. Hatırlatıcı kutularına ve not kartlarına uzun basıp sürükleyerek yerlerini değiştirebilirsin; not kartının menüsü artık sağ alttaki ⋮ düğmesinde.':
