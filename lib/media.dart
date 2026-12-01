@@ -272,6 +272,28 @@ class MediaCtl extends ChangeNotifier {
       }
     });
     player.playerStateStream.listen((s) {
+      // Bildirimdeki ■ (durdur) düğmesine basılınca çalar boşa düşer (idle); uygulama çalmaya
+      // devam ediyor sanmasın ve bildirim ekranda kalmasın diye çaları tamamen kapatırız.
+      if (s.processingState == ProcessingState.idle &&
+          !s.playing &&
+          nowId != null &&
+          !loading &&
+          !isNews) {
+        final g = _srcGen;
+        final pp = _p;
+        Future.delayed(const Duration(milliseconds: 700), () {
+          if (g == _srcGen &&
+              nowId != null &&
+              !loading &&
+              !isNews &&
+              pp != null &&
+              identical(pp, _p) &&
+              pp.processingState == ProcessingState.idle &&
+              !pp.playing) {
+            stop();
+          }
+        });
+      }
       if (s.processingState == ProcessingState.completed && !_guarded) {
         _onCompleted();
       } else if (!s.playing && isPod) {

@@ -941,28 +941,38 @@ class _DurFieldState extends State<DurField> {
   Widget _box(TextEditingController c, String label) => Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: TextField(
-            controller: c,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-                isDense: true,
-                labelText: label,
-                hintText: '0',
-                border: const OutlineInputBorder()),
-            onChanged: (_) => _changed(),
+          // 1.25.68: sabit yükseklik: kutu hiçbir yerleşimde sonsuz uzamaz
+          child: SizedBox(
+            height: 56,
+            child: TextField(
+              controller: c,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              minLines: 1,
+              expands: false,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                  isDense: true,
+                  labelText: label,
+                  hintText: '0',
+                  border: const OutlineInputBorder()),
+              onChanged: (_) => _changed(),
+            ),
           ),
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      _box(_h, tx('saat')),
-      _box(_m, tx('dakika')),
-      if (widget.showSec) _box(_s, tx('saniye')),
-    ]);
+    return SizedBox(
+      height: 60,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        _box(_h, tx('saat')),
+        _box(_m, tx('dakika')),
+        if (widget.showSec) _box(_s, tx('saniye')),
+      ]),
+    );
   }
 }
 

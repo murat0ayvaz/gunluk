@@ -1149,8 +1149,14 @@ class _AmbientPickerState extends State<AmbientPicker> {
     if (mounted) setState(() {});
   }
 
+  // const olarak eklendiği için ana sayfa yeniden çizilince kendiliğinden yenilenmez:
+  // seçimler anında görünsün diye depoyu kendisi dinler
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(listenable: store, builder: (context, _) => _content(context));
+  }
+
+  Widget _content(BuildContext context) {
     final p = palOf(context);
     final phone = ambPhone();
     final cur = ambShape();
@@ -1284,7 +1290,9 @@ class _AmbientPickerState extends State<AmbientPicker> {
           Row(children: [
             SizedBox(
               width: 80,
+              height: 48,
               child: TextField(
+                maxLines: 1,
                 controller: _ctl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(

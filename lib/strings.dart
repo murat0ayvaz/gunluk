@@ -83,6 +83,12 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Radyo ve müzik bildirimindeki ■ düğmesine basınca bildirim hemen kapanır; uygulamadan çıkmak gerekmez.':
+      'Pressing ■ on the radio and music notification now closes it right away; no need to quit the app.',
+  'Ayarlar > Arka plan: Standart / Telefondan seçimi ve diğer ayarlar anında görünür.':
+      'Settings > Background: the Standard / From phone choice and other options now update instantly.',
+  'Ayarlar: süre kutuları (özlü söz sıklığı vb.) artık sabit yükseklikte; sonsuz uzayan kutu sorunu giderildi.':
+      'Settings: duration boxes (quote interval etc.) now have a fixed height; the endlessly growing box is fixed.',
   'Arka plan':
       'Background',
   'Standart':
