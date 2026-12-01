@@ -83,6 +83,42 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Arka plan':
+      'Background',
+  'Standart':
+      'Standard',
+  'Telefondan':
+      'From phone',
+  'Rastgele':
+      'Random',
+  'Belirginlik':
+      'Intensity',
+  'Normal':
+      'Normal',
+  'Belirgin':
+      'Strong',
+  'Rastgele: her açılışta farklı şekil. Bir şekle dokunursan ana ekranda hep o görünür.':
+      'Random: a different shape each time. Tap a shape to always show it on the home screen.',
+  'Resim ekle: telefondan istediğin kadar resim seçebilirsin. Resim yokken standart şekiller görünür.':
+      'Add pictures: pick as many as you like from your phone. With no pictures, standard shapes are shown.',
+  'Resmi değiştir':
+      'Change picture every',
+  'Boş ya da 0: uygulama her açıldığında sonraki resme geçer.':
+      'Empty or 0: the next picture shows each time the app opens.',
+  'Saydamlık':
+      'Transparency',
+  'Bulanıklık':
+      'Blur',
+  'Tüm sayfalarda da kullan':
+      'Use on all pages too',
+  'Kapalıyken resim yalnız ana ekranda görünür.':
+      'When off, the picture shows only on the home screen.',
+  'Ana ekran arka planı yenilendi: kalp kalktı; büyük baloncuklar, uzun S, çift S, baloncuk kümesi, yarım daireler, dalga katmanları ve spiral eklendi (toplam 10 şekil). Şekiller daha belirgin, yumuşak ton geçişli ve kavisli çizgili.':
+      'Home background redesigned: the heart is gone; big bubbles, long S, double S, bubble cluster, half circles, wave layers and a spiral were added (10 shapes in all). Shapes are bolder, with soft tone transitions and curved lines.',
+  'Ayarlar > Ana ekran > Arka plan: şekli sabitleyebilir, belirginliği seçebilir ya da Telefondan istediğin kadar resim ekleyebilirsin. Resimler seçtiğin sürede (elle yazılır) ya da her açılışta değişir; saydamlık ve bulanıklık şerit çubukla ayarlanır.':
+      'Settings > Home > Background: pin a shape, pick the intensity, or add as many pictures from your phone as you like. Pictures change on the interval you type or at each launch; transparency and blur are set with sliders.',
+  'Hava widget\'ı: yağmur şiddeti yağış ihtimaline göre 3 kademe (hafif, orta, sağanak); bulutlar seyreltildi. Tek hava widget\'ı 4×2\'ye sığar, yarına geçişte dikey çizgi, şimdiki saatin altı çizili. Medya widget\'ı sığacak şekilde küçüldü.':
+      'Weather widget: rain intensity has 3 levels by chance of rain (light, medium, heavy); clouds were thinned. The single weather widget fits 4×2, a vertical line marks the next day, and the current hour is underlined. The Media widget was compacted to fit.',
   'Araçlar\'daki "Kişisel" grubunun adı "Ajanda" oldu.':
       'The "Personal" group in Tools is now called "Agenda".',
   'Hava durumu widget\'ında yağışlı havada olasılık da yazılır: "Yağmurlu %43".':

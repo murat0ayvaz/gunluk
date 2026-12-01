@@ -10,6 +10,9 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ana ekran arka planı yenilendi: kalp kalktı; büyük baloncuklar, uzun S, çift S, baloncuk kümesi, yarım daireler, dalga katmanları ve spiral eklendi (toplam 10 şekil). Şekiller daha belirgin, yumuşak ton geçişli ve kavisli çizgili.'),
+      tx('Ayarlar > Ana ekran > Arka plan: şekli sabitleyebilir, belirginliği seçebilir ya da Telefondan istediğin kadar resim ekleyebilirsin. Resimler seçtiğin sürede (elle yazılır) ya da her açılışta değişir; saydamlık ve bulanıklık şerit çubukla ayarlanır.'),
+      tx('Hava widget\'ı: yağmur şiddeti yağış ihtimaline göre 3 kademe (hafif, orta, sağanak); bulutlar seyreltildi. Tek hava widget\'ı 4×2\'ye sığar, yarına geçişte dikey çizgi, şimdiki saatin altı çizili. Medya widget\'ı sığacak şekilde küçüldü.'),
       tx('Araçlar\'daki "Kişisel" grubunun adı "Ajanda" oldu.'),
       tx('Hava durumu widget\'ında yağışlı havada olasılık da yazılır: "Yağmurlu %43".'),
       tx('Ana ekran kısayolları uzun basıp sürükleyerek yeniden sıralanır; "Ekle" kutusu kaldırıldı.'),

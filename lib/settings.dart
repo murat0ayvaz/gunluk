@@ -215,6 +215,7 @@ class SettingsPage extends StatelessWidget {
                     value: store.pBool('ambflat', false),
                     onChanged: (v) => store.setProf('ambflat', v),
                   ),
+                if (store.pBool('amb', true)) const AmbientPicker(),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 2),
                   child: Text(tx('Satır efektleri'), style: TextStyle(color: p.soft)),

@@ -232,7 +232,25 @@ class WidgetSvc {
     } else if (c >= 95) {
       return 'storm';
     } else {
-      base = 'rain';
+      // Yağmurun şiddeti: şimdiki saatin yağış ihtimaline göre 3 kademe
+      // (%40 altı hafif, %40-69 orta, %70 ve üstü sağanak); ihtimal yoksa hava koduna bakılır
+      var pop = -1;
+      final nowT = DateTime.now();
+      for (final h in d?.hours[dKey(nowT)] ?? const <HourW>[]) {
+        if (h.hour == nowT.hour) pop = h.rain;
+      }
+      if (pop < 0) pop = d?.days[dKey(nowT)]?.rain ?? -1;
+      int lvl;
+      if (pop >= 0) {
+        lvl = pop >= 70 ? 3 : (pop >= 40 ? 2 : 1);
+      } else if (c == 65 || c == 67 || c == 82 || c == 81) {
+        lvl = 3;
+      } else if (c == 63 || c == 55 || c == 57) {
+        lvl = 2;
+      } else {
+        lvl = (c == 51 || c == 53 || c == 61 || c == 80) ? 1 : 2;
+      }
+      base = 'rain$lvl';
     }
     return night ? '${base}_n' : base;
   }

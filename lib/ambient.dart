@@ -1,6 +1,10 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'data.dart';
+import 'strings.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -9,7 +13,9 @@ import 'ui.dart';
 //  Her sayfanın arkasında, o sayfanın rengine ait açık-koyu tonlar arasında yumuşak geçiş
 //  ve saydam şekiller. Kartlar dolu renkte kaldığı için yazılar okunur.
 //  Ana ekran: her açılışta / uygulamaya dönüşte şu şekillerden biri rastgele gelir:
-//    R (iki dalga), D (dalga sol altta), D (dalga sol üstte), çapraz kalp (iki yöne yatık).
+//    R (iki dalga), D (dalga sol altta), D (dalga sol üstte), büyük baloncuklar, uzun S, çift S,
+//    baloncuk kümesi, yarım daireler, dalga katmanları, spiral (Ayarlar'dan sabitlenebilir).
+//  Ayarlar > Ana ekran > Arka plan: Standart şekiller ya da Telefondan resimler (saydamlık, bulanıklık, değişim süresi).
 //  Hava durumu sayfası: güncel hava koduna göre güneş, bulut, yağmur, kar, sis, fırtına, gece.
 //  Ayarlar > Ana ekran > "Ambiyans arka plan" ile hepsi birden kapatılır.
 // ---------------------------------------------------------------
@@ -17,6 +23,59 @@ bool ambienceOn() => store.pBool('amb', true);
 
 /// Sade gradyan: şekilsiz, yukarıdan aşağı açılan ton (Ayarlar > Ana ekran)
 bool ambFlat() => store.pBool('ambflat', false);
+
+/// Ana ekran şekli sayısı
+const int kAmbShapes = 10;
+
+/// Sabitlenen ana ekran şekli (-1: her açılışta rastgele)
+int ambShape() => store.pInt('ambshape', -1);
+
+/// Belirginlik: 0 hafif, 1 normal, 2 belirgin
+int ambInt() => store.pInt('ambint', 1);
+
+/// Telefondan resim modu mu (Ayarlar > Ana ekran > Arka plan > Telefondan)
+bool ambPhone() => store.pInt('ambmode', 0) == 1;
+
+/// Seçilen resim dosyalarının adları
+List<String> ambImages() {
+  final s = store.pStr('ambimgs');
+  return s.isEmpty ? <String>[] : s.split('|');
+}
+
+/// Şu an gösterilecek resmin dosya adı
+String? ambCurrentImage() {
+  final l = ambImages();
+  if (l.isEmpty) return null;
+  return l[store.pInt('ambidx', 0) % l.length];
+}
+
+/// Süre dolduysa ya da (her açılışta seçiliyse) uygulama açıldığında sonraki resme geçer
+void ambAdvance({required bool launch}) {
+  final l = ambImages();
+  if (l.length < 2 || !ambPhone()) return;
+  final each = store.pInt('ambeach', 0);
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final due = each <= 0 ? launch : (now - store.pInt('ambat', 0) >= each * 1000);
+  if (!due) return;
+  var i = store.pInt('ambidx', 0) % l.length;
+  if (store.pBool('ambrand', false)) {
+    var j = math.Random().nextInt(l.length - 1);
+    if (j >= i) j++;
+    i = j;
+  } else {
+    i = (i + 1) % l.length;
+  }
+  store.setProf('ambidx', i);
+  store.setProf('ambat', now);
+}
+
+String? _ambDir;
+Future<void> _ambLoadDir() async {
+  if (_ambDir != null) return;
+  try {
+    _ambDir = (await store.voiceDir()).path;
+  } catch (_) {}
+}
 
 /// AppBar / Scaffold rengi: ambiyans açıkken saydam (arkadaki geçiş görünsün)
 Color ambBg(Pal p) => ambienceOn() ? Colors.transparent : p.bg;
@@ -49,20 +108,36 @@ class AmbientBg extends StatefulWidget {
 }
 
 class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
-  int _v = 0; // ana ekran şekli: 0 R, 1 D-alt, 2 D-üst, 3 kalp sola, 4 kalp sağa
+  int _v = 0; // ana ekran şekli 0..9 (R, D, D, baloncuk, S, çift S, küme, yarım daire, katman, spiral)
 
   @override
   void initState() {
     super.initState();
-    _v = math.Random().nextInt(5);
-    if (widget.kind == 'home') WidgetsBinding.instance.addObserver(this);
+    _v = _pick();
+    _ambLoadDir().then((_) {
+      if (mounted) setState(() {});
+    });
+    if (widget.kind == 'home') {
+      WidgetsBinding.instance.addObserver(this);
+      WidgetsBinding.instance.addPostFrameCallback((_) => ambAdvance(launch: true));
+    }
+  }
+
+  /// Ana ekranda sabitlenmiş şekil ya da rastgele; diğer sayfalarda 0 = kendi şekli, 1-2 = baloncuk / S
+  int _pick() {
+    if (widget.kind == 'home') {
+      final f = ambShape();
+      return (f >= 0 && f < kAmbShapes) ? f : math.Random().nextInt(kAmbShapes);
+    }
+    return math.Random().nextInt(3);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     // uygulamaya her dönüşte yeni şekil
     if (s == AppLifecycleState.resumed && mounted) {
-      setState(() => _v = math.Random().nextInt(5));
+      ambAdvance(launch: true);
+      setState(() => _v = _pick());
     }
   }
 
@@ -83,6 +158,14 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
     // tonlar belirgin: açık temada 0.30'a, koyu temada 0.34'e kadar
     final a = p.dark ? [0.34, 0.12, 0.26] : [0.30, 0.10, 0.24];
     final flat = ambFlat();
+    // Belirginlik: hafif 1.0, normal 1.25, belirgin 1.6 (koyu temada artış yarı kadar)
+    final im = ambInt() == 0 ? 1.0 : (ambInt() == 2 ? 1.6 : 1.25);
+    final mul = p.dark ? 1 + (im - 1) * 0.5 : im;
+    // Telefondan resim: ana ekranda her zaman, diğer sayfalarda "Tüm sayfalarda" açıksa
+    final img = ambPhone() && (widget.kind == 'home' || store.pBool('ambpage', false))
+        ? ambCurrentImage()
+        : null;
+    final imgFile = (img != null && _ambDir != null) ? File('$_ambDir/$img') : null;
     // Sade gradyan: yukarıdan aşağı gittikçe açılan ton, şekil yok
     final fa = p.dark ? [0.40, 0.22, 0.07] : [0.36, 0.18, 0.05];
     return IgnorePointer(
@@ -102,12 +185,14 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
                   stops: const [0.0, 0.5, 1.0],
                 ),
         ),
-        child: flat
-            ? const SizedBox.expand()
-            : CustomPaint(
-                painter: _ShapePainter(p.dark, base, k.$2, _v),
-                child: const SizedBox.expand(),
-              ),
+        child: imgFile != null
+            ? _PhoneImage(file: imgFile)
+            : flat
+                ? const SizedBox.expand()
+                : CustomPaint(
+                    painter: _ShapePainter(p.dark, base, k.$2, _v, mul),
+                    child: const SizedBox.expand(),
+                  ),
       ),
     );
   }
@@ -178,21 +263,33 @@ class _ShapePainter extends CustomPainter {
   final bool dark;
   final Color accent;
   final int variant; // sayfa şekli türü (0 = ana ekran)
-  final int home; // ana ekran şekli (0..4)
-  _ShapePainter(this.dark, this.accent, this.variant, this.home);
+  final int home; // ana ekran şekli (0..9); diğer sayfalarda 0 kendi şekli, 1 baloncuk, 2 S
+  final double mul; // belirginlik çarpanı
+  _ShapePainter(this.dark, this.accent, this.variant, this.home, [this.mul = 1.0]);
+
+  double _o(double v) => (v * mul).clamp(0.0, 1.0);
 
   Paint _fill(double light, double dk, [Color? c]) =>
-      Paint()..color = (c ?? Colors.white).withOpacity(dark ? dk : light);
+      Paint()..color = (c ?? Colors.white).withOpacity(_o(dark ? dk : light));
 
   Paint _stroke(double w, double light, double dk, [Color? c]) => Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = w
     ..strokeCap = StrokeCap.round
-    ..color = (c ?? Colors.white).withOpacity(dark ? dk : light);
+    ..color = (c ?? Colors.white).withOpacity(_o(dark ? dk : light));
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
+    // diğer sayfalar: 1 = baloncuklar, 2 = uzun S (0 = sayfanın kendi şekli)
+    if (variant != 0 && home == 1) {
+      _bubbles(canvas, w, h);
+      return;
+    }
+    if (variant != 0 && home == 2) {
+      _bigS(canvas, w, h);
+      return;
+    }
     switch (variant) {
       case 0:
         switch (home) {
@@ -203,12 +300,25 @@ class _ShapePainter extends CustomPainter {
             _dShape(canvas, w, h, false);
             break;
           case 3:
-            _upWave(canvas, w, h);
-            _heart(canvas, w, h, -28);
+            _bubbles(canvas, w, h);
             break;
           case 4:
-            _upWave(canvas, w, h);
-            _heart(canvas, w, h, 28);
+            _bigS(canvas, w, h);
+            break;
+          case 5:
+            _doubleS(canvas, w, h);
+            break;
+          case 6:
+            _cluster(canvas, w, h);
+            break;
+          case 7:
+            _halfCircles(canvas, w, h);
+            break;
+          case 8:
+            _layers(canvas, w, h);
+            break;
+          case 9:
+            _spiral(canvas, w, h);
             break;
           default:
             _waves(canvas, w, h);
@@ -309,23 +419,158 @@ class _ShapePainter extends CustomPainter {
     canvas.drawPath(wv, _stroke(1.4, 0.6, 0.12));
   }
 
-  // Çapraz yatmış, iki yumrulu kalp: kenarlardan taşar, sadece ima eder
-  void _heart(Canvas canvas, double w, double h, double deg) {
-    canvas.save();
-    canvas.translate(w * 0.5, h * 0.62);
-    canvas.rotate(deg * math.pi / 180);
-    canvas.translate(-w * 0.5, -h * 0.62);
-    final top = Path()
-      ..moveTo(-w * 0.15, h * 0.64)
-      ..cubicTo(-w * 0.12, h * 0.42, w * 0.46, h * 0.40, w * 0.5, h * 0.62)
-      ..cubicTo(w * 0.54, h * 0.40, w * 1.12, h * 0.42, w * 1.15, h * 0.64);
-    final full = Path.from(top)
-      ..cubicTo(w * 1.0, h * 0.95, w * 0.7, h * 1.12, w * 0.5, h * 1.22)
-      ..cubicTo(w * 0.3, h * 1.12, 0, h * 0.95, -w * 0.15, h * 0.64)
-      ..close();
-    canvas.drawPath(full, _fill(0.30, 0.04));
-    canvas.drawPath(top, _stroke(1.6, 0.65, 0.12));
-    canvas.restore();
+  // Yumuşak tonlu dört ana renk: vurgu ve komşu tonları
+  List<Color> get _tones => [
+        accent,
+        _shift(accent, 40),
+        _shift(accent, -45, l: 0.6),
+        _shift(accent, 85),
+      ];
+
+  /// İçi yumuşak ton geçişli, kenarı ince beyaz çizgili daire
+  void _bubble(Canvas canvas, Offset c, double r, Color tone, double o) {
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(-0.35, -0.45),
+            radius: 1.0,
+            colors: [tone.withOpacity(_o(o)), tone.withOpacity(_o(o * 0.35))],
+          ).createShader(rect));
+    canvas.drawCircle(c, r, _stroke(1.4, 0.65, 0.12));
+  }
+
+  // Büyük baloncuklar: kenarlardan taşan, farklı boyda ve tonda
+  void _bubbles(Canvas canvas, double w, double h) {
+    final t = _tones;
+    _bubble(canvas, Offset(w * 0.88, h * 0.10), w * 0.36, t[0], 0.36);
+    _bubble(canvas, Offset(w * 0.04, h * 0.42), w * 0.28, t[1], 0.34);
+    _bubble(canvas, Offset(w * 0.86, h * 0.64), w * 0.42, t[3], 0.32);
+    _bubble(canvas, Offset(w * 0.14, h * 0.92), w * 0.30, t[2], 0.34);
+    _bubble(canvas, Offset(w * 0.50, h * 0.30), w * 0.09, t[2], 0.30);
+    _bubble(canvas, Offset(w * 0.34, h * 0.64), w * 0.06, t[1], 0.30);
+    canvas.drawCircle(Offset(w * 0.86, h * 0.64), w * 0.22, _fill(0.22, 0.04));
+  }
+
+  // Ekranı iki kez kıvrılarak geçen uzun, geniş S şeridi
+  Path _sPath(double w, double h, [double dx = 0]) => Path()
+    ..moveTo(w * (0.95 + dx), -h * 0.04)
+    ..cubicTo(w * (1.15 + dx), h * 0.22, w * (0.02 + dx), h * 0.16, w * (0.14 + dx), h * 0.42)
+    ..cubicTo(w * (0.26 + dx), h * 0.68, w * (1.15 + dx), h * 0.58, w * (0.88 + dx), h * 1.04);
+
+  void _bigS(Canvas canvas, double w, double h) {
+    final t = _tones;
+    final s = _sPath(w, h);
+    final rect = Rect.fromLTWH(0, 0, w, h);
+    canvas.drawPath(
+        s,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * 0.22
+          ..strokeCap = StrokeCap.round
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [t[0].withOpacity(_o(0.34)), t[1].withOpacity(_o(0.30)), t[3].withOpacity(_o(0.34))],
+          ).createShader(rect));
+    canvas.drawPath(s.shift(Offset(-w * 0.11, 0)), _stroke(1.5, 0.7, 0.13));
+    canvas.drawPath(s.shift(Offset(w * 0.11, 0)), _stroke(1.5, 0.7, 0.13));
+    canvas.drawPath(s, _stroke(1.2, 0.45, 0.10, t[2]));
+  }
+
+  // Çift S: iki ince S şeridi yan yana
+  void _doubleS(Canvas canvas, double w, double h) {
+    final t = _tones;
+    final rect = Rect.fromLTWH(0, 0, w, h);
+    for (var k = 0; k < 2; k++) {
+      final s = _sPath(w, h, k == 0 ? -0.30 : 0.02);
+      canvas.drawPath(
+          s,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w * 0.10
+            ..strokeCap = StrokeCap.round
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: k == 0
+                  ? [t[1].withOpacity(_o(0.34)), t[2].withOpacity(_o(0.28))]
+                  : [t[0].withOpacity(_o(0.34)), t[3].withOpacity(_o(0.30))],
+            ).createShader(rect));
+      canvas.drawPath(s, _stroke(1.3, 0.7, 0.13));
+    }
+  }
+
+  // Baloncuk kümesi: iki köşede toplanan büyük ve küçük baloncuklar
+  void _cluster(Canvas canvas, double w, double h) {
+    final t = _tones;
+    _bubble(canvas, Offset(w * 0.92, h * 0.90), w * 0.46, t[0], 0.34);
+    _bubble(canvas, Offset(w * 0.58, h * 0.98), w * 0.20, t[1], 0.34);
+    _bubble(canvas, Offset(w * 1.0, h * 0.58), w * 0.17, t[3], 0.34);
+    _bubble(canvas, Offset(w * 0.68, h * 0.78), w * 0.08, t[2], 0.32);
+    _bubble(canvas, Offset(w * 0.10, h * 0.08), w * 0.34, t[2], 0.34);
+    _bubble(canvas, Offset(w * 0.36, h * 0.00), w * 0.14, t[3], 0.32);
+    _bubble(canvas, Offset(w * 0.00, h * 0.30), w * 0.14, t[1], 0.32);
+    _bubble(canvas, Offset(w * 0.30, h * 0.16), w * 0.05, t[0], 0.30);
+  }
+
+  // Yarım daireler: iki kenardan taşan iç içe halkalar
+  void _halfCircles(Canvas canvas, double w, double h) {
+    final t = _tones;
+    void ring(Offset c, double r, Color tone, double o) {
+      canvas.drawCircle(
+          c,
+          r,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [tone.withOpacity(_o(o * 0.4)), tone.withOpacity(_o(o))],
+              stops: const [0.4, 1.0],
+            ).createShader(Rect.fromCircle(center: c, radius: r)));
+      canvas.drawCircle(c, r, _stroke(1.6, 0.7, 0.13));
+      canvas.drawCircle(c, r * 0.72, _stroke(1.2, 0.5, 0.10));
+      canvas.drawCircle(c, r * 0.46, _stroke(1.0, 0.4, 0.08));
+    }
+
+    ring(Offset(-w * 0.08, h * 0.26), w * 0.60, t[1], 0.36);
+    ring(Offset(w * 1.08, h * 0.76), w * 0.68, t[0], 0.34);
+  }
+
+  // Dalga katmanları: alttan yukarı üç yumuşak renkli dalga
+  void _layers(Canvas canvas, double w, double h) {
+    final t = _tones;
+    final bases = [0.50, 0.68, 0.84];
+    final cols = [t[1], t[0], t[3]];
+    for (var i = 0; i < 3; i++) {
+      final y = h * bases[i];
+      final line = Path()
+        ..moveTo(0, y)
+        ..cubicTo(w * 0.28, y - h * 0.10, w * 0.62, y + h * 0.10, w, y - h * 0.04);
+      final area = Path.from(line)
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close();
+      canvas.drawPath(area, Paint()..color = cols[i].withOpacity(_o(dark ? 0.16 : 0.26)));
+      canvas.drawPath(line, _stroke(1.5, 0.7, 0.13));
+    }
+  }
+
+  // Spiral kıvrım: sağ üst köşeden açılan iç içe kavisli çizgiler
+  void _spiral(Canvas canvas, double w, double h) {
+    final t = _tones;
+    final c = Offset(w * 1.02, -h * 0.02);
+    for (var i = 5; i >= 1; i--) {
+      final r = w * 0.24 * i;
+      final tone = t[i % 4];
+      canvas.drawCircle(c, r, Paint()..color = tone.withOpacity(_o(dark ? 0.07 : 0.12)));
+      canvas.drawCircle(c, r, _stroke(i.isOdd ? 1.8 : 1.1, i.isOdd ? 0.7 : 0.45, 0.12));
+    }
+    // karşı köşede ince bir kavis
+    final arc = Path()
+      ..moveTo(0, h * 0.74)
+      ..cubicTo(w * 0.25, h * 0.66, w * 0.40, h * 0.92, w * 0.15, h);
+    canvas.drawPath(arc, _stroke(1.5, 0.6, 0.12, t[2]));
   }
 
   // Çapraz geniş bantlar
@@ -371,7 +616,8 @@ class _ShapePainter extends CustomPainter {
       o.dark != dark ||
       o.accent != accent ||
       o.variant != variant ||
-      o.home != home;
+      o.home != home ||
+      o.mul != mul;
 }
 
 // ---------------------------------------------------------------
@@ -804,4 +1050,307 @@ class _WxPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WxPainter o) => true;
+}
+
+
+// ---------------------------------------------------------------
+// TELEFONDAN RESİM KATMANI
+//  Seçilen resim ekranı kaplar; saydamlık ve bulanıklık Ayarlar'dan ayarlanır.
+// ---------------------------------------------------------------
+class _PhoneImage extends StatelessWidget {
+  final File file;
+  const _PhoneImage({required this.file});
+
+  @override
+  Widget build(BuildContext context) {
+    final op = (1 - store.pInt('ambtr', 40) / 100).clamp(0.0, 1.0);
+    final blur = store.pInt('ambblur', 3).toDouble();
+    Widget im = Image.file(
+      file,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      cacheWidth: 1080,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    );
+    if (blur > 0) {
+      im = ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+        child: im,
+      );
+    }
+    return SizedBox.expand(child: Opacity(opacity: op, child: im));
+  }
+}
+
+// ---------------------------------------------------------------
+// AYARLAR > ANA EKRAN > ARKA PLAN SEÇİCİ
+//  Standart: 10 şekil (ya da rastgele) + belirginlik.
+//  Telefondan: istediğin kadar resim, değişim süresi (elle yazılır), sıralı / rastgele,
+//  saydamlık ve bulanıklık şerit çubukları, "tüm sayfalarda" anahtarı.
+// ---------------------------------------------------------------
+class AmbientPicker extends StatefulWidget {
+  const AmbientPicker({super.key});
+  @override
+  State<AmbientPicker> createState() => _AmbientPickerState();
+}
+
+class _AmbientPickerState extends State<AmbientPicker> {
+  final _ctl = TextEditingController();
+  static const _units = [60, 3600, 86400]; // dk, sa, gün
+  static const _unitNames = ['dk', 'sa', 'gün'];
+
+  @override
+  void initState() {
+    super.initState();
+    _ambLoadDir().then((_) {
+      if (mounted) setState(() {});
+    });
+    final each = store.pInt('ambeach', 0);
+    final u = store.pInt('ambunit', 1);
+    _ctl.text = each <= 0 ? '' : (each / _units[u]).toStringAsFixed(each % _units[u] == 0 ? 0 : 1);
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _saveEach() {
+    final v = double.tryParse(_ctl.text.trim().replaceAll(',', '.')) ?? 0;
+    final u = store.pInt('ambunit', 1);
+    store.setProf('ambeach', v <= 0 ? 0 : (v * _units[u]).round());
+  }
+
+  Future<void> _add() async {
+    try {
+      final r = await FilePicker.platform
+          .pickFiles(type: FileType.image, allowMultiple: true, withData: true);
+      if (r == null) return;
+      final l = ambImages();
+      for (final f in r.files) {
+        final b = f.bytes;
+        if (b == null) continue;
+        final n = await store.ambSaveImage(b, f.extension ?? 'jpg');
+        if (n != null) l.add(n);
+      }
+      store.setProf('ambimgs', l.join('|'));
+      await _ambLoadDir();
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  Future<void> _remove(String name) async {
+    final l = ambImages()..remove(name);
+    store.setProf('ambimgs', l.join('|'));
+    await store.ambDeleteImage(name);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final phone = ambPhone();
+    final cur = ambShape();
+    final imgs = ambImages();
+    Widget tile(int idx, String label) {
+      final sel = cur == idx;
+      return GestureDetector(
+        onTap: () => store.setProf('ambshape', idx),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 60,
+            height: 82,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: sel ? p.accent : p.soft.withOpacity(0.35), width: sel ? 2.4 : 1),
+              color: Color.alphaBlend(p.accent.withOpacity(0.18), p.bg),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: idx < 0
+                  ? Center(child: Icon(Icons.shuffle_rounded, color: p.accent))
+                  : CustomPaint(
+                      painter: _ShapePainter(p.dark, p.accent, 0, idx, 1.3),
+                      child: const SizedBox.expand()),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(label, style: TextStyle(fontSize: 11, color: p.soft)),
+        ]),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 6),
+        child: Text(tx('Arka plan'), style: TextStyle(color: p.soft)),
+      ),
+      Wrap(spacing: 8, children: [
+        ChoiceChip(
+          label: Text(tx('Standart')),
+          selected: !phone,
+          onSelected: (_) => store.setProf('ambmode', 0),
+        ),
+        ChoiceChip(
+          label: Text(tx('Telefondan')),
+          selected: phone,
+          onSelected: (_) => store.setProf('ambmode', 1),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      if (!phone) ...[
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          tile(-1, tx('Rastgele')),
+          for (var i = 0; i < kAmbShapes; i++) tile(i, '${i + 1}'),
+        ]),
+        const SizedBox(height: 10),
+        Text(tx('Belirginlik'), style: TextStyle(color: p.soft)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, children: [
+          for (final e in [
+            [0, tx('Hafif')],
+            [1, tx('Normal')],
+            [2, tx('Belirgin')],
+          ])
+            ChoiceChip(
+              label: Text(e[1] as String),
+              selected: ambInt() == e[0],
+              onSelected: (_) => store.setProf('ambint', e[0]),
+            ),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: Text(
+              tx('Rastgele: her açılışta farklı şekil. Bir şekle dokunursan ana ekranda hep o görünür.'),
+              style: TextStyle(color: p.soft, fontSize: 12.5, height: 1.35)),
+        ),
+      ] else ...[
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final n in imgs)
+            Stack(clipBehavior: Clip.none, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: _ambDir == null
+                      ? const SizedBox.shrink()
+                      : Image.file(File('$_ambDir/$n'),
+                          fit: BoxFit.cover,
+                          cacheWidth: 200,
+                          errorBuilder: (_, __, ___) => Icon(Icons.broken_image_outlined, color: p.soft)),
+                ),
+              ),
+              Positioned(
+                top: -6,
+                right: -6,
+                child: GestureDetector(
+                  onTap: () => _remove(n),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
+                    child: Icon(Icons.close_rounded, size: 15, color: p.bg),
+                  ),
+                ),
+              ),
+            ]),
+          GestureDetector(
+            onTap: _add,
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.soft.withOpacity(0.6), width: 1.4),
+              ),
+              child: Icon(Icons.add_photo_alternate_outlined, color: p.soft),
+            ),
+          ),
+        ]),
+        if (imgs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(tx('Resim ekle: telefondan istediğin kadar resim seçebilirsin. Resim yokken standart şekiller görünür.'),
+                style: TextStyle(color: p.soft, fontSize: 12.5, height: 1.35)),
+          ),
+        if (imgs.length > 1) ...[
+          const SizedBox(height: 12),
+          Text(tx('Resmi değiştir'), style: TextStyle(color: p.soft)),
+          const SizedBox(height: 6),
+          Row(children: [
+            SizedBox(
+              width: 80,
+              child: TextField(
+                controller: _ctl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  hintText: '0',
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onChanged: (_) => _saveEach(),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Wrap(spacing: 6, children: [
+              for (var i = 0; i < 3; i++)
+                ChoiceChip(
+                  label: Text(tx(_unitNames[i])),
+                  selected: store.pInt('ambunit', 1) == i,
+                  onSelected: (_) {
+                    store.setProf('ambunit', i);
+                    _saveEach();
+                  },
+                ),
+            ]),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Text(tx('Boş ya da 0: uygulama her açıldığında sonraki resme geçer.'),
+                style: TextStyle(color: p.soft, fontSize: 12.5, height: 1.35)),
+          ),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(
+              label: Text(tx('Sırayla')),
+              selected: !store.pBool('ambrand', false),
+              onSelected: (_) => store.setProf('ambrand', false),
+            ),
+            ChoiceChip(
+              label: Text(tx('Rastgele')),
+              selected: store.pBool('ambrand', false),
+              onSelected: (_) => store.setProf('ambrand', true),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 10),
+        Text('${tx('Saydamlık')}: %${store.pInt('ambtr', 40)}', style: TextStyle(color: p.soft)),
+        Slider(
+          value: store.pInt('ambtr', 40).toDouble().clamp(0, 100),
+          min: 0,
+          max: 100,
+          divisions: 100,
+          onChanged: (v) => store.setProf('ambtr', v.round()),
+        ),
+        Text('${tx('Bulanıklık')}: ${store.pInt('ambblur', 3)}', style: TextStyle(color: p.soft)),
+        Slider(
+          value: store.pInt('ambblur', 3).toDouble().clamp(0, 20),
+          min: 0,
+          max: 20,
+          divisions: 20,
+          onChanged: (v) => store.setProf('ambblur', v.round()),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tx('Tüm sayfalarda da kullan')),
+          subtitle: Text(tx('Kapalıyken resim yalnız ana ekranda görünür.')),
+          value: store.pBool('ambpage', false),
+          onChanged: (v) => store.setProf('ambpage', v),
+        ),
+      ],
+    ]);
+  }
 }

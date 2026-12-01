@@ -3560,6 +3560,28 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  /// Ana ekran arka planı için telefondan seçilen resmi saklar, dosya adını döner
+  Future<String?> ambSaveImage(List<int> bytes, String ext) async {
+    try {
+      final d = await voiceDir();
+      final e = ext.isEmpty ? 'jpg' : ext.toLowerCase().replaceAll('.', '');
+      final name = 'amb_${DateTime.now().microsecondsSinceEpoch}_${_seq++}.$e';
+      await File('${d.path}/$name').writeAsBytes(bytes);
+      return name;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Arka plan resmini siler (dosya yoksa sessizce geçer)
+  Future<void> ambDeleteImage(String name) async {
+    try {
+      final d = await voiceDir();
+      final f = File('${d.path}/$name');
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
   // Ayarlar > Uygulamalar: kapatılan bölümler (veriler silinmez)
   Set<String> hiddenApps = {};
   bool appHidden(String id) => hiddenApps.contains(id);
