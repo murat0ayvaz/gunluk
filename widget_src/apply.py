@@ -58,7 +58,7 @@ open(os.path.join(RES, 'raw', 'gw_keep.xml'), 'w', encoding='utf-8').write(
 # 3) Manifest: alıcı
 m = 'android/app/src/main/AndroidManifest.xml'
 s = open(m, encoding='utf-8').read()
-if 'GunlukWidget' not in s:
+if 'GwMedia' not in s:
     def rec(cls, label, info):
         return (
             '        <receiver android:name=".%s" android:exported="true" android:label="%s">\n'
@@ -67,9 +67,9 @@ if 'GunlukWidget' not in s:
             '            </intent-filter>\n'
             '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/%s" />\n'
             '        </receiver>\n') % (cls, label, info)
-    rcv = (rec('GunlukWidget', 'Daily Routine · Hepsi', 'gunluk_widget_info')
-           + rec('GwMedia', 'Daily Routine · Medya', 'gwi_media')
-           + rec('GwRoutine', 'Daily Routine · Rutin ve yapılacaklar', 'gwi_list')
+    rcv = (rec('GwMedia', 'Daily Routine · Medya', 'gwi_media')
+           + rec('GwRoutine', 'Daily Routine · Rutinler', 'gwi_list')
+           + rec('GwTodo', 'Daily Routine · Yapılacaklar', 'gwi_list')
            + rec('GwWx', 'Daily Routine · Hava ve namaz', 'gwi_wx')
            + rec('GwWeather', 'Daily Routine · Hava durumu', 'gwi_weather')
            + rec('GwPrayer', 'Daily Routine · İmsakiye', 'gwi_pray')
@@ -165,7 +165,7 @@ if 'gunluk/widget' not in t:
         '                        for (pi in mgr.installedProviders) {\n'
         '                            if (pi.provider.packageName == packageName) n++\n'
         '                        }\n'
-        '                        for (cls in arrayOf<Class<*>>(GunlukWidget::class.java, GwMedia::class.java, GwRoutine::class.java, GwWx::class.java, GwWeather::class.java, GwPrayer::class.java)) {\n'
+        '                        for (cls in arrayOf<Class<*>>(GunlukWidget::class.java, GwMedia::class.java, GwRoutine::class.java, GwTodo::class.java, GwWx::class.java, GwWeather::class.java, GwPrayer::class.java)) {\n'
         '                            placed += mgr.getAppWidgetIds(android.content.ComponentName(this, cls)).size\n'
         '                        }\n'
         '                    } catch (e: Exception) {\n'
@@ -182,6 +182,7 @@ if 'gunluk/widget' not in t:
         '                                val cls: Class<*> = when (kind) {\n'
         '                                    "media" -> GwMedia::class.java\n'
         '                                    "list" -> GwRoutine::class.java\n'
+        '                                    "todo" -> GwTodo::class.java\n'
         '                                    "wx" -> GwWx::class.java\n'
         '                                    "weather" -> GwWeather::class.java\n'
         '                                    "pray" -> GwPrayer::class.java\n'
@@ -193,6 +194,29 @@ if 'gunluk/widget' not in t:
         '                    } catch (e: Exception) {\n'
         '                    }\n'
         '                    result.success(ok)\n'
+        '                }\n'
+        '                "vibrate" -> {\n'
+        '                    try {\n'
+        '                        val ms = (call.argument<Int>("ms") ?: 60).toLong()\n'
+        '                        val amp = call.argument<Int>("amp") ?: 180\n'
+        '                        val vib: android.os.Vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {\n'
+        '                            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator\n'
+        '                        } else {\n'
+        '                            @Suppress("DEPRECATION")\n'
+        '                            (getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator)\n'
+        '                        }\n'
+        '                        if (android.os.Build.VERSION.SDK_INT >= 26) {\n'
+        '                            val eff = android.os.VibrationEffect.createOneShot(ms, if (amp in 1..255) amp else android.os.VibrationEffect.DEFAULT_AMPLITUDE)\n'
+        '                            val att = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()\n'
+        '                            @Suppress("DEPRECATION")\n'
+        '                            vib.vibrate(eff, att)\n'
+        '                        } else {\n'
+        '                            @Suppress("DEPRECATION")\n'
+        '                            vib.vibrate(ms)\n'
+        '                        }\n'
+        '                    } catch (e: Exception) {\n'
+        '                    }\n'
+        '                    result.success(true)\n'
         '                }\n'
         '                "take" -> {\n'
         '                    val a = pending\n'

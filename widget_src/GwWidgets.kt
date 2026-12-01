@@ -43,7 +43,7 @@ class GwMedia : AppWidgetProvider() {
             val off = GwPager.offset(ctx, pre, total, n)
             GwPager.setTotal(ctx, pre, total)
             val icon = if (kind == "radio") "\uD83D\uDCFB" else "\uD83D\uDCFA"
-            for (i in 1..5) {
+            for (i in 1..2) {
                 val id = pre + i
                 val idx = off + i - 1
                 if (i > n || arr == null || idx >= total) {
@@ -58,7 +58,7 @@ class GwMedia : AppWidgetProvider() {
                 val fid = fav?.optString(0) ?: ""
                 val name = fav?.optString(1) ?: ""
                 val active = fid.isNotEmpty() && fid == playingId
-                g.txt(ctx, rv, id, icon + "\n" + name, g.ink(dark))
+                g.txt(ctx, rv, id, name, g.ink(dark))
                 g.setBg(ctx, rv, id, if (active) "gw_t_blue" + sfx else "gw_card" + sfx)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), g.launchPi(ctx, kind + ":" + fid, code + i))
@@ -78,9 +78,21 @@ class GwMedia : AppWidgetProvider() {
             val mkind = d.optString("mkind", "")
             val playing = d.optBoolean("mplay", false)
             val mid = d.optString("mid", "")
-            val n = GwPager.cells(wDp, 62, 56, 2, 5)
-            g.txt(ctx, rv, "gw_rf_h", "\uD83D\uDCFB " + d.optString("mt_radio", "Radyo"), g.soft(dark))
-            g.txt(ctx, rv, "gw_tf_h", "\uD83D\uDCFA " + d.optString("mt_tv", "TV"), g.soft(dark))
+            // 1.25.65: her sayfada 2 radyo ve 2 TV kanalı, sabit boyutlu kutular; oklarla sayfalanır
+            val n = 2
+            g.txt(ctx, rv, "gw_rf_h", "\uD83D\uDCFB", g.soft(dark))
+            g.txt(ctx, rv, "gw_tf_h", "\uD83D\uDCFA", g.soft(dark))
+            // Üst satır: çalan yayın ve oynat/duraklat (hiçbir şey çalmıyorsa son radyo)
+            val act = d.optBoolean("ractive", false)
+            val rname = d.optString("rname", "")
+            g.txt(ctx, rv, "gw_np_s", if (act) d.optString("mt_now", "Çalıyor") else d.optString("mt_last", "Son çalan"), g.soft(dark))
+            g.txt(ctx, rv, "gw_np_t", if (rname.isNotEmpty()) rname else d.optString("mt_radio", "Radyo"), g.ink(dark))
+            val npb = g.rid(ctx, "gw_np_b")
+            rv.setImageViewResource(npb, g.rdraw(ctx, if (act && d.optBoolean("rplaying", false)) "gw_pause" else "gw_play"))
+            rv.setInt(npb, "setColorFilter", g.ink(dark))
+            val npPi = if (act) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, "radio", 31)
+            rv.setOnClickPendingIntent(npb, npPi)
+            rv.setOnClickPendingIntent(g.rid(ctx, "gw_np"), npPi)
             tiles(ctx, rv, d, "radio", "gw_rf", "gw_rfa", n, dark, sfx, if (mkind == "radio") mid else "", 200)
             tiles(ctx, rv, d, "tv", "gw_tf", "gw_tfa", n, dark, sfx, d.optString("tvid", ""), 300)
             val kinds = arrayOf("podcast", "music")
@@ -88,9 +100,10 @@ class GwMedia : AppWidgetProvider() {
             for (i in 0 until 2) {
                 val k = kinds[i]
                 g.setBg(ctx, rv, "gw_m_" + k, "gw_card" + sfx)
-                var title = d.optString("m_" + k, "")
-                if (title.isEmpty()) title = d.optString("mt_" + k, k)
-                g.txt(ctx, rv, "gw_m_" + k + "_t", icons[i] + title, g.ink(dark))
+                val label = d.optString("mt_" + k, k)
+                val epi = d.optString("m_" + k, "")
+                val activeNow = mkind == k && epi.isNotEmpty()
+                g.txt(ctx, rv, "gw_m_" + k + "_t", icons[i] + (if (activeNow) epi else label), g.ink(dark))
                 g.vis(ctx, rv, "gw_m_" + k + "_s", false)
                 val btn = g.rid(ctx, "gw_m_" + k + "_b")
                 val activeThis = mkind == k
@@ -209,35 +222,46 @@ object GwPager {
     }
 }
 
-class GwRoutine : AppWidgetProvider() {
+open class GwRoutine : AppWidgetProvider() {
+    /// 0: yalnız Rutinler, 1: yalnız Yapılacaklar
+    open val mode: Int = 0
+
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        for (id in ids) mgr.updateAppWidget(id, build(context))
+        for (id in ids) mgr.updateAppWidget(id, build(context, mode))
         mgr.notifyAppWidgetViewDataChanged(ids, GunlukWidget.rid(context, "gw_list"))
     }
 
     companion object {
-        fun build(ctx: Context): RemoteViews {
+        fun build(ctx: Context, mode: Int = 0): RemoteViews {
             val g = GunlukWidget
             val rv = RemoteViews(ctx.packageName, ctx.resources.getIdentifier("gwl_list", "layout", ctx.packageName))
             val d = g.loadData(ctx)
             val dark = d.optBoolean("dark", false)
             g.setBg(ctx, rv, "gw_root", "gw_g_rt" + (if (dark) "_d" else "_l"))
-            rv.setRemoteAdapter(g.rid(ctx, "gw_list"), Intent(ctx, GwListService::class.java))
+            val svc = Intent(ctx, GwListService::class.java)
+            svc.putExtra("m", mode)
+            svc.data = android.net.Uri.parse("gw://list/" + mode)
+            rv.setRemoteAdapter(g.rid(ctx, "gw_list"), svc)
             val i = Intent(ctx, MainActivity::class.java)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             i.putExtra("widget_action", "open")
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            rv.setPendingIntentTemplate(g.rid(ctx, "gw_list"), PendingIntent.getActivity(ctx, 40, i, flags))
+            rv.setPendingIntentTemplate(g.rid(ctx, "gw_list"), PendingIntent.getActivity(ctx, 40 + mode, i, flags))
             return rv
         }
     }
 }
 
-class GwListService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = GwListFactory(applicationContext)
+/** Yalnız Yapılacaklar aracı */
+class GwTodo : GwRoutine() {
+    override val mode: Int = 1
 }
 
-class GwListFactory(private val ctx: Context) : RemoteViewsService.RemoteViewsFactory {
+class GwListService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = GwListFactory(applicationContext, intent.getIntExtra("m", 0))
+}
+
+class GwListFactory(private val ctx: Context, private val mode: Int = 0) : RemoteViewsService.RemoteViewsFactory {
     private val kinds = ArrayList<String>()
     private val texts = ArrayList<String>()
     private val done = ArrayList<Boolean>()
@@ -249,18 +273,16 @@ class GwListFactory(private val ctx: Context) : RemoteViewsService.RemoteViewsFa
         texts.clear()
         done.clear()
         acts.clear()
-        var heads = 0
         val d = GunlukWidget.loadData(ctx)
         dark = d.optBoolean("dark", false)
-        val arr = d.optJSONArray("rl") ?: return
+        val arr = d.optJSONArray(if (mode == 1) "tl" else "rl") ?: return
         for (k in 0 until arr.length()) {
             val a = arr.optJSONArray(k) ?: continue
             kinds.add(a.optString(0))
             texts.add(a.optString(1))
             done.add(a.optBoolean(2, false))
-            // ilk başlık ve satırları Rutinler sayfasını, sonrakiler Notlar'ı açar
-            if (a.optString(0) == "h") heads++
-            acts.add(if (heads <= 1) "page:routinetool" else "page:memo")
+            // Rutinler aracı Rutinler sayfasını, Yapılacaklar aracı Notlar'ı açar
+            acts.add(if (mode == 1) "page:memo" else "page:routinetool")
         }
     }
 
@@ -343,6 +365,8 @@ open class GwWx : AppWidgetProvider() {
             if (g.rdraw(ctx, sc) == 0) sc = "gw_sc_cloud"
             g.setBg(ctx, rv, "gw_root", sc)
             val n = GwPager.cells(wDp, 46, 56, 3, 8)
+            // 4×2 gibi alçak hava widget'ında etiket satırı ve açıklama gizlenir; hücreler 3 satırda kalır
+            val compact = mode == 1 && hDp < 135
             val now = System.currentTimeMillis()
             val todayKey = dayKey(now)
             val tomKey = dayKey(now + 24 * 3600 * 1000L)
@@ -365,6 +389,7 @@ open class GwWx : AppWidgetProvider() {
                 g.txt(ctx, rv, "gw_b_temp", d.optString("wxb_t", ""), white)
                 g.txt(ctx, rv, "gw_b_desc", d.optString("wxb_d", ""), white)
                 g.vis(ctx, rv, "gw_blk_b", wDp >= 170)
+                g.vis(ctx, rv, "gw_b_desc", !compact)
                 g.vis(ctx, rv, "gw_a_sub", hDp >= 170)
                 g.vis(ctx, rv, "gw_b_desc", hDp >= 170)
                 rv.setOnClickPendingIntent(g.rid(ctx, "gw_blk_a"), openPi)
@@ -408,7 +433,7 @@ open class GwWx : AppWidgetProvider() {
                 val timeTxt = if (isNow) d.optString("wxnow", "Şimdi") else a.optString(1)
                 val body = timeTxt + "\n" + a.optString(3) + "\n" + tmp
                 // 1.25.59: kutu yok; yalnız şu anki saatin yazısı altı çizili ve kalın
-                val full = if (newDay) tag + "\n" + body else body
+                val full = if (newDay && !compact) tag + "\n" + body else body
                 rv.setTextViewText(g.rid(ctx, id), full)
                 rv.setTextColor(g.rid(ctx, id), if (isWet) wet else white)
                 // şu anki saatin altına kalın, yuvarlak beyaz çizgi

@@ -24,15 +24,16 @@ class GunlukWidget : AppWidgetProvider() {
         /// Veri değişince tüm araç türlerini yeniler
         fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val all = arrayOf<Class<*>>(GunlukWidget::class.java, GwMedia::class.java,
-                GwRoutine::class.java, GwWx::class.java, GwWeather::class.java, GwPrayer::class.java)
+            val all = arrayOf<Class<*>>(GwMedia::class.java,
+                GwRoutine::class.java, GwTodo::class.java, GwWx::class.java, GwWeather::class.java, GwPrayer::class.java)
             for (cls in all) {
                 val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
                 if (ids.isEmpty()) continue
                 for (id in ids) {
                     val rv = when (cls) {
                         GwMedia::class.java -> GwMedia.build(ctx, GwPager.widthOf(ctx, mgr, id))
-                        GwRoutine::class.java -> GwRoutine.build(ctx)
+                        GwRoutine::class.java -> GwRoutine.build(ctx, 0)
+                        GwTodo::class.java -> GwRoutine.build(ctx, 1)
                         GwWx::class.java -> GwWx.build(ctx, GwPager.widthOf(ctx, mgr, id), GwPager.heightOf(ctx, mgr, id))
                         GwWeather::class.java -> GwWx.build(ctx, GwPager.widthOf(ctx, mgr, id), GwPager.heightOf(ctx, mgr, id), 1)
                         GwPrayer::class.java -> GwWx.build(ctx, GwPager.widthOf(ctx, mgr, id), GwPager.heightOf(ctx, mgr, id), 2)
@@ -40,7 +41,7 @@ class GunlukWidget : AppWidgetProvider() {
                     }
                     mgr.updateAppWidget(id, rv)
                 }
-                if (cls == GwRoutine::class.java) {
+                if (cls == GwRoutine::class.java || cls == GwTodo::class.java) {
                     mgr.notifyAppWidgetViewDataChanged(ids, rid(ctx, "gw_list"))
                 }
             }
