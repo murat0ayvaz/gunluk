@@ -282,7 +282,7 @@ class GwListFactory(private val ctx: Context, private val mode: Int = 0) : Remot
             texts.add(a.optString(1))
             done.add(a.optBoolean(2, false))
             // Rutinler aracı Rutinler sayfasını, Yapılacaklar aracı Notlar'ı açar
-            acts.add(if (mode == 1) "page:memo" else "page:routinetool")
+            acts.add(if (mode == 1) "page:todotool" else "page:routinetool")
         }
     }
 
