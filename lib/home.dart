@@ -550,7 +550,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
         Widget rowOf(_RowData r, int i) {
           if (r.free != null) {
-            return _FreeRowTile(
+            return FreeRowTile(
               key: ValueKey('fr_${r.free!.id}'),
               index: i,
               row: r.free!,
@@ -1692,13 +1692,13 @@ class _DayRowState extends State<DayRow> with SingleTickerProviderStateMixin {
 // ---------------------------------------------------------------
 // SERBEST SATIR: başlığı ve verisi serbest metin olan satır
 // ---------------------------------------------------------------
-class _FreeRowTile extends StatelessWidget {
+class FreeRowTile extends StatelessWidget {
   final int index;
   final FreeRow row;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
-  const _FreeRowTile({
+  const FreeRowTile({
     super.key,
     required this.index,
     required this.row,

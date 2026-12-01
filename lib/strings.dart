@@ -83,6 +83,28 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Bu gün için rutin yok':
+      'No routines for this day',
+  'Rutin ekle':
+      'Add routine',
+  'Takvim':
+      'Calendar',
+  'Rutinler ve Yapılacaklar sayfalarında hafta şeridi ve takvim: gün seçip o günün listesine bakar, geçmiş günleri düzenlersin. Günün altındaki nokta durumu gösterir (yeşil hepsi tamam, turuncu kısmen, gri hiç).':
+      'Routines and To-dos now have a week strip and calendar: pick a day, see its list and edit past days. The dot under a day shows progress (green all done, orange partly, gray none).',
+  'Rutinler sayfasına geri geldi: + Rutin ekle düğmesi, kategori çipleri, Diğer kayıtlar ve serbest satırlar. Yapılacaklar artık Araçlar > Ajanda menüsünde.':
+      'Back on the Routines page: the + Add routine button, category chips, Other entries and free rows. To-dos is now in Tools > Agenda.',
+  'Telefondan arka plan resmi artık kırpılmadan, tamamı ve oranı bozulmadan görünür; açıkta kalan yerler standart arka plan ya da sabit gri ile dolar. Varsayılan saydamlık ve bulanıklık sıfır.':
+      'A phone background picture is now shown whole, uncropped and undistorted; uncovered areas are filled with the standard background or a fixed gray. Default transparency and blur are zero.',
+  'Resmin kapatmadığı yerler':
+      'Areas the picture doesn\'t cover',
+  'Standart arka plan':
+      'Standard background',
+  'Sabit gri':
+      'Fixed gray',
+  'Resim kırpılmaz ve bozulmaz; tamamı görünür. Ekranda boş kalan yerler seçtiğin dolguyla kapanır.':
+      'The picture is never cropped or distorted; all of it shows. Empty areas are filled with the fill you pick.',
+  'Telefondan seçilen arka plan resmi küçük ya da kare olsa bile ekranı tamamen kaplar.':
+      'A background picture from your phone now fills the whole screen even if it is small or square.',
   'Radyo ve müzik bildirimindeki ■ düğmesine basınca bildirim hemen kapanır; uygulamadan çıkmak gerekmez.':
       'Pressing ■ on the radio and music notification now closes it right away; no need to quit the app.',
   'Ayarlar > Arka plan: Standart / Telefondan seçimi ve diğer ayarlar anında görünür.':

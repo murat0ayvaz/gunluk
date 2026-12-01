@@ -186,7 +186,17 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
                 ),
         ),
         child: imgFile != null
-            ? _PhoneImage(file: imgFile)
+            ? Stack(fit: StackFit.expand, children: [
+                // resmin kapatmadığı yerler: standart arka plan (şekiller) ya da sabit gri
+                if (store.pInt('ambgap', 0) == 1)
+                  ColoredBox(color: p.dark ? const Color(0xFF2B2D31) : const Color(0xFFD9DCE0))
+                else if (!flat)
+                  CustomPaint(
+                    painter: _ShapePainter(p.dark, base, k.$2, _v, mul),
+                    child: const SizedBox.expand(),
+                  ),
+                _PhoneImage(file: imgFile),
+              ])
             : flat
                 ? const SizedBox.expand()
                 : CustomPaint(
@@ -1063,24 +1073,28 @@ class _PhoneImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final op = (1 - store.pInt('ambtr', 40) / 100).clamp(0.0, 1.0);
-    final blur = store.pInt('ambblur', 3).toDouble();
-    Widget im = Image.file(
-      file,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      cacheWidth: 1080,
-      gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    final op = (1 - store.pInt('ambtr', 0) / 100).clamp(0.0, 1.0);
+    final blur = store.pInt('ambblur', 0).toDouble();
+    // BoxFit.contain: resmin tamamı, oranı bozulmadan ve kırpılmadan görünür
+    Widget im = SizedBox.expand(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: ResizeImage(FileImage(file), width: 1080, allowUpscaling: true),
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            onError: (_, __) {},
+          ),
+        ),
+      ),
     );
     if (blur > 0) {
       im = ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+        imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.decal),
         child: im,
       );
     }
-    return SizedBox.expand(child: Opacity(opacity: op, child: im));
+    return ClipRect(child: SizedBox.expand(child: Opacity(opacity: op, child: im)));
   }
 }
 
@@ -1335,17 +1349,37 @@ class _AmbientPickerState extends State<AmbientPicker> {
           ]),
         ],
         const SizedBox(height: 10),
-        Text('${tx('Saydamlık')}: %${store.pInt('ambtr', 40)}', style: TextStyle(color: p.soft)),
+        Text(tx('Resmin kapatmadığı yerler'), style: TextStyle(color: p.soft)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, children: [
+          ChoiceChip(
+            label: Text(tx('Standart arka plan')),
+            selected: store.pInt('ambgap', 0) == 0,
+            onSelected: (_) => store.setProf('ambgap', 0),
+          ),
+          ChoiceChip(
+            label: Text(tx('Sabit gri')),
+            selected: store.pInt('ambgap', 0) == 1,
+            onSelected: (_) => store.setProf('ambgap', 1),
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(tx('Resim kırpılmaz ve bozulmaz; tamamı görünür. Ekranda boş kalan yerler seçtiğin dolguyla kapanır.'),
+              style: TextStyle(color: p.soft, fontSize: 12.5, height: 1.35)),
+        ),
+        const SizedBox(height: 10),
+        Text('${tx('Saydamlık')}: %${store.pInt('ambtr', 0)}', style: TextStyle(color: p.soft)),
         Slider(
-          value: store.pInt('ambtr', 40).toDouble().clamp(0, 100),
+          value: store.pInt('ambtr', 0).toDouble().clamp(0, 100),
           min: 0,
           max: 100,
           divisions: 100,
           onChanged: (v) => store.setProf('ambtr', v.round()),
         ),
-        Text('${tx('Bulanıklık')}: ${store.pInt('ambblur', 3)}', style: TextStyle(color: p.soft)),
+        Text('${tx('Bulanıklık')}: ${store.pInt('ambblur', 0)}', style: TextStyle(color: p.soft)),
         Slider(
-          value: store.pInt('ambblur', 3).toDouble().clamp(0, 20),
+          value: store.pInt('ambblur', 0).toDouble().clamp(0, 20),
           min: 0,
           max: 20,
           divisions: 20,

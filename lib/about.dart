@@ -10,6 +10,10 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Rutinler ve Yapılacaklar sayfalarında hafta şeridi ve takvim: gün seçip o günün listesine bakar, geçmiş günleri düzenlersin. Günün altındaki nokta durumu gösterir (yeşil hepsi tamam, turuncu kısmen, gri hiç).'),
+      tx('Rutinler sayfasına geri geldi: + Rutin ekle düğmesi, kategori çipleri, Diğer kayıtlar ve serbest satırlar. Yapılacaklar artık Araçlar > Ajanda menüsünde.'),
+      tx('Telefondan arka plan resmi artık kırpılmadan, tamamı ve oranı bozulmadan görünür; açıkta kalan yerler standart arka plan ya da sabit gri ile dolar. Varsayılan saydamlık ve bulanıklık sıfır.'),
+      tx('Telefondan seçilen arka plan resmi küçük ya da kare olsa bile ekranı tamamen kaplar.'),
       tx('Radyo ve müzik bildirimindeki ■ düğmesine basınca bildirim hemen kapanır; uygulamadan çıkmak gerekmez.'),
       tx('Ayarlar > Arka plan: Standart / Telefondan seçimi ve diğer ayarlar anında görünür.'),
       tx('Ayarlar: süre kutuları (özlü söz sıklığı vb.) artık sabit yükseklikte; sonsuz uzayan kutu sorunu giderildi.'),
