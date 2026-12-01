@@ -3,5 +3,5 @@
   <item>
     <shape android:shape="rectangle"><gradient android:angle="270" android:startColor="#FF66798A" android:centerColor="#FF8696A5" android:endColor="#FFA9B6C2" /><corners android:radius="22dp" /></shape>
   </item>
-  <item android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" android:drawable="@drawable/gw_fx_cl_gray" />
+  <item android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" android:drawable="@drawable/gw_fx_cl_gray_s" />
 </layer-list>

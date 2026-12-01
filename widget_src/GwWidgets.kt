@@ -388,6 +388,10 @@ open class GwWx : AppWidgetProvider() {
                 g.txt(ctx, rv, "gw_b_ico", d.optString("wxb_ico", ""), white)
                 g.txt(ctx, rv, "gw_b_temp", d.optString("wxb_t", ""), white)
                 g.txt(ctx, rv, "gw_b_desc", d.optString("wxb_d", ""), white)
+                // alçak (4×2) yalnız hava widget'ında etiket satırı gizlenir: saat şeridi tam sığsın
+                g.vis(ctx, rv, "gw_a_lab", !compact)
+                g.vis(ctx, rv, "gw_b_lab", !compact)
+                g.vis(ctx, rv, "gw_b_city", !compact)
                 g.vis(ctx, rv, "gw_blk_b", wDp >= 170)
                 g.vis(ctx, rv, "gw_b_desc", !compact)
                 g.vis(ctx, rv, "gw_a_sub", hDp >= 170)
@@ -433,11 +437,14 @@ open class GwWx : AppWidgetProvider() {
                 val timeTxt = if (isNow) d.optString("wxnow", "Şimdi") else a.optString(1)
                 val body = timeTxt + "\n" + a.optString(3) + "\n" + tmp
                 // 1.25.59: kutu yok; yalnız şu anki saatin yazısı altı çizili ve kalın
-                val full = if (newDay && !compact) tag + "\n" + body else body
+                // 1.25.67: "Yarın" etiketi kaldırıldı; tüm hücreler aynı yükseklikte (3 satır)
+                val full = body
                 rv.setTextViewText(g.rid(ctx, id), full)
                 rv.setTextColor(g.rid(ctx, id), if (isWet) wet else white)
                 // şu anki saatin altına kalın, yuvarlak beyaz çizgi
+                // şimdiki saatin altı çizili; gün değişen saatin solunda dikey çizgi
                 if (isNow) g.setBg(ctx, rv, id, "gw_ul_h")
+                else if (newDay) g.setBg(ctx, rv, id, "gw_vl_h")
                 else rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), openPi)
@@ -472,15 +479,15 @@ open class GwWx : AppWidgetProvider() {
                 val a = prs[idx]
                 val ms = a.optLong(0)
                 // Yarının vakti: gün adı saatle aynı satırda ("Sal 06:26"), kutu 2 satır kalır
-                var timeLine = a.optString(2)
-                if (dayKey(ms) != todayKey && (idx == 0 || dayKey(prs[idx - 1].optLong(0)) != dayKey(ms))) {
-                    timeLine = a.optString(3) + " " + timeLine
-                }
+                // 1.25.67: gün adı yazılmaz; her kutu 2 satır (vakit adı + saat)
+                val timeLine = a.optString(2)
+                val pNewDay = idx > 0 && dayKey(prs[idx - 1].optLong(0)) != dayKey(ms)
                 val txt = a.optString(1) + "\n" + timeLine
                 rv.setTextViewText(g.rid(ctx, id), txt)
                 rv.setTextColor(g.rid(ctx, id), white)
                 // sıradaki vaktin altına çizgi (yazı 2 ya da 3 satır olabilir)
                 if (idx == 0) g.setBg(ctx, rv, id, if (txt.count { it == '\n' } >= 2) "gw_ul_p3" else "gw_ul_p2")
+                else if (pNewDay) g.setBg(ctx, rv, id, "gw_vl_p")
                 else rv.setInt(g.rid(ctx, id), "setBackgroundResource", 0)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
                 rv.setOnClickPendingIntent(g.rid(ctx, id), g.launchPi(ctx, "open", 70 + i))
