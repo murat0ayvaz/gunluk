@@ -99,13 +99,12 @@ class WidgetSvc {
 
   /// Rutinler + Yapılacaklar listesi (kaydırılabilir araç için): [tür, yazı, tamam]
   /// tür: "h" başlık, "r" rutin, "t" yapılacak
-  List<List<Object>> _listItems() {
+  /// Rutinler aracı: başlık ve bugünkü rutinler (uygulamadaki Rutinler ile aynı sıra, tamamlananlar altta)
+  List<List<Object>> _routineItems() {
     final now = DateTime.now();
     final date = dKey(now);
     final out = <List<Object>>[];
     var met = 0, total = 0;
-    final rows = <List<Object>>[];
-    // Uygulamadaki Rutinler ile aynı sıra: kullanıcının ≡ sırası; hedefi tamamlananlar en alta iner
     final tmp = <(String, String, bool, int)>[];
     var nat = 0;
     for (final c in store.cats) {
@@ -123,13 +122,17 @@ class WidgetSvc {
       final c = store.rankOf(a.$1).compareTo(store.rankOf(b.$1));
       return c != 0 ? c : a.$4.compareTo(b.$4);
     });
-    for (final r in tmp.take(60)) {
-      rows.add(['r', r.$2, r.$3]);
-    }
     out.add(['h', '${tx('Rutinler')} $met/$total', false]);
-    if (rows.isEmpty) out.add(['r', tx('Bugün için rutin yok'), false]);
-    out.addAll(rows);
-    // Yapılacaklar: Notlar içindeki yapılacak listelerinin tamamlanmamış maddeleri
+    if (tmp.isEmpty) out.add(['r', tx('Bugün için rutin yok'), false]);
+    for (final r in tmp.take(60)) {
+      out.add(['r', r.$2, r.$3]);
+    }
+    return out;
+  }
+
+  /// Yapılacaklar aracı: Notlar içindeki yapılacak listelerinin tamamlanmamış maddeleri
+  List<List<Object>> _todoItems() {
+    final out = <List<Object>>[];
     final open = <String>[];
     for (final m in store.memosSorted()) {
       if (!m.isList) continue;
@@ -139,7 +142,7 @@ class WidgetSvc {
     }
     out.add(['h', '${tx('Yapılacaklar')}${open.isNotEmpty ? ' ${open.length}' : ''}', false]);
     if (open.isEmpty) out.add(['t', tx('Yapılacak yok'), false]);
-    for (final t in open.take(40)) {
+    for (final t in open.take(60)) {
       out.add(['t', t, false]);
     }
     return out;
@@ -250,6 +253,16 @@ class WidgetSvc {
     final night = _isNight(now);
     final code = d.nowCode;
     final day = d.days[dKey(now)];
+    // Yağışlı havada açıklamanın yanına olasılık: "Yağmurlu %43" (şimdiki saatin ihtimali, yoksa günün)
+    var nowPop = -1;
+    for (final h in d.hours[dKey(now)] ?? const <HourW>[]) {
+      if (h.hour == now.hour) nowPop = h.rain;
+    }
+    if (nowPop < 0 && day != null) nowPop = day.rain;
+    final aDesc = code == null ? '' : _cap(wxText(code));
+    final aTxt = (code != null && _wetCode(code) && nowPop >= 0) ? '$aDesc %$nowPop' : aDesc;
+    final bDesc = day == null ? '' : _cap(wxText(day.code));
+    final bTxt = (day != null && _wetCode(day.code) && day.rain >= 0) ? '$bDesc %${day.rain}' : bDesc;
     // Anlık altındaki satır: "18'de yağmur %58" (başındaki hava adı sıcaklığın yanında yazıldığı için atılır)
     final sum = wxSummaryNow();
     final dsc = code == null ? '' : wxText(code);
@@ -263,11 +276,11 @@ class WidgetSvc {
       'wxa_lab': tx('Anlık'),
       'wxa_ico': _wxEmoji(code, night),
       'wxa_t': '${d.nowTemp!.round()}°',
-      'wxa_d': code == null ? '' : _cap(wxText(code)),
+      'wxa_d': aTxt,
       'wxb_lab': tx('Günlük'),
       'wxb_ico': day == null ? '' : _wxEmoji(day.code, false),
       'wxb_t': day == null ? '' : '${day.tmax.round()}° / ${day.tmin.round()}°',
-      'wxb_d': day == null ? '' : _cap(wxText(day.code)),
+      'wxb_d': bTxt,
     };
   }
 
@@ -389,7 +402,10 @@ class WidgetSvc {
         'mt_tv': tx('TV'),
         'mt_podcast': tx('Podcast'),
         'mt_music': tx('Müzik'),
-        'rl': _listItems(),
+        'rl': _routineItems(),
+        'tl': _todoItems(),
+        'mt_now': tx('Çalıyor'),
+        'mt_last': tx('Son çalan'),
         'wxsum': wxSummaryNow(),
         'wxl': _wxFull(),
         'hr': _hourly(),
@@ -619,9 +635,9 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
   @override
   Widget build(BuildContext context) {
     const kinds = <(String, String)>[
-      ('all', 'Hepsi bir arada'),
       ('media', 'Medya'),
-      ('list', 'Rutin ve yapılacaklar'),
+      ('list', 'Rutinler'),
+      ('todo', 'Yapılacaklar'),
       ('wx', 'Hava ve imsak'),
       ('weather', 'Hava durumu'),
       ('pray', 'İmsakiye'),

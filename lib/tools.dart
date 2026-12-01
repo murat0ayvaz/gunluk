@@ -1,3 +1,4 @@
+import 'buzz.dart';
 import 'dart:async';
 import 'dart:math' show cos, pi;
 import 'dart:ui' show FontFeature;
@@ -55,7 +56,7 @@ String _groupTitle(String g) {
     case 'din':
       return tx('Dini');
     case 'kisisel':
-      return tx('Kişisel');
+      return tx('Ajanda');
     default:
       return tx('Hava durumu');
   }
@@ -854,7 +855,7 @@ class _Countdown extends ChangeNotifier {
     _t?.cancel();
     _pausedLeft = 0;
     SystemSound.play(SystemSoundType.alert);
-    HapticFeedback.heavyImpact();
+    buzz(120, 255);
     notifyListeners();
     onFinish?.call();
   }
@@ -1172,10 +1173,10 @@ class _PomodoroPageState extends State<PomodoroPage> {
       }
     }
     if (store.pomoVibe) {
-      HapticFeedback.heavyImpact();
-      Future.delayed(const Duration(milliseconds: 350), HapticFeedback.heavyImpact);
+      buzz(120, 255);
+      Future.delayed(const Duration(milliseconds: 350), () => buzz(120, 255));
       if (_pomoIsWork) {
-        Future.delayed(const Duration(milliseconds: 700), HapticFeedback.heavyImpact);
+        Future.delayed(const Duration(milliseconds: 700), () => buzz(120, 255));
       }
     }
     if (_pomoIsWork) {
@@ -1461,7 +1462,7 @@ class _BreathPageState extends State<BreathPage> {
     _phase = 0;
     _inPhase = 0;
     _scale = 0;
-    if (store.medVibe) HapticFeedback.lightImpact();
+    if (store.medVibe) buzz(45, 130);
     _t?.cancel();
     if (store.medSound) {
       // Başlangıç gongu + sessiz başlayan hava sesi
@@ -1495,9 +1496,9 @@ class _BreathPageState extends State<BreathPage> {
       _phase = (_phase + 1) % 4;
       if (store.medVibe) {
         if (_phase == 0 || _phase == 2) {
-          HapticFeedback.mediumImpact();
+          buzz(80, 200);
         } else {
-          HapticFeedback.lightImpact();
+          buzz(45, 130);
         }
       }
       if (store.medSound && (_phase == 0 || _phase == 2) && _total > 1) {
@@ -1711,7 +1712,7 @@ class _ZikirPageState extends State<ZikirPage> {
                   final c = store.zikirCount + 1;
                   setState(() => store.setZikir(c));
                   if (c % store.zikirTarget == 0) {
-                    HapticFeedback.heavyImpact();
+                    buzz(120, 255);
                   } else {
                     HapticFeedback.selectionClick();
                   }
@@ -2569,9 +2570,9 @@ class _MeditatePageState extends State<MeditatePage>
       _lastPhase = ph;
       if (store.medVibe) {
         if (ph == 0) {
-          HapticFeedback.mediumImpact();
+          buzz(80, 200);
         } else {
-          HapticFeedback.lightImpact();
+          buzz(45, 130);
         }
       }
       if (store.medSound) _snd.tone();
@@ -2583,7 +2584,7 @@ class _MeditatePageState extends State<MeditatePage>
     _br.stop();
     _startDelay?.cancel();
     if (!mounted) return;
-    HapticFeedback.heavyImpact();
+    buzz(120, 255);
     final min = double.parse((_medCtl.total / 60).toStringAsFixed(1));
     await showDialog<void>(
       context: context,
@@ -2638,7 +2639,7 @@ class _MeditatePageState extends State<MeditatePage>
   }
 
   void _start() {
-    HapticFeedback.lightImpact();
+    buzz(45, 130);
     _medCtl.start();
     _lastPhase = -1;
     if (store.medSound) {

@@ -83,6 +83,19 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Araçlar\'daki "Kişisel" grubunun adı "Ajanda" oldu.':
+      'The "Personal" group in Tools is now called "Agenda".',
+  'Hava durumu widget\'ında yağışlı havada olasılık da yazılır: "Yağmurlu %43".':
+      'The weather widget now shows the chance of precipitation next to wet weather: "Rainy 43%".',
+  'Ana ekran kısayolları uzun basıp sürükleyerek yeniden sıralanır; "Ekle" kutusu kaldırıldı.':
+      'Home shortcuts can be reordered by long-press and drag; the "Add" tile was removed.',
+  'Ajanda': 'Agenda',
+  'Widget\'lar: \'Hepsi bir arada\' kalktı. Rutinler ve Yapılacaklar ayrı iki widget oldu. Medya widget\'ı yenilendi: üstte çalan yayın ve duraklat düğmesi, her sayfada 2 radyo ve 2 TV kanalı (oklarla diğerleri), sabit boyutlu kutular. Hava durumu widget\'ı 4×2\'ye sığar.':
+      'Widgets: \'All in one\' is gone. Routines and To-do are now two separate widgets. The Media widget was redone: now playing with a pause button on top, 2 radio and 2 TV channels per page (arrows for the rest), fixed-size boxes. The Weather widget fits 4×2.',
+  'Titreşim artık telefonun gerçek titreşim motoruyla veriliyor (Meditasyon, Nefes, Zikir, Pomodoro, Sayaç, Kaza): sistemin dokunma geri bildirimi ayarı kapalı olsa bile çalışır.':
+      'Vibration now uses the phone\'s real vibration motor (Meditation, Breathing, Dhikr, Pomodoro, Timer, Qada): it works even when the system touch feedback setting is off.',
+  'Son çalan': 'Last played',
+  'Çalıyor': 'Playing',
   'Yeni widget\'lar: yalnız Hava durumu ve yalnız İmsakiye (Ayarlar > Ana ekran araçları ya da ana ekranda uzun basıp Widget\'lar\'dan). Bildirimler widget\'ı kaldırıldı; hava + imsak widget\'ında yazılar bir tık büyüdü.':
       'New widgets: Weather only and Prayer times only (Settings > Home screen tools, or long-press the home screen > Widgets). The Notifications widget was removed; text in the weather + prayer widget is one step larger.',
   'İmsakiye': 'Prayer times',

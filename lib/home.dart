@@ -756,9 +756,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (gridOn)
             _ShortcutGrid(
               badges: {'routinetool': '$routinesMet/$routinesTotal'},
-              onAdd: store.appHidden('tools')
-                  ? null
-                  : () => _scaffoldKey.currentState?.openEndDrawer(),
             ),
           for (final id in store.secOrder) ...[
             if (secW[id] != null) secW[id]!,
@@ -1785,8 +1782,7 @@ class _FreeRowTile extends StatelessWidget {
 /// Ana ekran kısayolları: yuvarlak köşeli kare simgeler. Araç sayfasındaki raptiyeyle eklenir.
 class _ShortcutGrid extends StatelessWidget {
   final Map<String, String> badges;
-  final VoidCallback? onAdd;
-  const _ShortcutGrid({required this.badges, this.onAdd});
+  const _ShortcutGrid({required this.badges});
 
   @override
   Widget build(BuildContext context) {
@@ -1794,7 +1790,12 @@ class _ShortcutGrid extends StatelessWidget {
     final items = homeShortcutList();
     final tiles = <Widget>[
       for (final it in items)
-        _tile(
+        DragSlot(
+          key: ValueKey('sc_${it.$1}'),
+          id: it.$1,
+          kind: 'sc',
+          onDrop: (from, to) => _moveShortcut(from, to),
+          child: _tile(
           context,
           p,
           label: it.$2,
@@ -1807,13 +1808,7 @@ class _ShortcutGrid extends StatelessWidget {
               Navigator.of(context).push(slideFromRight(page));
             }
           },
-        ),
-      if (onAdd != null)
-        _tile(context, p,
-            label: tx('Ekle'),
-            color: null,
-            icon: Icons.add_rounded,
-            onTap: onAdd!),
+        )),
     ];
     if (tiles.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -1828,6 +1823,16 @@ class _ShortcutGrid extends StatelessWidget {
         children: tiles,
       ),
     );
+  }
+
+  /// Kısayolu [from]'dan [to]'nun yerine taşır (kayıt: 'hsc')
+  void _moveShortcut(String from, String to) {
+    final l = List<String>.of(store.homeShortcuts);
+    final a = l.indexOf(from), b = l.indexOf(to);
+    if (a < 0 || b < 0 || a == b) return;
+    l.removeAt(a);
+    l.insert(b, from);
+    store.setProf('hsc', l.join(','));
   }
 
   Widget _tile(BuildContext context, Pal p,

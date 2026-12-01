@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Araçlar\'daki "Kişisel" grubunun adı "Ajanda" oldu.'),
+      tx('Hava durumu widget\'ında yağışlı havada olasılık da yazılır: "Yağmurlu %43".'),
+      tx('Ana ekran kısayolları uzun basıp sürükleyerek yeniden sıralanır; "Ekle" kutusu kaldırıldı.'),
+      tx('Widget\'lar: \'Hepsi bir arada\' kalktı. Rutinler ve Yapılacaklar ayrı iki widget oldu. Medya widget\'ı yenilendi: üstte çalan yayın ve duraklat düğmesi, her sayfada 2 radyo ve 2 TV kanalı (oklarla diğerleri), sabit boyutlu kutular. Hava durumu widget\'ı 4×2\'ye sığar.'),
+      tx('Titreşim artık telefonun gerçek titreşim motoruyla veriliyor (Meditasyon, Nefes, Zikir, Pomodoro, Sayaç, Kaza): sistemin dokunma geri bildirimi ayarı kapalı olsa bile çalışır.'),
       tx('Yeni widget\'lar: yalnız Hava durumu ve yalnız İmsakiye (Ayarlar > Ana ekran araçları ya da ana ekranda uzun basıp Widget\'lar\'dan). Bildirimler widget\'ı kaldırıldı; hava + imsak widget\'ında yazılar bir tık büyüdü.'),
       tx('Rutinler widget\'ında hedefi tamamlananlar en alta iner ve sıra uygulamadaki Rutinler ile aynıdır. Widget\'taki bir rutine dokununca uygulama ana ekranı değil Rutinler sayfası, Yapılacaklar maddesine dokununca Notlar sayfası açılır.'),
       tx('Ana ekrandaki kısayollar uzun basıp sürüklenerek sıralanır. Kısayol ızgarasındaki \'Ekle\' kutusu kalktı; kısayolları araç sayfalarındaki raptiyeyle ya da Ayarlar > Uygulamalar ve araçlar\'dan eklersin.'),
