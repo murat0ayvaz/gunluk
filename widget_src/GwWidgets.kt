@@ -3,6 +3,7 @@ package __PK__
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -341,7 +342,10 @@ open class GwWx : AppWidgetProvider() {
         if (intent.action == GwPager.ACTION) {
             GwPager.apply(context, intent)
             GunlukWidget.refresh(context)
-        } else if (intent.action == "gw.idle" || intent.action == "gw.tick") {
+        } else if (intent.action == "gw.tick") {
+            GunlukWidget.refresh(context)
+            bgRefresh(context, goAsync())
+        } else if (intent.action == "gw.idle") {
             GunlukWidget.refresh(context)
         } else {
             super.onReceive(context, intent)
@@ -355,16 +359,91 @@ open class GwWx : AppWidgetProvider() {
             return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
         }
 
+        /// Uygulama kapalıyken hava durumunu yeniler: kısa ömürlü bir Flutter motoru açar,
+        /// lib/wxbg.dart içindeki wxBg çalışır, hava alanları "wxmerge" ile widget verisine eklenir.
+        /// Veri 20 dakikadan tazeyse ya da widget'ta hava yoksa hiçbir şey yapılmaz.
+        fun bgRefresh(ctx: Context, pr: BroadcastReceiver.PendingResult?) {
+            val app = ctx.applicationContext
+            var engine: io.flutter.embedding.engine.FlutterEngine? = null
+            var finished = false
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            fun fin() {
+                if (finished) return
+                finished = true
+                try {
+                    engine?.destroy()
+                } catch (e: Exception) {
+                }
+                try {
+                    pr?.finish()
+                } catch (e: Exception) {
+                }
+            }
+            try {
+                val sp = app.getSharedPreferences("gunluk_widget", Context.MODE_PRIVATE)
+                val raw = sp.getString("data", "") ?: ""
+                val nowMs = System.currentTimeMillis()
+                if (raw.indexOf("\"wxa_t\"") < 0 || nowMs - sp.getLong("wx_bg_at", 0L) < 20 * 60 * 1000L) {
+                    fin()
+                    return
+                }
+                sp.edit().putLong("wx_bg_at", nowMs).apply()
+                val loader = io.flutter.FlutterInjector.instance().flutterLoader()
+                loader.startInitialization(app)
+                loader.ensureInitializationComplete(app, null)
+                val e = io.flutter.embedding.engine.FlutterEngine(app)
+                engine = e
+                io.flutter.plugin.common.MethodChannel(e.dartExecutor.binaryMessenger, "gunluk/widget")
+                    .setMethodCallHandler { call, result ->
+                        if (call.method == "wxmerge") {
+                            try {
+                                val js = call.argument<String>("json")
+                                if (js != null) {
+                                    val old = try {
+                                        org.json.JSONObject(sp.getString("data", "{}") ?: "{}")
+                                    } catch (x: Exception) {
+                                        org.json.JSONObject()
+                                    }
+                                    val nw = org.json.JSONObject(js)
+                                    val keys = nw.keys()
+                                    while (keys.hasNext()) {
+                                        val k = keys.next()
+                                        if (k.startsWith("wx") || k == "hr" || k == "wtemp") old.put(k, nw.get(k))
+                                    }
+                                    sp.edit().putString("data", old.toString()).apply()
+                                    GunlukWidget.refresh(app)
+                                }
+                            } catch (x: Exception) {
+                            }
+                            result.success(true)
+                        } else if (call.method == "done") {
+                            result.success(true)
+                            handler.post { fin() }
+                        } else {
+                            result.success(null)
+                        }
+                    }
+                e.dartExecutor.executeDartEntrypoint(
+                    io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint(
+                        loader.findAppBundlePath(), "package:gunluk/wxbg.dart", "wxBg"))
+                handler.postDelayed({ fin() }, 25000L)
+            } catch (e: Throwable) {
+                fin()
+            }
+        }
+
         /// Uygulama kapalıyken de widget kendini yenilesin: bir sonraki olayda tek alarm kurulur
         /// (saat başı, her vakit, vakitten 1 sa önce: "dk kaldı" yazısına geçilir). Günde yaklaşık 30 alarm.
         fun scheduleTick(ctx: Context, d: org.json.JSONObject, now: Long) {
             try {
                 val c = Calendar.getInstance()
                 c.timeInMillis = now
+                val m0 = c.get(Calendar.MINUTE)
                 c.set(Calendar.MINUTE, 0)
                 c.set(Calendar.SECOND, 0)
                 c.set(Calendar.MILLISECOND, 0)
-                c.add(Calendar.HOUR_OF_DAY, 1)
+                // yarım saatte bir uyanır (saat başı ve :30); her uyanışta hava da yenilenir
+                if (m0 < 30) c.set(Calendar.MINUTE, 30) else c.add(Calendar.HOUR_OF_DAY, 1)
                 var at = c.timeInMillis
                 val pa = d.optJSONArray("prl")
                 if (pa != null) {
