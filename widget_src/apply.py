@@ -102,6 +102,7 @@ if 'gunluk/widget' not in t:
         '        if (Build.VERSION.SDK_INT < 26) return false\n'
         '        return try {\n'
         '            val b = android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9))\n'
+        '            if (Build.VERSION.SDK_INT >= 31) b.setSeamlessResizeEnabled(true)\n'
         '            enterPictureInPictureMode(b.build())\n'
         '        } catch (e: Exception) {\n'
         '            false\n'

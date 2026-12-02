@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.os.Bundle
 import java.util.Calendar
 import android.view.KeyEvent
@@ -340,7 +341,7 @@ open class GwWx : AppWidgetProvider() {
         if (intent.action == GwPager.ACTION) {
             GwPager.apply(context, intent)
             GunlukWidget.refresh(context)
-        } else if (intent.action == "gw.idle") {
+        } else if (intent.action == "gw.idle" || intent.action == "gw.tick") {
             GunlukWidget.refresh(context)
         } else {
             super.onReceive(context, intent)
@@ -354,6 +355,41 @@ open class GwWx : AppWidgetProvider() {
             return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
         }
 
+        /// Uygulama kapalıyken de widget kendini yenilesin: bir sonraki olayda tek alarm kurulur
+        /// (saat başı, her vakit, vakitten 1 sa önce: "dk kaldı" yazısına geçilir). Günde yaklaşık 30 alarm.
+        fun scheduleTick(ctx: Context, d: org.json.JSONObject, now: Long) {
+            try {
+                val c = Calendar.getInstance()
+                c.timeInMillis = now
+                c.set(Calendar.MINUTE, 0)
+                c.set(Calendar.SECOND, 0)
+                c.set(Calendar.MILLISECOND, 0)
+                c.add(Calendar.HOUR_OF_DAY, 1)
+                var at = c.timeInMillis
+                val pa = d.optJSONArray("prl")
+                if (pa != null) {
+                    for (k in 0 until pa.length()) {
+                        val ms = pa.optJSONArray(k)?.optLong(0) ?: continue
+                        for (t in longArrayOf(ms, ms - 3600 * 1000L)) {
+                            if (t > now + 1000L && t < at) at = t
+                        }
+                    }
+                }
+                at += 1500L
+                val am = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                val ii = Intent(ctx, GwWx::class.java)
+                ii.action = "gw.tick"
+                val pi = PendingIntent.getBroadcast(ctx, 901, ii,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                try {
+                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                } catch (e: SecurityException) {
+                    am.set(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                }
+            } catch (e: Exception) {
+            }
+        }
+
         fun build(ctx: Context, wDp: Int = 300, hDp: Int = 220, mode: Int = 0): RemoteViews {
             val g = GunlukWidget
             val rv = RemoteViews(ctx.packageName, ctx.resources.getIdentifier("gwl_wx", "layout", ctx.packageName))
@@ -364,6 +400,24 @@ open class GwWx : AppWidgetProvider() {
             var sc = "gw_sc_" + d.optString("wxs", "cloud")
             if (g.rdraw(ctx, sc) == 0) sc = "gw_sc_cloud"
             g.setBg(ctx, rv, "gw_root", sc)
+            // Bulutlar ayrı katman (1.25.78): büyük bulutlar boş yerlerde, yazıların arkasında küçük ve soluk.
+            // Her widget türünün (hava+imsak / yalnız hava / yalnız imsakiye) kendi yerleşimi var: gw_cm0..2
+            val clTint = when {
+                sc == "gw_sc_clear" -> 0xFFFFFFFF.toInt()
+                sc == "gw_sc_cloud" -> 0xFFE8EEF5.toInt()
+                sc.startsWith("gw_sc_rain") || sc == "gw_sc_cloud_n" -> 0xFFAAB5C6.toInt()
+                else -> 0
+            }
+            val clAlpha = if (sc == "gw_sc_clear") 255 else if (sc == "gw_sc_cloud") 220 else 210
+            val clId = g.rid(ctx, "gw_clouds")
+            if (clTint == 0 || g.rdraw(ctx, "gw_cm" + mode) == 0) {
+                rv.setViewVisibility(clId, View.GONE)
+            } else {
+                rv.setViewVisibility(clId, View.VISIBLE)
+                rv.setImageViewResource(clId, g.rdraw(ctx, "gw_cm" + mode))
+                rv.setInt(clId, "setColorFilter", clTint)
+                rv.setInt(clId, "setImageAlpha", clAlpha)
+            }
             val n = GwPager.cells(wDp, 46, 56, 3, 8)
             // 4×2 gibi alçak hava widget'ında etiket satırı ve açıklama gizlenir; hücreler 3 satırda kalır
             val compact = mode == 1 && hDp < 135
@@ -496,17 +550,36 @@ open class GwWx : AppWidgetProvider() {
             rv.setOnClickPendingIntent(g.rid(ctx, "gw_pr_prev"), GwPager.pi(ctx, GwWx::class.java, "pr", -1, pn, 12))
             rv.setOnClickPendingIntent(g.rid(ctx, "gw_pr_next"), GwPager.pi(ctx, GwWx::class.java, "pr", 1, pn, 13))
 
+            // Sıradaki vakte kalan süre: zaman damgalı listeden bulunur ve Android'in geri sayım saatiyle (Chronometer)
+            // işletilir; uygulama kapalıyken de kendiliğinden ilerler (her telefonda aynı görünür):
+            //  1 sa+ "Yatsıya 1:25:30 kaldı", altı "Yatsıya 25:30 dk kaldı"
             val pray = d.optString("pray", "")
-            g.txt(ctx, rv, "gw_w_pray", pray, white)
-            g.vis(ctx, rv, "gw_w_pray", pray.isNotEmpty() && (hDp >= 150 || mode == 2))
+            val nxt = if (prs.isNotEmpty()) prs[0] else null
+            val live = nxt != null && nxt.optString(4).isNotEmpty() && Build.VERSION.SDK_INT >= 24
+            val showPray = (hDp >= 150 || mode == 2) && (live || pray.isNotEmpty())
+            g.vis(ctx, rv, "gw_w_row", showPray)
+            for (cd in arrayOf("gw_cd1", "gw_cd_suf")) g.vis(ctx, rv, cd, false)
+            if (live && nxt != null) {
+                val rem = nxt.optLong(0) - now
+                val cdId = "gw_cd1"
+                g.txt(ctx, rv, "gw_w_pray", nxt.optString(4), white)
+                rv.setChronometer(g.rid(ctx, cdId), SystemClock.elapsedRealtime() + rem, "%s", true)
+                if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(g.rid(ctx, cdId), true)
+                g.vis(ctx, rv, cdId, true)
+                g.txt(ctx, rv, "gw_cd_suf", d.optString(if (rem < 3600 * 1000L) "pr_m" else "pr_h", "kaldı"), white)
+                g.vis(ctx, rv, "gw_cd_suf", true)
+            } else {
+                g.txt(ctx, rv, "gw_w_pray", pray, white)
+            }
+            scheduleTick(ctx, d, now)
             val note = d.optString("wnote", "")
             g.txt(ctx, rv, "gw_w_note", note, white)
             g.vis(ctx, rv, "gw_w_note", note.isNotEmpty() && hDp >= 200)
-            rv.setOnClickPendingIntent(g.rid(ctx, "gw_w_pray"), g.launchPi(ctx, "open", 52))
+            rv.setOnClickPendingIntent(g.rid(ctx, "gw_w_row"), g.launchPi(ctx, "open", 52))
             // 1.25.64: yalnız hava ya da yalnız imsakiye araçları aynı görünümün parçalarını gizler
             if (mode == 1) {
                 g.vis(ctx, rv, "gw_prow", false)
-                g.vis(ctx, rv, "gw_w_pray", false)
+                g.vis(ctx, rv, "gw_w_row", false)
             } else if (mode == 2) {
                 g.vis(ctx, rv, "gw_blocks", false)
                 g.vis(ctx, rv, "gw_hrow", false)
