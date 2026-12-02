@@ -10,6 +10,14 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Kısayollar: Uygulama ekle penceresinde birden fazla uygulama işaretleyip Ekle ile hepsini tek seferde ekleyebilirsin.'),
+      tx('Araçlar\'a Kıble pusulası eklendi: konumundan Kabe\'ye yönü bulur, kadran telefonu çevirdikçe döner ve Kabe simgesi kıble yönünü gösterir; tam karşıya gelince yeşile döner ve titrer. Hava durumu ile Kıble yeni Konum başlığı altında toplandı.'),
+      tx('Kısayollar sayfası yenilendi: yalnız uygulama simgeleri (kendi amblemleriyle) ızgarada durur. Dokununca açılır, uzun basıp sürükleyince yeri değişir. Alarm kur, Alarmlarım ve Kısayol sil sağ üstteki üç noktadadır; alarmı olan simgenin köşesinde saat rozeti görünür.'),
+      tx('Hava durumu widget\'ında bulutlar yeniden düzenlendi: büyük bulutlar boş yerlerde, yazıların arkasında küçük ve soluk bulutlar var. Üç widget türünün (hava ve imsak, yalnız hava, yalnız imsakiye) her biri kendi yerleşimini kullanır.'),
+      tx('Namaz vakti geri sayımı saniyeli gösterilir (Yatsıya 1:25:30 kaldı); her telefonda aynı görünür ve uygulama kapalıyken de işler.'),
+      tx('Hava durumu ve imsakiye widget\'ları uygulama kapalıyken de kendini günceller: sıradaki vakte kalan süre (örn. Yatsıya 1:25) kendiliğinden işler, vakit gelince ve saat başında şeritler kayar. Hava kutusunda verinin son alındığı saat görünür.'),
+      tx('Açılış ekranı yenilendi: kapak görselinin altından açık yeşilden maviye geçen sabit zemin, Araçlar simgeleri, sağ altta küçük Geç düğmesi.'),
+      tx('TV küçük penceresi: pencereyi yalnız görüntü doldurur ve çift dokunuşla Android\'in büyük boyutuna geçer. Penceredeki geniş ekran simgesine basınca TV tam ekran oynatıcıda açılır.'),
       tx('Rutinler ve Yapılacaklar sayfalarında hafta şeridi ve takvim: gün seçip o günün listesine bakar, geçmiş günleri düzenlersin. Günün altındaki nokta durumu gösterir (yeşil hepsi tamam, turuncu kısmen, gri hiç).'),
       tx('Rutinler sayfasına geri geldi: + Rutin ekle düğmesi, kategori çipleri, Diğer kayıtlar ve serbest satırlar. Yapılacaklar artık Araçlar > Ajanda menüsünde.'),
       tx('Telefondan arka plan resmi artık kırpılmadan, tamamı ve oranı bozulmadan görünür; açıkta kalan yerler standart arka plan ya da sabit gri ile dolar. Varsayılan saydamlık ve bulanıklık sıfır.'),

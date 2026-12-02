@@ -83,6 +83,18 @@ String dateLabel(DateTime d) => appLang == 'en'
     : '${d.day} ${monName(d.month)} ${wdName(d.weekday)}';
 
 const _en = <String, String>{
+  'Hava durumu widget\'ında bulutlar yeniden düzenlendi: büyük bulutlar boş yerlerde, yazıların arkasında küçük ve soluk bulutlar var. Üç widget türünün (hava ve imsak, yalnız hava, yalnız imsakiye) her biri kendi yerleşimini kullanır.':
+      'Weather widget clouds rearranged: large clouds sit in the empty areas and only small, faint ones are behind the text. Each widget type (weather and prayer, weather only, prayer only) has its own layout.',
+  'Namaz vakti geri sayımı saniyeli gösterilir (Yatsıya 1:25:30 kaldı); her telefonda aynı görünür ve uygulama kapalıyken de işler.':
+      'The prayer countdown now shows seconds (Isha in 1:25:30) so it looks the same on every phone and keeps running while the app is closed.',
+  'Hava durumu ve imsakiye widget\'ları uygulama kapalıyken de kendini günceller: sıradaki vakte kalan süre (örn. Yatsıya 1:25) kendiliğinden işler, vakit gelince ve saat başında şeritler kayar. Hava kutusunda verinin son alındığı saat görünür.':
+      'The weather and prayer-times widgets now keep themselves up to date even when the app is closed: the time left to the next prayer (e.g. Isha in 1:25) counts down by itself, and the strips advance at each prayer time and on the hour. The weather block shows when its data was last fetched.',
+  'kaldı': 'left',
+  'dk kaldı': 'min left',
+  'Açılış ekranı yenilendi: kapak görselinin altından açık yeşilden maviye geçen sabit zemin, Araçlar simgeleri, sağ altta küçük Geç düğmesi.':
+      'Splash screen redesigned: a fixed light green-to-blue background starting below the cover image, the Tools icons, and a small Continue button at the bottom right.',
+  'TV küçük penceresi: pencereyi yalnız görüntü doldurur ve çift dokunuşla Android\'in büyük boyutuna geçer. Penceredeki geniş ekran simgesine basınca TV tam ekran oynatıcıda açılır.':
+      'TV small window: the window is filled by the picture only and double-tap switches to Android\'s larger size. The expand icon on the window opens the TV in the full-screen player.',
   'Bu gün için rutin yok':
       'No routines for this day',
   'Rutin ekle':
@@ -2091,6 +2103,56 @@ const _en = <String, String>{
   'Kaç birimde bir olacağını yaz (en az 1).': 'Enter how many units apart (at least 1).',
   'Kaç gün önce de haber verilsin? (0 = yalnız o gün)': 'How many days before should it also warn? (0 = only on the day)',
   'Kaç kez olacağını yaz (en az 1) ya da Sınırsız seç.': 'Enter how many times (at least 1) or choose Unlimited.',
+  'Kısayollar sayfası yenilendi: yalnız uygulama simgeleri (kendi amblemleriyle) ızgarada durur. Dokununca açılır, uzun basıp sürükleyince yeri değişir. Alarm kur, Alarmlarım ve Kısayol sil sağ üstteki üç noktadadır; alarmı olan simgenin köşesinde saat rozeti görünür.':
+      'Shortcuts page redesigned: only app icons (their own emblems) in a grid. Tap to open, long-press and drag to reorder. Set alarm, My alarms and Delete shortcut are in the three-dot menu at the top right; an icon with an alarm shows a small clock badge.',
+  'Simgeye dokun: uygulama açılır. Uzun basıp sürükle: yeri değişir. Alarm ve silme sağ üstteki üç noktada.':
+      'Tap an icon to open the app. Long-press and drag to move it. Alarm and delete are in the three-dot menu at the top right.',
+  'Alarm kur':
+      'Set alarm',
+  'Alarmlarım':
+      'My alarms',
+  'Kısayol sil':
+      'Delete shortcut',
+  'Henüz alarm yok. Üç noktadan Alarm kur.':
+      'No alarms yet. Use Set alarm in the three-dot menu.',
+  'Araçlar\'a Kıble pusulası eklendi: konumundan Kabe\'ye yönü bulur, kadran telefonu çevirdikçe döner ve Kabe simgesi kıble yönünü gösterir; tam karşıya gelince yeşile döner ve titrer. Hava durumu ile Kıble yeni Konum başlığı altında toplandı.':
+      'A Qibla compass was added to Tools: it finds the direction to the Kaaba from your location, the dial turns as you rotate the phone and a Kaaba icon marks the qibla; it turns green and vibrates when you face it. Weather and Qibla are now grouped under the new Location heading.',
+  'Kıble':
+      'Qibla',
+  'Konum alınamadı.':
+      'Could not get the location.',
+  'Telefonun konumu kapalı. Konumu açıp yeniden dene.':
+      'Location is off. Turn it on and try again.',
+  'Konum izni verilmedi. İzin verip yeniden dene.':
+      'Location permission was not granted. Allow it and try again.',
+  'Kabe\'ye {0} km':
+      '{0} km to the Kaaba',
+  'Bu telefonda pusula sensörü bulunamadı. Yalnız kıble yönü (derece) gösterilir; kuzeye göre kendin çevirebilirsin.':
+      'No compass sensor found on this phone. Only the qibla direction (degrees) is shown; you can turn toward it from north yourself.',
+  'Pusula sensörü bekleniyor...':
+      'Waiting for the compass sensor...',
+  'Pusula hassas değil: telefonu havada 8 şeklinde çevir.':
+      'The compass is inaccurate: wave the phone in a figure 8.',
+  'Telefonu düz tut; metal, mıknatıs ve kılıf kapağından uzak dur. Tam karşıya gelince kadran yeşile döner ve titrer.':
+      'Hold the phone flat and keep away from metal, magnets and magnetic cases. The dial turns green and vibrates when you face the qibla.',
+  'K':
+      'N',
+  'KD':
+      'NE',
+  'D':
+      'E',
+  'GD':
+      'SE',
+  'G':
+      'S',
+  'GB':
+      'SW',
+  'B':
+      'W',
+  'KB':
+      'NW',
+  'Kısayollar: Uygulama ekle penceresinde birden fazla uygulama işaretleyip Ekle ile hepsini tek seferde ekleyebilirsin.':
+      'Shortcuts: in the Add app window you can tick several apps and add them all at once with Add.',
   'Kısayol silinsin mi?': 'Delete this shortcut?',
   'Kısayollar': 'Shortcuts',
   'Kısayollar: Ders ikonunun yanındaki yeni ikonla telefondaki uygulamaları ekle, dokununca aç. İstersen saat ayarla; o saatte bildirime dokununca uygulama açılır.': 'Shortcuts: with the new icon next to the Study icon, add apps from your phone and tap to open them. You can set a time; tapping the notification then opens the app.',

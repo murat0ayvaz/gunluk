@@ -1,7 +1,7 @@
 name: gunluk
 description: Daily Routine - günlük rutin, hedef, yapılacaklar ve günlük (not) uygulaması
 publish_to: 'none'
-version: 1.25.73+106
+version: 1.25.81+114
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -21,6 +21,7 @@ dependencies:
   speech_to_text: '>=6.6.0 <8.0.0'   # sesli komut (konuşmayı yazıya çevirir)
   flutter_tts: '>=4.0.0 <5.0.0'   # haberleri sesli okuma
   url_launcher: '>=6.2.0 <7.0.0'   # haberi tarayıcıda aç
+  flutter_compass: '>=0.8.0 <1.0.0'   # kıble pusulası (telefonun yön sensörü)
   geolocator: '>=11.0.0 <15.0.0'   # telefonun konumu (hava durumu)
   audioplayers: ^6.1.0     # meditasyonda nefes sesleri ve gong (müzikle üst üste çalar)
   just_audio: '>=0.9.36 <0.11.0'   # müzik / radyo çalar
@@ -43,6 +44,7 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
   assets:
-    - assets/splash.jpg   # açılış ekranı görseli
+    - assets/splash.jpg   # tanıtım sayfaları görseli
+    - assets/splash_c.jpg   # açılış ekranı görseli (altı zemin rengine geçer)
     - assets/sounds/      # meditasyon: nefes tınısı, gong ve zil sesleri
     - assets/freq/        # meditasyon: frekans sesleri (binaural, saf frekans, gürültü)
