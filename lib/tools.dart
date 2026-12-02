@@ -12,6 +12,7 @@ import 'kisisel.dart';
 import 'memo.dart';
 import 'notify.dart';
 import 'prayer.dart';
+import 'qibla.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
@@ -58,7 +59,7 @@ String _groupTitle(String g) {
     case 'kisisel':
       return tx('Ajanda');
     default:
-      return tx('Hava durumu');
+      return tx('Konum');
   }
 }
 
@@ -77,7 +78,7 @@ IconData _groupIcon(String g) {
     case 'kisisel':
       return Icons.person_outline_rounded;
     default:
-      return Icons.wb_sunny_outlined;
+      return Icons.location_on_outlined;
   }
 }
 
@@ -118,7 +119,10 @@ List<_ToolInfo> _allTools() => [
           group: 'time'),
       _ToolInfo('wx', Icons.wb_sunny_outlined, tx('Hava durumu'),
           const Color(0xFF3E9FD6), () => const WxDetailPage(),
-          group: 'health'),
+          group: 'weather'),
+      _ToolInfo('qibla', Icons.explore_rounded, tx('Kıble'),
+          const Color(0xFF1F8A70), () => const QiblaPage(),
+          group: 'weather'),
       _ToolInfo('wallet', Icons.account_balance_wallet_rounded, tx('Cüzdan'),
           const Color(0xFF2E9E6B), () => const WalletPage(),
           group: 'kisisel'),
@@ -337,7 +341,7 @@ class _ToolsDrawerState extends State<ToolsDrawer> {
 
   Widget _groupHeader(Pal p, String g, int i, int n) {
     // Hava durumu tek araç: başlıksız (yalnız sıralama kipinde görünür)
-    if ((g == 'weather' || g == 'para') && !_edit) return const SizedBox(height: 4);
+    if (g == 'para' && !_edit) return const SizedBox(height: 4);
     final closed = !_openGroups.contains(g) && !_edit;
     const black = Color(0xFF111111);
     return Padding(
@@ -484,8 +488,7 @@ class _ToolsDrawerState extends State<ToolsDrawer> {
                                             color: groups[gi].$2[i].tone))),
                             ],
                           )
-                        else if (groups[gi].$1 == 'weather' ||
-                            groups[gi].$1 == 'para' ||
+                        else if (groups[gi].$1 == 'para' ||
                             _openGroups.contains(groups[gi].$1))
                           for (final t in groups[gi].$2) _tile(p, t),
                       ],

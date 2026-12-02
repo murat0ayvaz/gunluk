@@ -77,6 +77,7 @@ class _TvPopHostState extends State<TvPopHost> with WidgetsBindingObserver {
     tvPop.addListener(_sync);
     pip.init();
     pip.onClosedInPip = tvPop.close; // küçük pencere X ile kapatıldı
+    pip.onExpanded = _fullscreen; // küçük pencerede geniş ekran simgesi: TV tam ekran oynatıcıda açılır
     pip.inPip.addListener(_pipChanged);
   }
 
@@ -90,6 +91,7 @@ class _TvPopHostState extends State<TvPopHost> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     tvPop.removeListener(_sync);
     pip.inPip.removeListener(_pipChanged);
+    if (pip.onExpanded == _fullscreen) pip.onExpanded = null;
     _hideT?.cancel();
     _release();
     super.dispose();
@@ -266,6 +268,13 @@ class _TvPopHostState extends State<TvPopHost> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (tvPop.chan == null) return const SizedBox.shrink();
+    if (pip.inPip.value) {
+      // Android küçük penceresi: pencereyi yalnız TV görüntüsü doldurur (içinde ikinci popup çizilmez).
+      // Çift dokunuşla büyütmeyi pencerenin kendisi (Android) yapar.
+      return Positioned.fill(
+        child: Material(color: Colors.black, child: _video(context, big: false)),
+      );
+    }
     final mq = MediaQuery.of(context);
     final land = mq.orientation == Orientation.landscape;
     if (land) {

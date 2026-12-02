@@ -23,6 +23,9 @@ class WeatherCtl extends ChangeNotifier {
   bool loading = false;
   bool failed = false;
   DateTime? _at;
+
+  /// Verinin son alındığı an (ana ekran aracında "Anlık · 14:20" olarak gösterilir)
+  DateTime? get updatedAt => _at;
   String _key = '';
 
   /// Veri yoksa veya 30 dakikadan eskiyse (ya da şehir değiştiyse) yeniler

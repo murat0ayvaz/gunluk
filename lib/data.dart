@@ -1672,6 +1672,15 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
+  /// Kısayolun yerini değiştirir (sürükle-bırak)
+  void moveShortcut(int from, int to) {
+    if (from == to || from < 0 || to < 0) return;
+    if (from >= shortcuts.length || to >= shortcuts.length) return;
+    final x = shortcuts.removeAt(from);
+    shortcuts.insert(to, x);
+    _commit();
+  }
+
   /// Kısayolu siler; ona bağlı otomatik başlatmalar da silinir
   List<LaunchItem> removeShortcut(String id) {
     final sc = shortcuts.where((x) => x.id == id).toList();

@@ -34,10 +34,18 @@ class PipSvc {
 
   /// Küçük pencere kapatılınca (X) uygulama öne gelmez; o zaman TV de durmalı
   void Function()? onClosedInPip;
+
+  /// Küçük pencerede "uygulamaya dön" (geniş ekran) simgesine basıldı: uygulama öne geldi
+  void Function()? onExpanded;
   void _afterExit() {
     Future.delayed(const Duration(milliseconds: 700), () {
       final st = WidgetsBinding.instance.lifecycleState;
-      if (st != null && st != AppLifecycleState.resumed) onClosedInPip?.call();
+      if (st == null) return;
+      if (st == AppLifecycleState.resumed) {
+        onExpanded?.call();
+      } else {
+        onClosedInPip?.call();
+      }
     });
   }
 

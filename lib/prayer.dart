@@ -302,6 +302,9 @@ class _PrayerBarState extends State<PrayerBar> {
 // ---------------------------------------------------------------
 const _dative = ['İmsaka', 'Güneşe', 'Öğleye', 'İkindiye', 'Akşama', 'Yatsıya'];
 
+/// i. vaktin yönelme hali ("Yatsıya"): ana ekran aracı kalan süre satırı için
+String prayerDative(int i) => tx(_dative[i]);
+
 /// Bir sonraki vakte kalan süre metni ("İmsaka 6 sa 21 dk kaldı."); vakitler yoksa boş (ana ekran aracı için)
 String prayerNextText() {
   final t = prayer.times;

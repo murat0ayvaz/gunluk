@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'ambient.dart';
 import 'data.dart';
 import 'fireworks.dart';
 import 'quotes.dart';
@@ -16,6 +15,56 @@ import 'ui.dart';
 const _ink = Color(0xFF2E3238); // beyaz zeminde koyu yazı
 const _soft = Color(0xFF6B7078);
 const _gold = Color(0xFF9A7B3D);
+
+// Açılış ekranı (1.25.75): sabit, açık yeşilden maviye zemin. Tanıtım sayfaları yukarıdaki beyaz düzeni kullanmaya devam eder.
+const _sTop = Color(0xFFCCEDDA); // zeminin üstü (kapak görselinin altındaki renkle AYNI: assets/splash_c.jpg)
+const _sBot = Color(0xFFE8F2FC); // zeminin altı
+const _sInk = Color(0xFF183442);
+const _sSoft = Color(0xFF304E5E);
+const _sTip = Color(0xFF365464);
+const _sAcc = Color(0xFF26688C);
+
+/// Zeminde duran araç simgeleri: (simge, x oranı, y px, boyut px, arkada mı) -- tasarım 1080 px genişliğe göre.
+/// y: üstteki grupta kapak görselinin altından, alttaki grupta ekranın altından ölçülür.
+class _Deco {
+  final IconData icon;
+  final double x, y, s;
+  final bool fromBottom, behind;
+  const _Deco(this.icon, this.x, this.y, this.s, {this.fromBottom = false, this.behind = false});
+}
+
+const _decos = <_Deco>[
+  _Deco(Icons.radio_rounded, 90, 24, 100),
+  _Deco(Icons.live_tv_rounded, 215, -11, 70),
+  _Deco(Icons.music_note_rounded, 320, 54, 84),
+  _Deco(Icons.podcasts_rounded, 70, 149, 64),
+  _Deco(Icons.newspaper_rounded, 190, 164, 110),
+  _Deco(Icons.self_improvement_rounded, 300, 244, 62),
+  _Deco(Icons.air_rounded, 790, 4, 76),
+  _Deco(Icons.checklist_rounded, 905, 44, 112),
+  _Deco(Icons.water_drop_outlined, 1010, -11, 66),
+  _Deco(Icons.hourglass_bottom_rounded, 800, 144, 92),
+  _Deco(Icons.local_fire_department_outlined, 945, 174, 72),
+  _Deco(Icons.timer_outlined, 1015, 254, 84),
+  _Deco(Icons.touch_app_outlined, 775, 254, 60),
+  _Deco(Icons.access_time_rounded, 90, 110, 100, fromBottom: true),
+  _Deco(Icons.event_repeat_rounded, 205, 150, 64, fromBottom: true),
+  _Deco(Icons.alarm_rounded, 310, 80, 88, fromBottom: true),
+  _Deco(Icons.wb_sunny_outlined, 430, 145, 70, fromBottom: true),
+  _Deco(Icons.account_balance_wallet_rounded, 535, 75, 96, fromBottom: true),
+  _Deco(Icons.task_alt_rounded, 650, 145, 62, fromBottom: true),
+  _Deco(Icons.sticky_note_2_outlined, 520, 384, 110, behind: true),
+  _Deco(Icons.menu_book_rounded, 150, 489, 90, behind: true),
+];
+const _decoColors = <Color>[
+  Color(0xFFE76F8C),
+  Color(0xFFE09E34),
+  Color(0xFF8264D2),
+  Color(0xFF3482D2),
+  Color(0xFF28A082),
+  Color(0xFFE4644C),
+  Color(0xFFC86EB4),
+];
 const _imgRatio = 1200 / 896; // görselin yükseklik / genişlik oranı
 
 /// Verilen genişlikte görselin ekranda kaplayacağı yükseklik
@@ -26,11 +75,11 @@ double _imageHeight(double w, double maxH, double reserve) {
   return room < 200 ? 200 : room;
 }
 
-Widget _bookImage(double h) => SizedBox(
+Widget _bookImage(double h, [String asset = 'assets/splash.jpg']) => SizedBox(
       width: double.infinity,
       height: h,
       child: Image.asset(
-        'assets/splash.jpg',
+        asset,
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         errorBuilder: (context, error, stack) =>
@@ -108,13 +157,13 @@ class _SplashPageState extends State<SplashPage> {
               child: CircularProgressIndicator(
                 value: v,
                 strokeWidth: 10,
-                backgroundColor: const Color(0xFFE6E8EC),
-                color: g.all ? const Color(0xFF3E8E5A) : _gold,
+                backgroundColor: const Color(0xFFDEF0F0),
+                color: g.all ? const Color(0xFF2E8B57) : _sAcc,
               ),
             ),
             Text('%${(v * 100).round()}',
                 style: const TextStyle(
-                    fontSize: 28, fontWeight: FontWeight.w800, color: _ink)),
+                    fontSize: 28, fontWeight: FontWeight.w800, color: _sInk)),
           ],
         ),
       ),
@@ -128,110 +177,153 @@ class _SplashPageState extends State<SplashPage> {
     final g = widget.ready ? store.todayGoals() : const GoalStat(0, 0);
     final showGoal = widget.ready && g.total > 0;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _sBot,
       body: LayoutBuilder(
         builder: (context, c) {
-          final imgH = _imageHeight(c.maxWidth, c.maxHeight, 340);
+          final imgH = _imageHeight(c.maxWidth, c.maxHeight, 330);
+          final k = c.maxWidth / 1080; // tasarım 1080 px genişliğe göre çizildi
+          final solidFrom = imgH * 1150 / 1200 - 1; // görselin altındaki düz renk bandının başı
           return Stack(
             children: [
-              if (ambienceOn() && Theme.of(context).brightness == Brightness.light)
-                Positioned.fill(
-                  top: imgH - 30,
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (r) => const LinearGradient(
+              // Sabit zemin: kapak görselinin altından başlayan yeşilden maviye geçiş
+              Positioned(
+                top: solidFrom,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
-                      stops: [0.0, 0.12],
-                    ).createShader(r),
-                    child: const AmbientBg(),
-                  ),
-                ),
-              Positioned(top: 0, left: 0, right: 0, child: _bookImage(imgH)),
-              // "Geç" düğmesi (ya da veri okunurken dönen halka): görselin hemen altında
-              Positioned(
-                top: imgH + 6,
-                left: 24,
-                right: 24,
-                height: 50,
-                child: widget.ready
-                    ? FilledButton(
-                        onPressed: widget.onGo,
-                        child: Text(tx('Geç')),
-                      )
-                    : const Center(
-                        child: SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5))),
-              ),
-              // Düğmenin altındaki alan: yüzde, açıklama, motivasyon sözü
-              Positioned(
-                top: imgH + 62,
-                left: 24,
-                right: 24,
-                bottom: 96,
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: c.maxWidth - 48),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (showGoal) ...[
-                            _ring(g),
-                            const SizedBox(height: 10),
-                            Text(
-                              _message(g),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  color: _ink,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.35),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          if (q != null)
-                            Text(
-                              q.ref.isEmpty
-                                  ? '“${q.text}”'
-                                  : '“${q.text}”\n— ${q.ref}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: showGoal ? _soft : _ink,
-                                  fontSize: showGoal ? 14.5 : 16,
-                                  height: 1.4,
-                                  fontStyle: FontStyle.italic),
-                            ),
-                        ],
-                      ),
+                      colors: [_sTop, _sBot],
                     ),
                   ),
                 ),
               ),
-              // Altta: ipucu (tamamı görünür, kesilmez)
+              // Araç simgeleri: saydam, her açılışta aynı yerde
+              for (var i = 0; i < _decos.length; i++)
+                () {
+                  final d = _decos[i];
+                  final size = d.s * k;
+                  final left = d.x * k - size / 2;
+                  final col = _decoColors[i % _decoColors.length]
+                      .withOpacity(d.behind ? 0.22 : 0.39);
+                  final icon = IgnorePointer(child: Icon(d.icon, size: size, color: col));
+                  return d.fromBottom
+                      ? Positioned(left: left, bottom: d.y * k - size / 2, child: icon)
+                      : Positioned(left: left, top: imgH + d.y * k - size / 2, child: icon);
+                }(),
               Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Stack(children: [
+                  _bookImage(imgH, 'assets/splash_c.jpg'),
+                  // ekran kısaysa görselin altı kırpılır: yumuşakça zemin rengine karışsın
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 36,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00CCEDDA), _sTop],
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+              // Yüzde, açıklama, söz ve ipucu: halka görselin altındaki geçişe oturur
+              Positioned(
+                top: imgH - 24,
                 left: 24,
                 right: 24,
+                bottom: 78,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: c.maxWidth - 48),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showGoal) ...[
+                          _ring(g),
+                          const SizedBox(height: 18),
+                          Text(
+                            _message(g),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: _sInk, fontSize: 16, fontWeight: FontWeight.w700, height: 1.35),
+                          ),
+                          const SizedBox(height: 10),
+                        ] else
+                          const SizedBox(height: 40),
+                        if (q != null)
+                          Text(
+                            q.ref.isEmpty ? '“${q.text}”' : '“${q.text}”\n— ${q.ref}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: _sSoft,
+                                fontSize: showGoal ? 14.5 : 16,
+                                height: 1.4,
+                                fontStyle: FontStyle.italic),
+                          ),
+                        const SizedBox(height: 16),
+                        Container(width: 26, height: 1.5, color: _sAcc),
+                        const SizedBox(height: 10),
+                        Text(
+                          _tip,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _sTip, fontSize: 12, height: 1.35),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Sağ altta küçük "Geç" düğmesi (veri okunurken dönen halka)
+              Positioned(
+                right: 16,
                 bottom: 0,
                 child: SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Text(
-                      _tip,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: _soft, fontSize: 12.5, height: 1.3),
-                    ),
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: widget.ready
+                        ? FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _sAcc,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.fromLTRB(22, 0, 14, 0),
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: widget.onGo,
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(tx('Geç'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.chevron_right_rounded, size: 20),
+                            ]),
+                          )
+                        : const SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Center(
+                              child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2.5, color: _sAcc)),
+                            )),
                   ),
                 ),
               ),
-              if (showGoal && g.all)
-                const Positioned.fill(child: FireworksOverlay()),
+              if (showGoal && g.all) const Positioned.fill(child: FireworksOverlay()),
             ],
           );
         },

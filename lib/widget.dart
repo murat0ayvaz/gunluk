@@ -9,7 +9,7 @@ import 'dock.dart' show dockLaunch, dockLastTitle, favShort;
 import 'main.dart' show navKey;
 import 'media.dart';
 import 'pip.dart';
-import 'prayer.dart' show prayer, prayerNames, prayerNextText;
+import 'prayer.dart' show prayer, prayerDative, prayerNames, prayerNextText;
 import 'tvpop.dart' show tvPop;
 import 'tools.dart' show toolPageOf, slideFromRight;
 import 'strings.dart';
@@ -23,6 +23,9 @@ import 'weather.dart';
 //    ve son radyo çalınır. TV düğmesi uygulamayı açar ve TV'yi küçük pop-up olarak başlatır.
 //  - Araçtan gelen istek (radyo / tv) "take" ile okunur: uygulama açılırken ve arka plandan dönerken.
 // ---------------------------------------------------------------
+
+String _hhmm(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 class WidgetSvc {
   static const _ch = MethodChannel('gunluk/widget');
@@ -291,7 +294,10 @@ class WidgetSvc {
     if (dot > 0) sub = sub.substring(0, dot);
     return {
       'wxa_sub': _cap(sub),
-      'wxa_lab': tx('Anlık'),
+      // hava verisi uygulama kapalıyken yenilenmez: son alınma saati yazılır, eski veri belli olsun
+      'wxa_lab': weather.updatedAt == null
+          ? tx('Anlık')
+          : '${tx('Anlık')} · ${_hhmm(weather.updatedAt!)}',
       'wxa_ico': _wxEmoji(code, night),
       'wxa_t': '${d.nowTemp!.round()}°',
       'wxa_d': aTxt,
@@ -331,12 +337,13 @@ class WidgetSvc {
     return out;
   }
 
-  /// Namaz vakitleri şeridi: bugün, yarın ve ertesi gün. [ms, ad, "HH:mm", gün adı]
+  /// Namaz vakitleri şeridi: bugünden başlayarak 7 gün (uygulama günlerce açılmasa da widget sıradaki vakti kendisi bulur).
+  /// [ms, ad, "HH:mm", gün adı, yönelme hali ("Yatsıya")]
   List<List<Object>> _prayerStrip() {
     if (!store.prayOn) return [];
     final now = DateTime.now();
     final out = <List<Object>>[];
-    for (var k = 0; k < 3; k++) {
+    for (var k = 0; k < 7; k++) {
       final day = DateTime(now.year, now.month, now.day).add(Duration(days: k));
       final t = k == 0 ? prayer.times : prayer.timesFor(day);
       if (t == null || t.length < 6) continue;
@@ -349,6 +356,7 @@ class WidgetSvc {
           tx(prayerNames[i]),
           t[i],
           k == 0 ? '' : (k == 1 ? tx('Yarın') : wdShort(day.weekday)),
+          prayerDative(i),
         ]);
       }
     }
@@ -441,6 +449,8 @@ class WidgetSvc {
         'wxhead': tx('Hava durumu'),
         for (final sc in sections) 's_${sc.$1}': store.pBool('wg_${sc.$1}', true),
         'pray': prayerNextText(),
+        'pr_h': tx('kaldı'),
+        'pr_m': tx('dk kaldı'),
         'tttodo': tx('Yapılacaklar'),
         'todon': todoN > 0 ? '$todoN' : '',
         'ttnote': tx('Günlük'),
