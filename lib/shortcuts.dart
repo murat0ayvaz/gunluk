@@ -334,24 +334,8 @@ class _ShortcutChooser extends StatelessWidget {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context), child: Text(tx('Kapat'))),
-        if (!widget.forLink)
-          FilledButton(
-            onPressed: _sel.isEmpty
-                ? null
-                : () => Navigator.pop(context, [
-                      for (final a in all ?? const <(String, String)>[])
-                        if (_sel.contains(a.$2)) a
-                    ]),
-            child: Text('${tx('Ekle')} (${_sel.length})'),
-          ),
       ],
     );
-  }
-
-  void _toggle(String pkg) {
-    setState(() {
-      if (!_sel.remove(pkg)) _sel.add(pkg);
-    });
   }
 }
 
@@ -529,7 +513,23 @@ class _AppPickerState extends State<_AppPicker> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context), child: Text(tx('Kapat'))),
+        if (!widget.forLink)
+          FilledButton(
+            onPressed: _sel.isEmpty
+                ? null
+                : () => Navigator.pop(context, [
+                      for (final a in all ?? const <(String, String)>[])
+                        if (_sel.contains(a.$2)) a
+                    ]),
+            child: Text('${tx('Ekle')} (${_sel.length})'),
+          ),
       ],
     );
+  }
+
+  void _toggle(String pkg) {
+    setState(() {
+      if (!_sel.remove(pkg)) _sel.add(pkg);
+    });
   }
 }
