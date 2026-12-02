@@ -399,8 +399,8 @@ class WidgetSvc {
     return out;
   }
 
-  Future<void> push() async {
-    try {
+  /// Aracın tüm verisi (JSON); arka plan hava yenilemesi de bunu kullanır
+  String buildJson() {
       final active = media.nowId != null;
       final (artist, title) = media.nowSong;
       final song = title.isEmpty ? '' : (artist.isEmpty ? title : '$artist - $title');
@@ -410,7 +410,7 @@ class WidgetSvc {
       final todoN = store.todosFor(day).where((t) => !t.done).length;
       String two(int n) => n.toString().padLeft(2, '0');
       final wd = weather.data;
-      final json = jsonEncode({
+      return jsonEncode({
         'dark': _dark(),
         'mkind': !active
             ? ''
@@ -475,6 +475,11 @@ class WidgetSvc {
         'radiodef': tx('Radyo'),
         'tvdef': tx('TV'),
       });
+  }
+
+  Future<void> push() async {
+    try {
+      final json = buildJson();
       if (json == _last) return;
       _last = json;
       await _ch.invokeMethod('update', {'json': json});

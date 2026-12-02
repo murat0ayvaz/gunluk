@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ekle penceresi: Kategori ve Alt kategori tek çerçevede, Serbest satır en altta (Kaydet\'in altında). Klavye açılınca pencere uzar ve içerik üstte sıkışmaz.'),
+      tx('Rutinler ve Yapılacaklar: üst çubukta Araçlar düğmesi geri okun yanında; raptiye ve ev düğmeleri (basınca yeşil), Rutinler\'de en sağda ayarlar (Rutinleri düzenle). Alttaki Ana ekrana ekle anahtarı ve Rutinleri düzenle satırı kalktı. Bildirimler: Ana ekrana satır eklendi, Ana ekrana kısayol eklendi.'),
+      tx('Takvim şeridi küçüldü: yazılar daha küçük, aralıklar daha dar.'),
+      tx('Sayfa arka planları sakinleştirildi: tüm renkler mavi, yeşil ve gri-mavi tonlarında; şekiller ve zemin geçişi eskisinden çok daha saydam ve hafif. Ayarlar\'daki belirginlik seçeneği aynen çalışır.'),
+      tx('Hava durumu widget\'ı uygulama kapalıyken de yenilenir: telefon yarım saatte bir kısa süre uyanıp güncel havayı alır (sıcaklık, açıklama, saatlik şerit, arka plan sahnesi). Xiaomi gibi telefonlarda uygulamaya Pil tasarrufu > Kısıtlama yok izni vermek gerekebilir.'),
       tx('Kısayollar: Uygulama ekle penceresinde birden fazla uygulama işaretleyip Ekle ile hepsini tek seferde ekleyebilirsin.'),
       tx('Araçlar\'a Kıble pusulası eklendi: konumundan Kabe\'ye yönü bulur, kadran telefonu çevirdikçe döner ve Kabe simgesi kıble yönünü gösterir; tam karşıya gelince yeşile döner ve titrer. Hava durumu ile Kıble yeni Konum başlığı altında toplandı.'),
       tx('Kısayollar sayfası yenilendi: yalnız uygulama simgeleri (kendi amblemleriyle) ızgarada durur. Dokununca açılır, uzun basıp sürükleyince yeri değişir. Alarm kur, Alarmlarım ve Kısayol sil sağ üstteki üç noktadadır; alarmı olan simgenin köşesinde saat rozeti görünür.'),

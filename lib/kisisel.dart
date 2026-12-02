@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'tools.dart' show ToolsButton, ToolsDrawer;
+import 'tools.dart' show ToolPin, ToolsDrawer, ToolsLeading;
 import 'ambient.dart';
 import 'data.dart';
 import 'add_sheet.dart';
@@ -82,14 +82,14 @@ class _DayStripState extends State<DayStrip> {
         borderRadius: BorderRadius.circular(14),
         onTap: () => _pick(d),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 1),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (showName)
-              Text(wdShort(d.weekday), style: TextStyle(fontSize: 11.5, color: p.soft)),
-            const SizedBox(height: 2),
+              Text(wdShort(d.weekday), style: TextStyle(fontSize: 10.5, color: p.soft)),
+            const SizedBox(height: 1),
             Container(
-              width: 34,
-              height: 34,
+              width: 29,
+              height: 29,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -98,12 +98,12 @@ class _DayStripState extends State<DayStrip> {
               ),
               child: Text('${d.day}',
                   style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 13,
                       fontWeight: sel || isToday ? FontWeight.w700 : FontWeight.w500,
                       color: fg)),
             ),
-            const SizedBox(height: 3),
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+            const SizedBox(height: 2),
+            Container(width: 5, height: 5, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
           ]),
         ),
       ),
@@ -132,7 +132,7 @@ class _DayStripState extends State<DayStrip> {
           for (var i = 1; i <= 7; i++)
             Expanded(
                 child: Center(
-                    child: Text(wdShort(i), style: TextStyle(fontSize: 11.5, color: p.soft)))),
+                    child: Text(wdShort(i), style: TextStyle(fontSize: 10.5, color: p.soft)))),
         ]),
       ];
       for (var w = 0; w < 6; w++) {
@@ -146,7 +146,7 @@ class _DayStripState extends State<DayStrip> {
     }
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+      padding: const EdgeInsets.fromLTRB(3, 2, 3, 3),
       decoration: BoxDecoration(
         color: Color.alphaBlend(p.accent.withOpacity(p.dark ? 0.10 : 0.07), p.card),
         borderRadius: BorderRadius.circular(18),
@@ -156,13 +156,16 @@ class _DayStripState extends State<DayStrip> {
         Row(children: [
           IconButton(
             visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 30),
+            iconSize: 22,
             onPressed: () => _shift(-1),
             icon: const Icon(Icons.chevron_left_rounded),
           ),
           Expanded(
             child: Center(
               child: Text(label,
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.ink)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.ink)),
             ),
           ),
           if (sel != today)
@@ -174,6 +177,9 @@ class _DayStripState extends State<DayStrip> {
             ),
           IconButton(
             visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 30),
+            iconSize: 22,
             tooltip: tx('Takvim'),
             onPressed: () => setState(() {
               _month = !_month;
@@ -183,6 +189,9 @@ class _DayStripState extends State<DayStrip> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 30),
+            iconSize: 22,
             onPressed: () => _shift(1),
             icon: const Icon(Icons.chevron_right_rounded),
           ),
@@ -200,9 +209,11 @@ Future<void> _openAddSheet(BuildContext context, String date) {
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+      // klavye boşluğunu AddSheet kendisi ekler (iki kez düşülmesin); klavye açıkken pencere uzar
+      padding: EdgeInsets.zero,
       child: SizedBox(
-        height: MediaQuery.of(ctx).size.height * 0.78,
+        height: MediaQuery.of(ctx).size.height *
+            (MediaQuery.of(ctx).viewInsets.bottom > 0 ? 1.0 : 0.78),
         child: Column(children: [
           Container(
             margin: const EdgeInsets.only(top: 8, bottom: 2),
@@ -419,8 +430,19 @@ class _RoutinesPageState extends State<RoutinesPage> {
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
+            leadingWidth: 104,
+            leading: const ToolsLeading(),
             title: Text('${tx('Rutinler')} $met/$total'),
-            actions: const [ToolsButton()],
+            actions: [
+              const ToolPin(),
+              const HomeRowButton(id: 'routine'),
+              IconButton(
+                tooltip: tx('Rutinleri düzenle'),
+                icon: const Icon(Icons.tune_rounded),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const ManagePage())),
+              ),
+            ],
           ),
           floatingActionButton: FloatingActionButton(
             tooltip: tx('Rutin ekle'),
@@ -472,21 +494,6 @@ class _RoutinesPageState extends State<RoutinesPage> {
                 ),
                 section(others),
               ],
-              const Divider(),
-              SwitchListTile(
-                dense: true,
-                secondary: const Icon(Icons.home_rounded),
-                title: Text(tx('Ana ekrana ekle')),
-                value: store.homeOn('routine'),
-                onChanged: (v) => store.setHomeOn('routine', v),
-              ),
-              ListTile(
-                leading: const Icon(Icons.tune_rounded),
-                title: Text(tx('Rutinleri düzenle')),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => const ManagePage())),
-              ),
             ],
           ),
         );
@@ -521,8 +528,10 @@ class _TodosPageState extends State<TodosPage> {
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
+            leadingWidth: 104,
+            leading: const ToolsLeading(),
             title: Text('${tx('Yapılacaklar')}${open > 0 ? ' $open' : ''}'),
-            actions: const [ToolsButton()],
+            actions: const [ToolPin(), HomeRowButton(id: 'todo')],
           ),
           floatingActionButton: FloatingActionButton(
             onPressed: () => showAddTodo(context, date),
@@ -538,13 +547,6 @@ class _TodosPageState extends State<TodosPage> {
                   final l = store.todosFor(dKey(d));
                   return (l.where((t) => t.done).length, l.length);
                 },
-              ),
-              SwitchListTile(
-                dense: true,
-                secondary: const Icon(Icons.home_rounded),
-                title: Text(tx('Ana ekrana ekle')),
-                value: store.homeOn('todo'),
-                onChanged: (v) => store.setHomeOn('todo', v),
               ),
               TodosBody(key: ValueKey('tb_$date'), date: date),
             ],

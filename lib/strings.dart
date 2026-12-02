@@ -2153,6 +2153,24 @@ const _en = <String, String>{
       'NW',
   'Kısayollar: Uygulama ekle penceresinde birden fazla uygulama işaretleyip Ekle ile hepsini tek seferde ekleyebilirsin.':
       'Shortcuts: in the Add app window you can tick several apps and add them all at once with Add.',
+  'Hava durumu widget\'ı uygulama kapalıyken de yenilenir: telefon yarım saatte bir kısa süre uyanıp güncel havayı alır (sıcaklık, açıklama, saatlik şerit, arka plan sahnesi). Xiaomi gibi telefonlarda uygulamaya Pil tasarrufu > Kısıtlama yok izni vermek gerekebilir.':
+      'The weather widget now refreshes while the app is closed: the phone wakes briefly every half hour and fetches the current weather (temperature, description, hourly strip, background scene). On Xiaomi and similar phones the app may need Battery saver > No restrictions.',
+  'Sayfa arka planları sakinleştirildi: tüm renkler mavi, yeşil ve gri-mavi tonlarında; şekiller ve zemin geçişi eskisinden çok daha saydam ve hafif. Ayarlar\'daki belirginlik seçeneği aynen çalışır.':
+      'Page backgrounds were calmed down: all colors are in blue, green and gray-blue tones, and the shapes and the gradient are much more transparent and light. The prominence option in Settings still works.',
+  'Ekle penceresi: Kategori ve Alt kategori tek çerçevede, Serbest satır en altta (Kaydet\'in altında). Klavye açılınca pencere uzar ve içerik üstte sıkışmaz.':
+      'Add window: Category and Subcategory in one frame, Free row at the very bottom (under Save). When the keyboard opens the window grows and the content is no longer squeezed at the top.',
+  'Rutinler ve Yapılacaklar: üst çubukta Araçlar düğmesi geri okun yanında; raptiye ve ev düğmeleri (basınca yeşil), Rutinler\'de en sağda ayarlar (Rutinleri düzenle). Alttaki Ana ekrana ekle anahtarı ve Rutinleri düzenle satırı kalktı. Bildirimler: Ana ekrana satır eklendi, Ana ekrana kısayol eklendi.':
+      'Routines and To-dos: the Tools button sits next to the back arrow in the top bar; pin and home buttons (green when on), and on Routines the settings button (Edit routines) at the far right. The Add to home screen switch and the Edit routines row at the bottom are gone. Notices: Row added to the home screen, Shortcut added to the home screen.',
+  'Takvim şeridi küçüldü: yazılar daha küçük, aralıklar daha dar.':
+      'The calendar strip is smaller: smaller text and tighter spacing.',
+  'Ana ekrandan kısayol kaldırıldı':
+      'Shortcut removed from the home screen',
+  'Ana ekrana kısayol eklendi':
+      'Shortcut added to the home screen',
+  'Ana ekrandan satır kaldırıldı':
+      'Row removed from the home screen',
+  'Ana ekrana satır eklendi':
+      'Row added to the home screen',
   'Kısayol silinsin mi?': 'Delete this shortcut?',
   'Kısayollar': 'Shortcuts',
   'Kısayollar: Ders ikonunun yanındaki yeni ikonla telefondaki uygulamaları ekle, dokununca aç. İstersen saat ayarla; o saatte bildirime dokununca uygulama açılır.': 'Shortcuts: with the new icon next to the Study icon, add apps from your phone and tap to open them. You can set a time; tapping the notification then opens the app.',

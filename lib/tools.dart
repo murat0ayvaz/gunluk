@@ -183,15 +183,16 @@ class ToolPin extends StatelessWidget {
         final on = store.shortcutOn(id);
         return IconButton(
           tooltip: tx('Ana ekrana kısayol'),
-          icon: Icon(on ? Icons.push_pin_rounded : Icons.push_pin_outlined),
+          icon: Icon(on ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+              color: on ? const Color(0xFF2FB38A) : null),
           onPressed: () {
             store.setShortcut(id, !on);
             final m = ScaffoldMessenger.of(ctx);
             m.hideCurrentSnackBar();
             m.showSnackBar(SnackBar(
               content: Text(on
-                  ? tx('Ana ekrandan kaldırıldı')
-                  : tx('Ana ekrana eklendi')),
+                  ? tx('Ana ekrandan kısayol kaldırıldı')
+                  : tx('Ana ekrana kısayol eklendi')),
               duration: const Duration(milliseconds: 1400),
             ));
           },
@@ -271,6 +272,58 @@ class ToolsButton extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Üst çubuğun solunda: geri oku + Araçlar (çekiç) düğmesi
+class ToolsLeading extends StatelessWidget {
+  const ToolsLeading({super.key});
+
+  @override
+  Widget build(BuildContext context) => Builder(
+        builder: (ctx) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const BackButton(),
+            IconButton(
+              tooltip: tx('Araçlar'),
+              onPressed: () => Scaffold.of(ctx).openEndDrawer(),
+              icon: const Icon(Icons.handyman_outlined),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Sayfanın satırını ana ekrana ekler / kaldırır (ev düğmesi); açıkken yeşil
+class HomeRowButton extends StatelessWidget {
+  final String id; // routine | todo ...
+  const HomeRowButton({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (ctx, _) {
+        final on = store.homeOn(id);
+        return IconButton(
+          tooltip: tx('Ana ekrana ekle'),
+          icon: Icon(on ? Icons.home_rounded : Icons.home_outlined,
+              color: on ? const Color(0xFF2FB38A) : null),
+          onPressed: () {
+            store.setHomeOn(id, !on);
+            final m = ScaffoldMessenger.of(ctx);
+            m.hideCurrentSnackBar();
+            m.showSnackBar(SnackBar(
+              content: Text(on
+                  ? tx('Ana ekrandan satır kaldırıldı')
+                  : tx('Ana ekrana satır eklendi')),
+              duration: const Duration(milliseconds: 1400),
+            ));
+          },
+        );
+      },
+    );
+  }
 }
 
 class ToolsDrawer extends StatefulWidget {

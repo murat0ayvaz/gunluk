@@ -196,7 +196,7 @@ class _AddSheetState extends State<AddSheet> {
                         color: p.ink)),
                 const SizedBox(height: 16),
 
-                // ----- Kategori + Serbest satır: tek çerçevede, birlikte -----
+                // ----- Kategori + Alt kategori: tek çerçevede, bir bütün (Serbest satır en altta) -----
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -244,24 +244,9 @@ class _AddSheetState extends State<AddSheet> {
                       },
                     ),
                   ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _addFree,
-                          icon: const Icon(Icons.edit_note_rounded),
-                          label: Text(tx('Serbest satır')),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // ----- Alt kategori -----
+                      // ----- Alt kategori: Kategori ile aynı çerçevede -----
                 if (cat != null) ...[
-                  const SizedBox(height: 18),
-                  Divider(height: 1, thickness: 1.5, color: p.line),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   _head(p, Icons.subdirectory_arrow_right_rounded,
                       tx('Alt kategori')),
                   const SizedBox(height: 10),
@@ -299,6 +284,10 @@ class _AddSheetState extends State<AddSheet> {
                     ),
                   ),
                 ],
+
+                    ],
+                  ),
+                ),
 
                 // ----- Rutin anahtarı, hedef ve veri -----
                 if (sub != null) ...[
@@ -358,6 +347,15 @@ class _AddSheetState extends State<AddSheet> {
                   child: FilledButton(
                     onPressed: canSave ? _save : null,
                     child: Text(tx('Kaydet')),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _addFree,
+                    icon: const Icon(Icons.edit_note_rounded),
+                    label: Text(tx('Serbest satır')),
                   ),
                 ),
               ],

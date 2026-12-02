@@ -82,16 +82,17 @@ Color ambBg(Pal p) => ambienceOn() ? Colors.transparent : p.bg;
 
 // kind -> (renk, şekil türü). Renk null ise temanın vurgu rengi kullanılır.
 // Şekil türü 0 = ana ekran (rastgele R / D / kalp)
+// 1.25.83: tüm renkler sakin mavi / yeşil / gri-mavi ailesinde (_calm ayrıca bu aralığa çeker)
 const Map<String, (Color?, int)> _kinds = {
   'home': (null, 0),
-  'wallet': (Color(0xFF2FB38A), 1),
-  'study': (Color(0xFF4F8EF7), 2),
-  'media': (Color(0xFF9A6BF0), 3),
+  'wallet': (Color(0xFF4F9C8A), 1),
+  'study': (Color(0xFF5B8FB5), 2),
+  'media': (Color(0xFF5E86A3), 3),
   'settings': (Color(0xFF6B8CA8), 4),
-  'stats': (Color(0xFFF08A3C), 1),
-  'diary': (Color(0xFFB36BD6), 2),
+  'stats': (Color(0xFF5FA39A), 1),
+  'diary': (Color(0xFF6E94A6), 2),
   'tools': (Color(0xFF17A9C4), 3),
-  'short': (Color(0xFF5C6BC0), 4),
+  'short': (Color(0xFF6A8FB0), 4),
   'weather': (Color(0xFF3FA7E0), 1),
   'misc': (null, 2),
 };
@@ -153,10 +154,10 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
     if (w != null) return _WxBg(code: w.$1, night: w.$2);
     final p = palOf(context);
     final k = _kinds[widget.kind] ?? _kinds['misc']!;
-    final base = k.$1 ?? p.accent;
+    final base = _calm(k.$1 ?? p.accent);
     Color mix(double o) => Color.alphaBlend(base.withOpacity(o), p.bg);
-    // tonlar belirgin: açık temada 0.30'a, koyu temada 0.34'e kadar
-    final a = p.dark ? [0.34, 0.12, 0.26] : [0.30, 0.10, 0.24];
+    // 1.25.83: renkler hafif ve saydam (eski değerlerin yaklaşık yarısı)
+    final a = p.dark ? [0.18, 0.06, 0.14] : [0.16, 0.05, 0.12];
     final flat = ambFlat();
     // Belirginlik: hafif 1.0, normal 1.25, belirgin 1.6 (koyu temada artış yarı kadar)
     final im = ambInt() == 0 ? 1.0 : (ambInt() == 2 ? 1.6 : 1.25);
@@ -167,7 +168,7 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
         : null;
     final imgFile = (img != null && _ambDir != null) ? File('$_ambDir/$img') : null;
     // Sade gradyan: yukarıdan aşağı gittikçe açılan ton, şekil yok
-    final fa = p.dark ? [0.40, 0.22, 0.07] : [0.36, 0.18, 0.05];
+    final fa = p.dark ? [0.22, 0.12, 0.04] : [0.19, 0.10, 0.03];
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -259,12 +260,23 @@ class AmbScaffold extends StatelessWidget {
   }
 }
 
-/// Vurgu renginden türetilen köşe tonu (renk çemberinde kaydırma)
+/// Her rengi sakin mavi-yeşil aralığına çeker (ton 165-215, düşük doygunluk)
+Color _calm(Color c) {
+  final h = HSLColor.fromColor(c);
+  final hue = 165 + (h.hue % 360) / 360 * 50;
+  return h
+      .withHue(hue)
+      .withSaturation(h.saturation.clamp(0.0, 0.30))
+      .toColor();
+}
+
+/// Köşe tonu: ana tonun yakınında kalır (mavi-yeşil aralığında küçük kaydırma), pembe/mor çıkmaz
 Color _shift(Color c, double deg, {double s = 0.7, double l = 0.62}) {
   final h = HSLColor.fromColor(c);
+  final hue = (h.hue + deg * 0.22).clamp(160.0, 220.0);
   return h
-      .withHue((h.hue + deg) % 360)
-      .withSaturation(s)
+      .withHue(hue)
+      .withSaturation(s * 0.4)
       .withLightness(l)
       .toColor();
 }
@@ -275,9 +287,11 @@ class _ShapePainter extends CustomPainter {
   final int variant; // sayfa şekli türü (0 = ana ekran)
   final int home; // ana ekran şekli (0..9); diğer sayfalarda 0 kendi şekli, 1 baloncuk, 2 S
   final double mul; // belirginlik çarpanı
-  _ShapePainter(this.dark, this.accent, this.variant, this.home, [this.mul = 1.0]);
+  _ShapePainter(this.dark, Color accent, this.variant, this.home, [this.mul = 1.0])
+      : accent = _calm(accent);
 
-  double _o(double v) => (v * mul).clamp(0.0, 1.0);
+  // 1.25.83: tüm şekil ve çizgiler daha saydam (0.55 çarpanı)
+  double _o(double v) => (v * mul * 0.55).clamp(0.0, 1.0);
 
   Paint _fill(double light, double dk, [Color? c]) =>
       Paint()..color = (c ?? Colors.white).withOpacity(_o(dark ? dk : light));

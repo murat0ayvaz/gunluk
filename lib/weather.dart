@@ -70,6 +70,24 @@ class WeatherCtl extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Arka plan yenilemesi (widget): konum sorulmaz, hiçbir şey kaydedilmez.
+  /// Şehir seçiliyse onun, değilse son bilinen konumun havası alınır.
+  Future<void> refreshQuiet() async {
+    if (!store.wxOn) return;
+    final sel = store.wxSel;
+    final fav = (sel >= 0 && sel < store.wxFavs.length) ? store.wxFavs[sel] : null;
+    final double? lat = fav?.lat ?? store.wxLat;
+    final double? lon = fav?.lon ?? store.wxLon;
+    if (lat == null || lon == null) return;
+    try {
+      final d = await fetchWeatherFor(store.wxProvider, lat, lon, store.wxOwmKey,
+              place: fav?.name ?? '')
+          .timeout(const Duration(seconds: 15));
+      data = d;
+      _at = DateTime.now();
+    } catch (_) {}
+  }
+
   /// Telefonun konumu: bulunursa kaydeder; bulunamazsa son bilinen konum (yoksa hata)
   Future<(double, double)?> locate() async {
     try {

@@ -3034,7 +3034,12 @@ class AppStore extends ChangeNotifier {
 
   /// Veriyi dosyaya yazar. Art arda çağrılar birleştirilir; yazma önce
   /// geçici dosyaya yapılıp sonra yerine taşınır (yarım kalan yazma veriyi bozmaz).
+  /// Arka plan motoru (widget hava yenilemesi) açıkken true: dosyaya hiçbir şey yazılmaz,
+  /// böylece açık uygulamanın verisi eski kopyayla ezilmez.
+  bool bgMode = false;
+
   void _persist() {
+    if (bgMode) return;
     _dirty = true;
     if (!_writing) _flush();
   }
