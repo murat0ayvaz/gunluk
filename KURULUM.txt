@@ -1,4 +1,12 @@
-DAILY ROUTINE v1.25.58
+DAILY ROUTINE v1.25.85
+
+GitHub'da DEĞİŞİKLİK: .github/workflows/build.yml AYNI (değişmedi). Ama widget_src klasörü (apply.py, GwWidgets.kt, gwl_media.xml)
+değişti: zipteki TÜM klasörleri (widget_src DAHİL) tek commit ile yükle.
+
+v1.25.85: bayram kartı sola kaydırınca gizlenir; yapılacak yazarken çok satır; geri sayan namaz bildirimi; pomodoro özel süre;
+istatistikte tıklanabilir günler + menü geri dönüşü; meditasyon+nefes birleşti, ekran kapalıyken titreşim; haftalık program tablo / gün gün /
+çoklu program; frekans amaçları; medya widget büyük düğme + arka planda oynat; rutin serisi; widget bulutları gri; rutin bağlantısı önerisi ve adres (derin bağlantı).
+
 
 ÖNEMLİ (build.yml küçüldü): GitHub 500 KB üstü workflow dosyasını reddediyor. Widget dosyaları artık build.yml'nin
 içinde değil, repoda widget_src/ klasöründe. Sıra: 1) zipteki klasörleri (widget_src DAHİL) yükle > Commit changes;

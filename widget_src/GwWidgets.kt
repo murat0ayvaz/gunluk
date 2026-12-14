@@ -63,7 +63,7 @@ class GwMedia : AppWidgetProvider() {
                 g.txt(ctx, rv, id, name, g.ink(dark))
                 g.setBg(ctx, rv, id, if (active) "gw_t_blue" + sfx else "gw_card" + sfx)
                 rv.setViewVisibility(g.rid(ctx, id), View.VISIBLE)
-                rv.setOnClickPendingIntent(g.rid(ctx, id), g.launchPi(ctx, kind + ":" + fid, code + i))
+                rv.setOnClickPendingIntent(g.rid(ctx, id), g.launchPi(ctx, (if (kind == "radio") "bg:" else "") + kind + ":" + fid, code + i))
             }
             GwPager.arrows(ctx, rv, arrows + "_prev", arrows + "_next", off, total, n, g.soft(dark))
             rv.setOnClickPendingIntent(g.rid(ctx, arrows + "_prev"), GwPager.pi(ctx, GwMedia::class.java, pre, -1, n, code + 20))
@@ -92,7 +92,7 @@ class GwMedia : AppWidgetProvider() {
             val npb = g.rid(ctx, "gw_np_b")
             rv.setImageViewResource(npb, g.rdraw(ctx, if (act && d.optBoolean("rplaying", false)) "gw_pause" else "gw_play"))
             rv.setInt(npb, "setColorFilter", g.ink(dark))
-            val npPi = if (act) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, "radio", 31)
+            val npPi = if (act) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, "bg:radio", 31)
             rv.setOnClickPendingIntent(npb, npPi)
             rv.setOnClickPendingIntent(g.rid(ctx, "gw_np"), npPi)
             tiles(ctx, rv, d, "radio", "gw_rf", "gw_rfa", n, dark, sfx, if (mkind == "radio") mid else "", 200)
@@ -111,7 +111,7 @@ class GwMedia : AppWidgetProvider() {
                 val activeThis = mkind == k
                 rv.setImageViewResource(btn, g.rdraw(ctx, if (activeThis && playing) "gw_pause" else "gw_play"))
                 rv.setInt(btn, "setColorFilter", g.ink(dark))
-                val pi = if (activeThis) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, k, 32 + i)
+                val pi = if (activeThis) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, "bg:" + k, 32 + i)
                 rv.setOnClickPendingIntent(btn, pi)
                 rv.setOnClickPendingIntent(g.rid(ctx, "gw_m_" + k), pi)
             }
@@ -481,13 +481,23 @@ open class GwWx : AppWidgetProvider() {
             g.setBg(ctx, rv, "gw_root", sc)
             // Bulutlar ayrı katman (1.25.78): büyük bulutlar boş yerlerde, yazıların arkasında küçük ve soluk.
             // Her widget türünün (hava+imsak / yalnız hava / yalnız imsakiye) kendi yerleşimi var: gw_cm0..2
+            // 1.25.85: bulutlar HAVAYA GÖRE gri tonlarda ve soluk (arka planda); açık havada hiç bulut yok.
+            // Önceki sürümde beyaz ve opak olduğu için ekranın önüne geçmiş, çok büyük görünüyordu.
             val clTint = when {
-                sc == "gw_sc_clear" -> 0xFFFFFFFF.toInt()
-                sc == "gw_sc_cloud" -> 0xFFE8EEF5.toInt()
-                sc.startsWith("gw_sc_rain") || sc == "gw_sc_cloud_n" -> 0xFFAAB5C6.toInt()
-                else -> 0
+                sc == "gw_sc_cloud" -> 0xFF9AA5B1.toInt() // açık gri: bulutlu
+                sc == "gw_sc_cloud_n" -> 0xFF5C6676.toInt() // gece bulutlu: koyu gri
+                sc.startsWith("gw_sc_rain") -> 0xFF6E7A89.toInt() // yağmur: orta gri
+                sc == "gw_sc_storm" -> 0xFF4A5361.toInt() // fırtına: koyu gri
+                sc == "gw_sc_fog" -> 0xFFB4BCC6.toInt() // sis: çok açık gri
+                sc == "gw_sc_snow" -> 0xFFC8D0DA.toInt() // kar: açık gri-mavi
+                else -> 0 // açık / yıldızlı gökyüzü: bulut yok
             }
-            val clAlpha = if (sc == "gw_sc_clear") 255 else if (sc == "gw_sc_cloud") 220 else 210
+            val clAlpha = when {
+                sc == "gw_sc_storm" -> 130
+                sc == "gw_sc_cloud_n" -> 105
+                sc == "gw_sc_fog" || sc == "gw_sc_snow" -> 95
+                else -> 115 // soluk: yazıların arkasında kalır
+            }
             val clId = g.rid(ctx, "gw_clouds")
             if (clTint == 0 || g.rdraw(ctx, "gw_cm" + mode) == 0) {
                 rv.setViewVisibility(clId, View.GONE)
