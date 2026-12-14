@@ -412,7 +412,26 @@ class Notifier {
           final body = early == 0
               ? tx('{0} vakti girdi', [tx(_prayNames[i])])
               : tx('{0} vaktine {1} dk kaldı', [tx(_prayNames[i]), early]);
-          await scheduleOnce(_prayBase + d * 6 + i, body, when);
+          // 1.25.85: "Akşama 5 dk var" bildirimi geriye doğru sayar (kronometre) ve vakit girince
+          // kendiliğinden kaybolur: when = vaktin kendisi, timeoutAfter = erken uyarı süresi.
+          final vakit = when.add(Duration(minutes: early));
+          final det = early > 0
+              ? NotificationDetails(
+                  android: AndroidNotificationDetails(
+                    'reminders',
+                    tx('Hatırlatıcılar'),
+                    channelDescription: tx('Hatırlatıcı bildirimleri'),
+                    importance: Importance.high,
+                    priority: Priority.high,
+                    showWhen: true,
+                    when: vakit.millisecondsSinceEpoch, // sayacın hedefi: vaktin girdiği an
+                    usesChronometer: true, // bildirimde süre sayacı görünür
+                    chronometerCountDown: true, // ileri değil GERİ sayar
+                    timeoutAfter: early * 60 * 1000, // vakit girince bildirim otomatik kalkar
+                  ),
+                )
+              : null;
+          await scheduleOnce(_prayBase + d * 6 + i, body, when, details: det);
         }
       }
     } catch (_) {}
@@ -462,7 +481,7 @@ class Notifier {
 
   /// Tek seferlik bildirim (sayaç / pomodoro bitişi için)
   static Future<void> scheduleOnce(int id, String body, DateTime when,
-      {String title = 'Daily Routine'}) async {
+      {String title = 'Daily Routine', NotificationDetails? details}) async {
     try {
       await init();
       final a = _android;
@@ -474,7 +493,7 @@ class Notifier {
         body,
         tz.TZDateTime.fromMillisecondsSinceEpoch(
             tz.UTC, when.millisecondsSinceEpoch),
-        _details,
+        details ?? _details,
         androidScheduleMode: exact
             ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,

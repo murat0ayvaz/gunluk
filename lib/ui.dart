@@ -68,9 +68,13 @@ class _AskDialogState extends State<_AskDialog> {
         controller: _c,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
+        // 1.25.85: uzun metin alt satıra kayar, Enter yeni satır açar (Tamam düğmesi kaydeder)
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        minLines: 1,
+        maxLines: 6,
         decoration: InputDecoration(
             labelText: widget.label.isEmpty ? null : widget.label),
-        onSubmitted: (_) => _ok(),
       ),
       actions: [
         TextButton(
@@ -985,4 +989,25 @@ String durText(int s) {
     if (x > 0) '$x ${tx('sn')}',
   ];
   return parts.isEmpty ? '0' : parts.join(' ');
+}
+
+
+/// 1.25.85: Rutin üst üste günlerde yapılınca kısa bilgi: "2 günlük seri yaptın!"
+/// Yalnız seri 2 ve üstüyse görünür. [date] veri girilen gün (yyyy-MM-dd).
+void showStreakIfAny(BuildContext context, SubCat sub, String date) {
+  final n = store.streakOf(sub, parseKey(date));
+  if (n < 2) return;
+  final String msg;
+  if (n == 7) {
+    msg = tx('🔥 {0}: 1 haftalık seri! Harika gidiyorsun.', [sub.name]);
+  } else if (n == 30) {
+    msg = tx('🔥 {0}: 30 günlük seri! Muhteşem.', [sub.name]);
+  } else {
+    msg = tx('🔥 {0}: {1} günlük seri yaptın!', [sub.name, n]);
+  }
+  final m = ScaffoldMessenger.maybeOf(context);
+  if (m == null) return;
+  m.clearSnackBars();
+  m.showSnackBar(SnackBar(
+      content: Text(msg), duration: const Duration(seconds: 3)));
 }

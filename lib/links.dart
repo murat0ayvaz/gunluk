@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'data.dart';
 import 'diary.dart';
 import 'media.dart';
@@ -16,7 +17,8 @@ import 'ui.dart';
 //  telefondaki bir uygulama bağlanır. Rutinin adına dokununca (veya hatırlatma
 //  bildirimine dokununca) bağlı yer açılır.
 //  Kayıt biçimi: in:study | in:study:lgs | in:tool:<araç> | in:media:<sekme> |
-//                in:diary | in:shortcuts | in:settings | app:<paket>|<ad>
+//                in:diary | in:shortcuts | in:settings | app:<paket>|<ad> |
+//                url:<adres>  (1.25.85: bir uygulamanın içindeki belirli yere giden derin bağlantı / web adresi)
 // ---------------------------------------------------------------
 
 class LinkTarget {
@@ -59,6 +61,7 @@ String linkLabel(String link) {
     final i = link.indexOf('|');
     return i < 0 ? link.substring(4) : link.substring(i + 1);
   }
+  if (link.startsWith('url:')) return link.substring(4);
   for (final t in inAppTargets()) {
     if (t.id == link) return t.label;
   }
@@ -67,6 +70,7 @@ String linkLabel(String link) {
 
 IconData linkIcon(String link) {
   if (link.startsWith('app:')) return Icons.open_in_new_rounded;
+  if (link.startsWith('url:')) return Icons.link_rounded;
   for (final t in inAppTargets()) {
     if (t.id == link) return t.icon;
   }
@@ -84,6 +88,17 @@ Future<void> openLink(BuildContext context, String link) async {
   }
 
   final nav = Navigator.of(context);
+  if (link.startsWith('url:')) {
+    // derin bağlantı (örn. uygulamaadi://kitap) ya da web adresi: ilgili uygulama açar
+    try {
+      final ok = await launchUrl(Uri.parse(link.substring(4)),
+          mode: LaunchMode.externalApplication);
+      if (!ok) warn(tx('Bağlantı açılamadı. Adresi kontrol et.'));
+    } catch (_) {
+      warn(tx('Bağlantı açılamadı. Adresi kontrol et.'));
+    }
+    return;
+  }
   if (link.startsWith('app:')) {
     final rest = link.substring(4);
     final i = rest.indexOf('|');
@@ -138,9 +153,123 @@ Future<void> openLink(BuildContext context, String link) async {
   }
 }
 
+// ---------------------------------------------------------------
+// 1.25.85: PROGRAM TAVSİYESİ
+//  Rutinin adındaki / kategorisindeki kelimelere göre uygun yerler önerilir (ör. dini içerikli
+//  rutin için Zikirmatik, Vakitler, Kaza namazı ve telefonda kurulu Sebat / Kuran / Diyanet gibi
+//  uygulamalar). Öneriler "Bağla" penceresinin en üstünde "Önerilen" başlığıyla görünür.
+// ---------------------------------------------------------------
+String _norm(String s) => s
+    .toLowerCase()
+    .replaceAll('İ', 'i')
+    .replaceAll('ı', 'i')
+    .replaceAll('ş', 's')
+    .replaceAll('ç', 'c')
+    .replaceAll('ğ', 'g')
+    .replaceAll('ö', 'o')
+    .replaceAll('ü', 'u');
+
+class _Hint {
+  final List<String> words; // rutin adında geçen kelimeler (normalize)
+  final List<String> inApp; // önerilen uygulama içi yerler
+  final List<String> apps; // telefonda kurulu uygulama adında geçen kelimeler (normalize)
+  const _Hint(this.words, this.inApp, this.apps);
+}
+
+const _hints = <_Hint>[
+  _Hint(
+      ['din', 'dua', 'zikir', 'kuran', 'kur an', 'namaz', 'ibadet', 'sebat', 'hatim', 'iman', 'tesbih', 'cuma', 'ezan', 'kaza'],
+      ['in:tool:zikir', 'in:tool:namaz', 'in:tool:kaza'],
+      ['sebat', 'kuran', 'diyanet', 'ezan', 'namaz', 'dua', 'mushaf', 'zikir', 'islam']),
+  _Hint(['kitap', 'okuma', 'oku', 'roman', 'sayfa'], ['in:study'],
+      ['sebat', 'kitap', 'kindle', 'books', 'okuma', 'storytel', 'dr', 'pdf']),
+  _Hint(['meditasyon', 'nefes', 'yoga', 'rahatla', 'mindful', 'gevsem'],
+      ['in:tool:meditate'], ['calm', 'headspace', 'meditasyon', 'insight']),
+  _Hint(['ders', 'calis', 'odev', 'sinav', 'lgs', 'ingilizce', 'ingiliz', 'dil ', 'kelime', 'matematik'],
+      ['in:study', 'in:study:lgs', 'in:study:dil', 'in:tool:pomodoro'],
+      ['duolingo', 'khan', 'babbel', 'kelime', 'eba', 'morpa']),
+  _Hint(['su ic', 'su ', 'water'], ['in:tool:water'], []),
+  _Hint(['uyku', 'yatak', 'sleep'], ['in:tool:sleep'], ['sleep']),
+  _Hint(['spor', 'kosu', 'yuru', 'antrenman', 'egzersiz', 'fitness', 'adim'],
+      [], ['strava', 'fit', 'adim', 'step', 'nike', 'sport', 'run']),
+  _Hint(['muzik', 'sarki', 'dinle'], ['in:media:music', 'in:media:radio'], ['spotify', 'muzik', 'music']),
+  _Hint(['podcast'], ['in:media:podcast'], ['podcast']),
+  _Hint(['haber', 'gazete'], ['in:media:news'], ['haber']),
+  _Hint(['gunluk', 'not ', 'yaz'], ['in:diary'], ['not', 'note', 'keep']),
+];
+
+/// Rutin adı / kategorisine göre uygulama içi öneriler
+List<LinkTarget> suggestInApp(String hint) {
+  final h = ' ${_norm(hint)} ';
+  if (h.trim().isEmpty) return const [];
+  final ids = <String>[];
+  for (final k in _hints) {
+    if (k.words.any((w) => h.contains(w))) {
+      for (final i in k.inApp) {
+        if (!ids.contains(i)) ids.add(i);
+      }
+    }
+  }
+  final all = inAppTargets();
+  return [
+    for (final id in ids)
+      for (final t in all)
+        if (t.id == id) t
+  ];
+}
+
+/// Rutin adına göre, telefonda kurulu uygulamalardan öneriler: (ad, paket)
+Future<List<(String, String)>> suggestPhoneApps(String hint) async {
+  final h = ' ${_norm(hint)} ';
+  if (h.trim().isEmpty) return const [];
+  final keys = <String>{};
+  for (final k in _hints) {
+    if (k.words.any((w) => h.contains(w))) keys.addAll(k.apps);
+  }
+  if (keys.isEmpty) return const [];
+  final apps = await AppsChannel.list();
+  return [
+    for (final a in apps)
+      if (keys.any((k) => _norm(a.$1).contains(k))) a
+  ].take(6).toList();
+}
+
+/// "Bağlan: adres" penceresi (derin bağlantı)
+Future<String?> _askUrl(BuildContext context) async {
+  final c = TextEditingController();
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tx('Bağlantı adresi')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(hintText: 'uygulama://sayfa  ya da  https://...'),
+        ),
+        const SizedBox(height: 10),
+        Text(
+            tx('Bir uygulamanın içindeki belirli bir sayfayı (ör. kitap okuma) açmak için uygulamanın verdiği bağlantı adresini yaz. Bunu desteklemeyen uygulamalarda yalnız uygulama açılabilir.'),
+            style: const TextStyle(fontSize: 12, height: 1.35)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(tx('Tamam'))),
+      ],
+    ),
+  );
+  c.dispose();
+  return (r == null || r.isEmpty) ? null : 'url:$r';
+}
+
 /// Bağlanacak yeri seçtirir: "Uygulama içi" listesi + "Telefon uygulaması".
 /// Dönen: bağlantı metni; vazgeçilirse null.
-Future<String?> pickLink(BuildContext context) {
+Future<String?> pickLink(BuildContext context, {String hint = ''}) {
+  final inSug = suggestInApp(hint);
+  final appSug = suggestPhoneApps(hint);
   return showDialog<String>(
     context: context,
     builder: (ctx) {
@@ -153,6 +282,53 @@ Future<String?> pickLink(BuildContext context) {
           height: 440,
           child: ListView(
             children: [
+              // Önerilen: rutin adına göre (ör. dini içerik -> Zikirmatik, Sebat uygulaması)
+              FutureBuilder<List<(String, String)>>(
+                future: appSug,
+                builder: (ctx, snap) {
+                  final apps = snap.data ?? const <(String, String)>[];
+                  if (inSug.isEmpty && apps.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                        child: Text(tx('Önerilen'),
+                            style: TextStyle(
+                                color: p.accent,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800)),
+                      ),
+                      for (final t in inSug)
+                        ListTile(
+                          dense: true,
+                          leading: Icon(t.icon, color: p.accent),
+                          title: Text(t.label),
+                          onTap: () => Navigator.pop(ctx, t.id),
+                        ),
+                      for (final a in apps)
+                        ListTile(
+                          dense: true,
+                          leading: Icon(Icons.open_in_new_rounded, color: p.accent),
+                          title: Text(a.$1),
+                          subtitle: Text(tx('Telefondaki uygulama')),
+                          onTap: () => Navigator.pop(ctx, 'app:${a.$2}|${a.$1}'),
+                        ),
+                      const Divider(),
+                    ],
+                  );
+                },
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.link_rounded),
+                title: Text(tx('Uygulama içindeki bir yere bağlantı (adres)…'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () async {
+                  final r = await _askUrl(ctx);
+                  if (r != null && ctx.mounted) Navigator.pop(ctx, r);
+                },
+              ),
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.phone_android_rounded),

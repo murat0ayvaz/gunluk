@@ -1446,11 +1446,14 @@ class _DayRowState extends State<DayRow> with SingleTickerProviderStateMixin {
       ));
       return;
     }
+    final wasDone = store.entryDone(widget.sub, widget.entry);
     store.setEntry(widget.sub.id, widget.date, v);
     _ctrl.clear();
     _editing = false;
     FocusScope.of(context).unfocus();
     if (mounted) setState(() {});
+    // yeni "yapıldı" olduysa ve üst üste günler varsa seri bilgisi
+    if (!wasDone && mounted) showStreakIfAny(context, widget.sub, widget.date);
   }
 
   @override

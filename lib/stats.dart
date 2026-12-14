@@ -65,6 +65,42 @@ class _StatsPageState extends State<StatsPage> {
     return '${monName(r.start.month)} ${r.start.year}';
   }
 
+  // 1.25.85: Gün gün listesinden doğrudan veri girilir / işaretlenir; ana sayfaya dönmek gerekmez.
+  /// Boş güne dokununca: hedefi olan toplanabilir rutinde hedef kadar işaretlenir,
+  /// diğerlerinde (kilo, üst sınır, hedefsiz) değer sorulur.
+  Future<void> _tick(SubCat sub, DateTime d) async {
+    final k = dKey(d);
+    final g = sub.goal;
+    if (g != null && sub.summable && !sub.isMax) {
+      store.setEntry(sub.id, k, g); // tek dokunuşla hedef tamam
+    } else {
+      final v = await askNumber(context,
+          title: '${wdName(d.weekday)} ${d.day} ${monName(d.month)}',
+          unit: sub.unit);
+      if (v == null) return;
+      store.setEntry(sub.id, k, v);
+    }
+    if (mounted) showStreakIfAny(context, sub, k); // üst üste günlerde seri bilgisi
+  }
+
+  /// Dolu güne dokununca değeri değiştirir
+  Future<void> _editDay(SubCat sub, DateTime d, double cur) async {
+    final v = await askNumber(context,
+        title: '${wdName(d.weekday)} ${d.day} ${monName(d.month)}',
+        unit: sub.unit,
+        initial: cur);
+    if (v == null) return;
+    store.setEntry(sub.id, dKey(d), v);
+  }
+
+  /// İşaretli günün tikini kaldırır ("Geri al" çubuğu çıkar)
+  void _untick(SubCat sub, DateTime d) {
+    final e = store.entryFor(sub.id, dKey(d));
+    if (e == null) return;
+    store.deleteEntry(e.id);
+    showUndo(context, tx('Kayıt silindi'), () => store.restoreEntry(e));
+  }
+
   Widget _mini(Pal p, String title, String value) => Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,35 +281,69 @@ class _StatsPageState extends State<StatsPage> {
 
         // ----- Gün gün döküm -----
         // Gün ve hafta: tüm günler; ay: sadece verisi olan günler
+        // 1.25.85: Ay görünümünde de işaretlenebilsin diye planlı (rutin) günler listelenir
         final listDays = period == 2
-            ? days.where((d) => byDate.containsKey(dKey(d))).toList()
+            ? days
+                .where((d) => byDate.containsKey(dKey(d)) || sub.scheduledOn(d))
+                .toList()
             : days;
         final dayRows = <Widget>[
           for (final d in listDays)
             Builder(builder: (_) {
               final v = byDate[dKey(d)];
               final met = v != null && goalMet(sub, v);
+              final today0 = DateTime.now();
+              final future = d.isAfter(DateTime(today0.year, today0.month, today0.day));
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: met ? p.okBg : p.card,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: p.line),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                          '${wdName(d.weekday)}  ${d.day} ${monName(d.month)}',
-                          style: TextStyle(color: p.ink)),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    // dolu gün: değeri düzenle; boş gün: işaretle / değer gir
+                    onTap: future
+                        ? null
+                        : () => v == null ? _tick(sub, d) : _editDay(sub, d, v),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                                '${wdName(d.weekday)}  ${d.day} ${monName(d.month)}',
+                                style: TextStyle(color: p.ink)),
+                          ),
+                          Text(v == null ? '—' : '${fmt(v)} $unit',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: v == null ? p.soft : p.ink)),
+                          // sağdaki tik: boşsa işaretler, doluysa kaydı kaldırır
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: v == null ? tx('İşaretle') : tx('Kaydı sil'),
+                            onPressed: future
+                                ? null
+                                : () => v == null ? _tick(sub, d) : _untick(sub, d),
+                            icon: Icon(
+                                v == null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.check_circle_rounded,
+                                color: v == null
+                                    ? p.soft
+                                    : (met
+                                        ? const Color(0xFF3E9E6A)
+                                        : Theme.of(context).colorScheme.primary)),
+                          ),
+                        ],
+                      ),
                     ),
-                    Text(v == null ? '—' : '${fmt(v)} $unit',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: v == null ? p.soft : p.ink)),
-                  ],
+                  ),
                 ),
               );
             }),

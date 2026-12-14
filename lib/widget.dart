@@ -543,6 +543,15 @@ class WidgetSvc {
   }
 
   Future<void> _run(BuildContext ctx, String a) async {
+    // 1.25.85: "bg:" öneki = widget'ın oynat düğmesi; çalma başlar, uygulama ekranı açık kalmaz
+    if (a.startsWith('bg:')) {
+      await _run(ctx, a.substring(3));
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      try {
+        await const MethodChannel('gunluk/widget').invokeMethod<bool>('toBack');
+      } catch (_) {}
+      return;
+    }
     try {
       if (a == 'radio') {
         if (media.nowId == null || !media.isRadio) {

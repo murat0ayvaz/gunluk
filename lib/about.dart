@@ -10,6 +10,19 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ana ekranda yaklaşan milli / dini gün kartı sola kaydırınca gizlenir; ekran yenilenince geri gelir.'),
+      tx('Yapılacak maddesi yazarken uzun metin alt satıra kayar ve Enter yeni satır açar (Ekle düğmesi kaydeder).'),
+      tx('Namaz vakti bildirimi (ör. \'Akşama 5 dk kaldı\') geriye doğru sayar ve vakit girince kendiliğinden kalkar.'),
+      tx('Pomodoro: hazır sürelerin yanında Süre ekle ile kendi çalışma / mola sürelerini kaydedersin; eklenenler çip olarak durur, x ile silinir.'),
+      tx('İstatistik sayfasında gün gün listede rutinler tıklanır (işaretle, değeri değiştir, tiki kaldır); geri dönünce menü kaldığın yerde açılır.'),
+      tx('Meditasyon sırasında ekran kapanınca da titreşim sürer (titreşim telefonun titreşim servisinde çalışır).'),
+      tx('Nefes ve Meditasyon tek sayfada birleşti: nefes al-tut-ver düzenleri, kendi eklediğin süreler ve Süresiz seçeneği Meditasyon ve nefes sayfasında.'),
+      tx('Haftalık ders programı: tablo ve gün gün görünüm; birden fazla program eklenir, kopyalanır, adı değişir, silinir.'),
+      tx('Frekanslarda amaç bilgisi: her sesin altında ne için kullanıldığı yazar, (i) düğmesi ayrıntı gösterir. Bunlar yaygın inanışlardır; bilimsel kanıtı sınırlıdır.'),
+      tx('Medya widget\'ında oynat / duraklat düğmeleri büyüdü; çalmıyorken oynatınca uygulama ekranı açık kalmadan çalmaya başlar.'),
+      tx('Rutini üst üste günlerde yapınca \'2 günlük seri yaptın\' bilgisi çıkar.'),
+      tx('Hava widget\'ında bulutlar havaya göre gri tonlarında ve soluk; açık havada bulut yok.'),
+      tx('Rutine bağlarken öneri: rutin adına göre uygun araçlar ve telefondaki uygulamalar (ör. dini içerik: Zikirmatik, Sebat). Uygulama içindeki belirli bir yere adres (derin bağlantı) ile bağlanabilir.'),
       tx('Ekle penceresi: Kategori ve Alt kategori tek çerçevede, Serbest satır en altta (Kaydet\'in altında). Klavye açılınca pencere uzar ve içerik üstte sıkışmaz.'),
       tx('Rutinler ve Yapılacaklar: üst çubukta Araçlar düğmesi geri okun yanında; raptiye ve ev düğmeleri (basınca yeşil), Rutinler\'de en sağda ayarlar (Rutinleri düzenle). Alttaki Ana ekrana ekle anahtarı ve Rutinleri düzenle satırı kalktı. Bildirimler: Ana ekrana satır eklendi, Ana ekrana kısayol eklendi.'),
       tx('Takvim şeridi küçüldü: yazılar daha küçük, aralıklar daha dar.'),

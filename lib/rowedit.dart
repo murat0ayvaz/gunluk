@@ -266,7 +266,7 @@ class _BellDialogState extends State<_BellDialog> {
           if (_link.isEmpty)
             OutlinedButton.icon(
               onPressed: () async {
-                final v = await pickLink(context);
+                final v = await pickLink(context, hint: '${widget.sub.name} ${store.catOfSub(widget.sub.id)?.name ?? ''}');
                 if (v != null) await _setLink(v);
               },
               icon: const Icon(Icons.link_rounded, size: 18),
@@ -289,7 +289,7 @@ class _BellDialogState extends State<_BellDialog> {
               children: [
                 TextButton(
                   onPressed: () async {
-                    final v = await pickLink(context);
+                    final v = await pickLink(context, hint: '${widget.sub.name} ${store.catOfSub(widget.sub.id)?.name ?? ''}');
                     if (v != null) await _setLink(v);
                   },
                   child: Text(tx('Değiştir')),

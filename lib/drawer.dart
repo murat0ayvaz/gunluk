@@ -15,6 +15,11 @@ import 'wallet.dart';
 //  - Ayarlar (tonlu gradyan kartlar)
 //  - En altta sürüm bilgisi
 // ---------------------------------------------------------------
+// 1.25.85: İstatistik sayfasından geri gelince menü aynı yerde (Kategoriler açık, aynı kategori
+// açık) yeniden açılır; böylece ana sayfaya dönüp menüyü baştan açmak gerekmez.
+bool _katOpen = false; // "Kategoriler" bölümü açık mı
+String _openCatId = ''; // açık olan kategori
+
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
@@ -82,7 +87,8 @@ class AppDrawer extends StatelessWidget {
                           child: ExpansionTile(
                             shape: const Border(),
                             collapsedShape: const Border(),
-                            initiallyExpanded: false,
+                            initiallyExpanded: _katOpen,
+                            onExpansionChanged: (v) => _katOpen = v,
                             leading: toneIcon(p, tKat, Icons.category_outlined),
                             title: Text(tx('Kategoriler'),
                                 style: const TextStyle(
@@ -101,6 +107,14 @@ class AppDrawer extends StatelessWidget {
                                     child: ExpansionTile(
                                       shape: const Border(),
                                       collapsedShape: const Border(),
+                                      initiallyExpanded: _openCatId == c.id,
+                                      onExpansionChanged: (v) {
+                                        if (v) {
+                                          _openCatId = c.id;
+                                        } else if (_openCatId == c.id) {
+                                          _openCatId = '';
+                                        }
+                                      },
                                       title: Text(c.name,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w600)),
@@ -120,11 +134,15 @@ class AppDrawer extends StatelessWidget {
                                             title: Text(s.name),
                                             trailing: Text(s.unit,
                                                 style: TextStyle(color: p.soft)),
-                                            onTap: () {
+                                            onTap: () async {
+                                              // menünün bağlı olduğu ana ekran iskelesi (menü kapanınca da yaşar)
+                                              final sc = Scaffold.maybeOf(context);
                                               nav.pop();
-                                              nav.push(MaterialPageRoute<void>(
+                                              await nav.push(MaterialPageRoute<void>(
                                                   builder: (_) =>
                                                       StatsPage(subId: s.id)));
+                                              // geri dönünce menü aynı yerde yeniden açılır
+                                              if (sc != null && sc.mounted) sc.openDrawer();
                                             },
                                           ),
                                       ],

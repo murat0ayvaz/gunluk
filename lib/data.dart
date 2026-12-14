@@ -429,8 +429,10 @@ class StudyPlan {
   int sh, sm, eh, em; // başlangıç ve bitiş saati
   bool remind;
   int nid;
+  String prog; // 1.25.85: hangi programa ait ('' = ilk / ana program)
   StudyPlan(this.id, this.day, this.subj, this.sh, this.sm, this.eh, this.em,
-      this.remind, this.nid);
+      this.remind, this.nid,
+      [this.prog = '']);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -442,6 +444,7 @@ class StudyPlan {
         'em': em,
         'r': remind,
         'n': nid,
+        'p': prog,
       };
 
   factory StudyPlan.fromJson(Map<String, dynamic> j) => StudyPlan(
@@ -453,7 +456,20 @@ class StudyPlan {
       (j['eh'] as num?)?.toInt() ?? 19,
       (j['em'] as num?)?.toInt() ?? 0,
       j['r'] == true,
-      (j['n'] as num?)?.toInt() ?? 0);
+      (j['n'] as num?)?.toInt() ?? 0,
+      (j['p'] ?? '').toString());
+}
+
+/// 1.25.85: Haftalık çalışma programı (birden fazla program tutulabilir: "Okul dönemi", "Yaz tatili"...)
+class StudyProg {
+  final String id; // '' = ilk / ana program (eski veriler buna bağlanır)
+  String name;
+  StudyProg(this.id, this.name);
+
+  Map<String, dynamic> toJson() => {'id': id, 'n': name};
+
+  factory StudyProg.fromJson(Map<String, dynamic> j) =>
+      StudyProg((j['id'] ?? '').toString(), (j['n'] ?? '').toString());
 }
 
 /// Kullanıcının eklediği konu başlığı
@@ -1414,6 +1430,9 @@ class AppStore extends ChangeNotifier {
   List<StudyNote> studyNotes = [];
   List<StudyRec> studyRecs = [];
   List<StudyPlan> studyPlan = [];
+  // 1.25.85: çalışma programları; her zaman en az bir program vardır (id '' = ana program)
+  List<StudyProg> studyProgs = [StudyProg('', 'Ana program')];
+  String studyProgSel = ''; // seçili programın kimliği
 
   static const studyAllSubjects = [
     'lgs_tr',
@@ -1523,12 +1542,54 @@ class AppStore extends ChangeNotifier {
   }
 
   StudyPlan addStudyPlan(
-      int day, String subj, int sh, int sm, int eh, int em, bool remind) {
+      int day, String subj, int sh, int sm, int eh, int em, bool remind,
+      {String? prog}) {
     final p = StudyPlan(newId(), day, subj.trim(), sh, sm, eh, em, remind,
-        remind ? newNid() : 0);
+        remind ? newNid() : 0, prog ?? studyProgSel);
     studyPlan.add(p);
     _commit();
     return p;
+  }
+
+  /// Seçili program (liste boş kalmaz; seçili kayıp ise ilki)
+  StudyProg get studyProg {
+    for (final g in studyProgs) {
+      if (g.id == studyProgSel) return g;
+    }
+    return studyProgs.first;
+  }
+
+  /// Programın dersleri
+  List<StudyPlan> studyPlanOf(String prog) =>
+      studyPlan.where((r) => r.prog == prog).toList();
+
+  StudyProg addStudyProg(String name) {
+    final g = StudyProg(newId(), name.trim().isEmpty ? 'Program' : name.trim());
+    studyProgs.add(g);
+    studyProgSel = g.id;
+    _commit();
+    return g;
+  }
+
+  void renameStudyProg(String id, String name) {
+    for (final g in studyProgs) {
+      if (g.id == id && name.trim().isNotEmpty) g.name = name.trim();
+    }
+    _commit();
+  }
+
+  /// Programı ve derslerini siler (en az bir program kalır). Bildirimleri çağıran iptal eder.
+  void deleteStudyProg(String id) {
+    if (studyProgs.length <= 1) return;
+    studyProgs.removeWhere((g) => g.id == id);
+    studyPlan.removeWhere((r) => r.prog == id);
+    if (studyProgSel == id) studyProgSel = studyProgs.first.id;
+    _commit();
+  }
+
+  void setStudyProgSel(String id) {
+    studyProgSel = id;
+    _commit();
   }
 
   void updateStudyPlan(StudyPlan p,
@@ -2609,6 +2670,15 @@ class AppStore extends ChangeNotifier {
       studyPlan = ((stj['plan'] as List?) ?? [])
           .map((e) => StudyPlan.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
+      // 1.25.85: programlar (eski yedeklerde yok: tek 'Ana program')
+      studyProgs = ((stj['progs'] as List?) ?? [])
+          .map((e) => StudyProg.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      if (studyProgs.isEmpty) studyProgs = [StudyProg('', 'Ana program')];
+      studyProgSel = (stj['psel'] ?? '').toString();
+      if (!studyProgs.any((g) => g.id == studyProgSel)) {
+        studyProgSel = studyProgs.first.id;
+      }
       if (stj['pk'] is List) {
         studyPk = {for (final h in (stj['pk'] as List)) h.toString()};
         studyAsked = {for (final h in ((stj['ask'] as List?) ?? [])) h.toString()};
@@ -2954,6 +3024,8 @@ class AppStore extends ChangeNotifier {
           'notes': studyNotes.map((n) => n.toJson()).toList(),
           'recs': studyRecs.map((r) => r.toJson()).toList(),
           'plan': studyPlan.map((p) => p.toJson()).toList(),
+          'progs': studyProgs.map((g) => g.toJson()).toList(),
+          'psel': studyProgSel,
         },
         'tord': toolOrder,
         'tgord': toolGroupOrder,
@@ -3293,6 +3365,33 @@ class AppStore extends ChangeNotifier {
     lastEntryMs = DateTime.now().millisecondsSinceEpoch; // giriş hatırlatması sıfırlanır
     _commit();
     Future.microtask(entryRemSync);
+  }
+
+  /// 1.25.85: Rutin o gün "yapıldı" sayılır mı? Hedefli toplanabilir rutinde hedef tutmuşsa;
+  /// hedefsiz ya da toplanamayan (kilo gibi) rutinde kayıt varsa.
+  bool entryDone(SubCat s, Entry? e) {
+    if (e == null) return false;
+    if (s.goal == null || !s.summable) return true;
+    return goalMet(s, e.value);
+  }
+
+  /// [date] gününe kadar (o gün dahil) üst üste kaç günlük seri var. Rutinin planlı olmadığı günler
+  /// seriyi bozmaz ama saymaz; planlı bir günde yapılmamışsa seri biter.
+  int streakOf(SubCat s, DateTime date) {
+    var n = 0;
+    var d = DateTime(date.year, date.month, date.day);
+    if (!entryDone(s, entryFor(s.id, dKey(d)))) return 0;
+    for (var i = 0; i < 3650; i++) {
+      if (s.scheduledOn(d) || i == 0) {
+        if (entryDone(s, entryFor(s.id, dKey(d)))) {
+          n++;
+        } else {
+          break;
+        }
+      }
+      d = DateTime(d.year, d.month, d.day - 1);
+    }
+    return n;
   }
 
   void deleteEntry(String id) {

@@ -126,10 +126,27 @@ class HomeTipCard extends StatefulWidget {
 }
 
 class _HomeTipCardState extends State<HomeTipCard> {
+  // 1.25.85: Zamanı gelen hatırlatma (milli / dini gün kartı) sola kaydırınca geçici gizlenir.
+  // Veri silinmez; ana ekran yenilenince (aşağı çekince, homeReset) ya da uygulama yeniden
+  // açılınca kart geri gelir. Durum statik: kart yeniden çizilse de gizli kalır.
+  static bool _holHidden = false;
+
+  void _onReset() {
+    // ana ekran yenilendi: gizlenen kart geri gelsin
+    if (_holHidden && mounted) setState(() => _holHidden = false);
+  }
+
   @override
   void initState() {
     super.initState();
     _tipBrain.start();
+    homeReset.addListener(_onReset);
+  }
+
+  @override
+  void dispose() {
+    homeReset.removeListener(_onReset);
+    super.dispose();
   }
 
   Widget _card(Pal p, _Slot sl, bool on) {
@@ -192,10 +209,22 @@ class _HomeTipCardState extends State<HomeTipCard> {
       builder: (context, _) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (holidayBanner().isNotEmpty)
+          if (holidayBanner().isNotEmpty && !_holHidden)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-              child: Material(
+              // Sola kaydır = gizle (yenilenince geri gelir)
+              child: Dismissible(
+                key: ValueKey('hol_${holidayBanner()}'),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: BoxDecoration(
+                      color: p.editBg, borderRadius: BorderRadius.circular(16)),
+                  child: Icon(Icons.visibility_off_outlined, color: p.soft),
+                ),
+                onDismissed: (_) => setState(() => _holHidden = true),
+                child: Material(
                 color: p.card,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -220,6 +249,7 @@ class _HomeTipCardState extends State<HomeTipCard> {
                     ]),
                   ),
                 ),
+              ),
               ),
             ),
           _card(p, _tipBrain.tip, tipsOn()),

@@ -338,8 +338,12 @@ Future<bool> showAddTodo(BuildContext context, String date,
         controller: c,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        // 1.25.85: uzun madde alt satıra kayar; klavyedeki Enter yeni satır açar
+        // (eklemek için "Ekle" düğmesi kullanılır)
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        minLines: 1,
+        maxLines: 6,
         decoration: InputDecoration(hintText: tx('Yeni madde ekle')),
       ),
       actions: [
