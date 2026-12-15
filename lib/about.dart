@@ -10,6 +10,12 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ders ekleme ekranı yenilendi: üstte gün çipleri (çoklu), her saat satırında tüm dersler; programdaki dersler mavi, dokununca eklenir / kalkar. Saatler 15 dakikalık listeden seçilir, bitiş otomatik +40 dk. Kendi dersini ekleyebilirsin.'),
+      tx('Ders programı Araçlar > Ajanda altına taşındı (ana ekrana kısayol eklenebilir). Ders çalışma içinde sadece görüntüleme: Günlük / Haftalık, tam ekran.'),
+      tx('Meditasyon ve nefes sayfası sadeleşti: nefes düzenleri tek menüde, seçince Hazır olur ve Başlat ile başlar; ses / titreşim / frekans / müzik tek satırda; kayıtlar altta kapalı. Titreşim animasyon ve sesle aynı zamandan yürür.'),
+      tx('Yapılacak listesi maddesi düzenlenirken metnin tamamı görünür (çok satırlı).'),
+      tx('Notlar, Hatırlatıcılar, Günlük ve Medya sayfalarında Ana ekrana ekle artık Rutinler\'deki gibi üst çubukta ev düğmesi.'),
+      tx('Namaz bildirimi: vakte kalan süre geri sayar ve vakit girince kalkar (bildirim metninden sabit dakika kaldırıldı).'),
       tx('Ana ekranda yaklaşan milli / dini gün kartı sola kaydırınca gizlenir; ekran yenilenince geri gelir.'),
       tx('Yapılacak maddesi yazarken uzun metin alt satıra kayar ve Enter yeni satır açar (Ekle düğmesi kaydeder).'),
       tx('Namaz vakti bildirimi (ör. \'Akşama 5 dk kaldı\') geriye doğru sayar ve vakit girince kendiliğinden kalkar.'),

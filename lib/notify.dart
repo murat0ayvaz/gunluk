@@ -411,7 +411,9 @@ class Notifier {
           if (!when.isAfter(now)) continue;
           final body = early == 0
               ? tx('{0} vakti girdi', [tx(_prayNames[i])])
-              : tx('{0} vaktine {1} dk kaldı', [tx(_prayNames[i]), early]);
+              // 1.25.86: bildirimde sayaç (geri sayım) çalıştığı için metinde sabit dakika yazılmaz;
+              // "5 dk kaldı" yazıp sayaç 2:10 gösterirse çelişir
+              : tx('{0} vaktine kalan süre', [tx(_prayNames[i])]);
           // 1.25.85: "Akşama 5 dk var" bildirimi geriye doğru sayar (kronometre) ve vakit girince
           // kendiliğinden kaybolur: when = vaktin kendisi, timeoutAfter = erken uyarı süresi.
           final vakit = when.add(Duration(minutes: early));

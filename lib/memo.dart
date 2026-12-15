@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'tools.dart' show ToolsButton, ToolsDrawer;
+import 'tools.dart' show HomeRowButton, ToolsButton, ToolsDrawer;
 import 'ambient.dart';
 import 'data.dart';
 import 'hatirlat.dart';
@@ -613,6 +613,7 @@ class _MemoPageState extends State<MemoPage> {
                   PopupMenuItem(value: 0, child: Text(tx('İçe aktar (Keep, Mi Notlar, dosya)'))),
                 ],
               ),
+              const HomeRowButton(id: 'memo'), // Rutinler'deki gibi ev düğmesi
               const ToolsButton(),
             ],
           ),
@@ -622,14 +623,6 @@ class _MemoPageState extends State<MemoPage> {
           ),
           body: Column(
             children: [
-              SwitchListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                secondary: const Icon(Icons.home_rounded),
-                title: Text(tx('Ana ekrana ekle')),
-                value: store.pBool('memohome', false),
-                onChanged: (v) => store.setProf('memohome', v),
-              ),
               _tagBar(p),
               Expanded(
                 child: (list.isEmpty && boxes.isEmpty)
@@ -1059,6 +1052,11 @@ class _MemoEditorState extends State<MemoEditor> {
                   Expanded(
                     child: TextField(
                       controller: _cc[i],
+                      // 1.25.86: madde tamamı görünsün (tek satıra sıkışmasın)
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 1,
+                      maxLines: null,
                       onChanged: (_) => _changed(),
                       style: TextStyle(
                           color: _cd[i] ? p.soft : p.ink,

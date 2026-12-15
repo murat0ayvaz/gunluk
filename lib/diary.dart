@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'tools.dart' show ToolsButton, ToolsDrawer;
+import 'tools.dart' show HomeRowButton, ToolsButton, ToolsDrawer;
 import 'ambient.dart';
 import 'data.dart';
 import 'holidays.dart';
@@ -148,19 +148,12 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
             elevation: 0,
             scrolledUnderElevation: 0,
             title: Text(tx('Günlük')),
-            actions: const [ToolsButton()],
+            // 1.25.86: "Ana ekrana ekle" artık Rutinler'deki gibi üst çubukta ev düğmesi
+            actions: const [HomeRowButton(id: 'note'), ToolsButton()],
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
             children: [
-              SwitchListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(Icons.home_rounded),
-                title: Text(tx('Ana ekrana ekle')),
-                value: store.homeOn('note'),
-                onChanged: (v) => store.setHomeOn('note', v),
-              ),
               // Ay başlığı ve önceki / sonraki ay
               Row(
                 children: [

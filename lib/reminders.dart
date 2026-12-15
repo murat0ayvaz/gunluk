@@ -5,6 +5,7 @@ import 'data.dart';
 import 'fx.dart';
 import 'notify.dart';
 import 'strings.dart';
+import 'tools.dart' show HomeRowButton;
 import 'ui.dart';
 
 // ---------------------------------------------------------------
@@ -138,6 +139,7 @@ class RemindersPage extends StatelessWidget {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: Text(tx('Hatırlatıcı')),
+          actions: const [HomeRowButton(id: 'rem')], // Rutinler'deki gibi ev düğmesi
         ),
         floatingActionButton: FloatingActionButton(
           onPressed: () => showReminderSheet(context),
@@ -146,13 +148,6 @@ class RemindersPage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.only(bottom: 90),
           children: [
-            SwitchListTile(
-              dense: true,
-              secondary: const Icon(Icons.home_rounded),
-              title: Text(tx('Ana ekrana ekle')),
-              value: store.homeOn('rem'),
-              onChanged: (v) => store.setHomeOn('rem', v),
-            ),
             const RemindersBody(),
           ],
         ),

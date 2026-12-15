@@ -21,6 +21,7 @@ import 'podcast.dart';
 import 'reminders.dart' show dtLabel, permissionMessage;
 import 'theme.dart' show Pal;
 import 'strings.dart';
+import 'study.dart' show StudyPlanPage;
 import 'timing.dart';
 import 'wallet.dart';
 import 'ui.dart';
@@ -130,6 +131,9 @@ List<_ToolInfo> _allTools() => [
           group: 'kisisel'),
       _ToolInfo('memo', Icons.sticky_note_2_outlined, tx('Notlar'),
           const Color(0xFFE0B341), () => const MemoPage(),
+          group: 'kisisel'),
+      _ToolInfo('studyplan', Icons.calendar_view_week_rounded, tx('Ders programı'),
+          const Color(0xFF4F8EF7), () => const StudyPlanPage(),
           group: 'kisisel'),
       _ToolInfo('diarytool', Icons.menu_book_rounded, tx('Günlük'),
           const Color(0xFF9A6BF0), () => const DiaryCalendarPage(),
@@ -2528,7 +2532,7 @@ class MeditatePage extends StatefulWidget {
 }
 
 class _MeditatePageState extends State<MeditatePage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   // 1.25.85: Nefes düzeni seçilebilir (al / tut / ver / tut). Varsayılan 5-5 = eski 10 sn'lik döngü.
   // _br yalnız ekranı yeniden çizdirir; aşama ve ses/titreşim işaretleri _loopSw (kronometre) ve
   // bir Timer ile hesaplanır. Böylece ekran kapanıp animasyonlar durunca da işaretler şaşmaz.
@@ -2580,25 +2584,62 @@ class _MeditatePageState extends State<MeditatePage>
 
   /// Düzenin titreşim dalgası: nefes al/ver başında güçlü, tutma başında hafif tık.
   /// Telefonun titreşim servisinde çalışır (ekran kapalıyken de sürer).
-  (List<int>, List<int>) _waveOf(_Pattern p) {
+  /// 1.25.86: [offMs] döngünün neresinden başlanacağı. Dalga her zaman _loopSw ile AYNI
+  /// noktadan üretilir; böylece animasyon, ses ve titreşim tek zaman kaynağından yürür
+  /// (titreşimi seans ortasında açmak, uygulamaya geri dönmek vb. kaymaya yol açmaz).
+  (List<int>, List<int>) _waveOf(_Pattern p, {int offMs = 0}) {
     final d = [p.inh, p.hold1, p.exh, p.hold2];
-    final t = <int>[];
-    final a = <int>[];
-    var off = 0; // bir sonraki titreşimden önceki bekleme
+    final segs = <(int, int)>[]; // (süre ms, genlik; 0 = sessiz)
     for (var i = 0; i < 4; i++) {
       final dm = d[i] * 1000;
       if (dm == 0) continue;
       final strong = i == 0 || i == 2;
-      final on = strong ? 80 : 45;
-      t.add(off);
-      a.add(0);
-      t.add(on);
-      a.add(strong ? 200 : 130);
-      off = dm - on; // aşamanın kalanı sessiz
+      final on = dm < 120 ? dm ~/ 2 : (strong ? 80 : 45);
+      segs.add((on, strong ? 200 : 130));
+      if (dm - on > 0) segs.add((dm - on, 0));
     }
-    t.add(off); // son aşamanın kalanı; sonra dalga baştan başlar
-    a.add(0);
+    final cyc = segs.fold<int>(0, (a, x) => a + x.$1);
+    var off = cyc > 0 ? offMs % cyc : 0;
+    // döngüyü [off] noktasından başlayacak şekilde döndür
+    final rot = <(int, int)>[];
+    var acc = 0;
+    var k = 0;
+    for (; k < segs.length; k++) {
+      if (off < acc + segs[k].$1) break;
+      acc += segs[k].$1;
+    }
+    if (k < segs.length) {
+      final rest = acc + segs[k].$1 - off;
+      if (rest > 0) rot.add((rest, segs[k].$2));
+      for (var q = k + 1; q < segs.length; q++) {
+        rot.add(segs[q]);
+      }
+      for (var q = 0; q < k; q++) {
+        rot.add(segs[q]);
+      }
+      final first = off - acc;
+      if (first > 0) rot.add((first, segs[k].$2));
+    }
+    final t = <int>[];
+    final a = <int>[];
+    if (rot.isEmpty || rot.first.$2 != 0) {
+      t.add(0); // Android: ilk eleman bekleme süresi, genliği 0 olmalı
+      a.add(0);
+    }
+    for (final x in rot) {
+      t.add(x.$1);
+      a.add(x.$2);
+    }
     return (t, a);
+  }
+
+  /// Titreşim dalgasını şu anki döngü konumundan yeniden kurar (başlat, devam, titreşimi aç,
+  /// uygulamaya dönüş...). Dalga zaten çalışıyorsa önce durdurulur.
+  void _rebuildWave() {
+    buzzStop();
+    if (!store.medVibe || _cueT == null || !_medCtl.running) return;
+    final w = _waveOf(_pat, offMs: _loopSw.elapsedMilliseconds);
+    buzzWave(w.$1, w.$2);
   }
 
   /// Nefes döngüsünü başlatır: animasyon + ses işaretleri + titreşim dalgası
@@ -2611,10 +2652,7 @@ class _MeditatePageState extends State<MeditatePage>
     _br.repeat();
     _cueT?.cancel();
     _cueT = Timer.periodic(const Duration(milliseconds: 100), (_) => _cueTick());
-    if (store.medVibe) {
-      final w = _waveOf(_pat);
-      buzzWave(w.$1, w.$2);
-    }
+    _rebuildWave();
   }
 
   /// Nefes döngüsünü durdurur (duraklatma, bitiş, sayfadan çıkış)
@@ -2631,6 +2669,7 @@ class _MeditatePageState extends State<MeditatePage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _medCtl.addListener(_u);
     _medPageHook = _finishedUi;
     if (_medCtl.total == 0) _medCtl.set(_medSecs);
@@ -2642,8 +2681,15 @@ class _MeditatePageState extends State<MeditatePage>
     }
   }
 
+  /// Uygulamaya dönünce titreşim dalgası döngü konumuna yeniden hizalanır
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    if (st == AppLifecycleState.resumed && _cueT != null) _rebuildWave();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _startDelay?.cancel();
     _medCtl.removeListener(_u);
     if (_medPageHook == _finishedUi) _medPageHook = null;
@@ -2835,40 +2881,84 @@ class _MeditatePageState extends State<MeditatePage>
     setState(() {});
   }
 
-  /// Nefes düzeni seçici: hazırlar, eklenenler (x ile silinir), + ekle, seçiliyi düzenle
-  Widget _patChips() {
+  /// 1.25.86: Nefes düzenleri tek menüde. Seçince ekran "Hazır" kalır; seans Başlat ile başlar.
+  Future<void> _patMenu() async {
+    final p = palOf(context);
     final custom = _customPats().map(_patKey).toSet();
-    final isCustom = custom.contains(_patKey(_pat));
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final x in _allPats())
-          custom.contains(_patKey(x))
-              ? InputChip(
-                  label: Text(x.name),
-                  selected: _patKey(_pat) == _patKey(x),
-                  onPressed: () => _selectPat(x),
-                  onDeleted: () => _deletePat(x),
-                )
-              : ChoiceChip(
-                  label: Text(x.name),
-                  selected: _patKey(_pat) == _patKey(x),
-                  onSelected: (_) => _selectPat(x),
+    final r = await showModalBottomSheet<(String, _Pattern?)>(
+      context: context,
+      backgroundColor: p.card,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text(tx('Nefes düzeni'),
+                    style: TextStyle(
+                        color: p.ink, fontWeight: FontWeight.w800, fontSize: 16)),
+              ),
+              for (final x in _allPats())
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                      _patKey(_pat) == _patKey(x)
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      color: _patKey(_pat) == _patKey(x) ? p.accent : p.soft),
+                  title: Text(x.name),
+                  trailing: custom.contains(_patKey(x))
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.edit_outlined, size: 20),
+                              onPressed: () => Navigator.pop(ctx, ('edit', x))),
+                          IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                              onPressed: () => Navigator.pop(ctx, ('del', x))),
+                        ])
+                      : null,
+                  onTap: () => Navigator.pop(ctx, ('sel', x)),
                 ),
-        ActionChip(
-          avatar: const Icon(Icons.add_rounded, size: 16),
-          label: Text(tx('Nefes ekle')),
-          onPressed: () => _editPat(asNew: true),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.add_rounded),
+                title: Text(tx('Nefes ekle')),
+                onTap: () => Navigator.pop(ctx, ('new', null)),
+              ),
+            ],
+          ),
         ),
-        ActionChip(
-          avatar: const Icon(Icons.tune_rounded, size: 16),
-          label: Text(isCustom ? tx('Düzenle') : tx('Süreleri ayarla')),
-          onPressed: () => _editPat(asNew: !isCustom),
-        ),
-      ],
+      ),
+    );
+    if (r == null || !mounted) return;
+    final x = r.$2;
+    switch (r.$1) {
+      case 'sel':
+        _selectPat(x!);
+      case 'edit':
+        _selectPat(x!);
+        await _editPat(asNew: false);
+      case 'del':
+        _deletePat(x!);
+      case 'new':
+        await _editPat(asNew: true);
+    }
+  }
+
+  /// Nefes düzeni düğmesi (tek satır): dokununca menü açılır
+  Widget _patButton(Pal p) {
+    return OutlinedButton.icon(
+      onPressed: _patMenu,
+      icon: const Icon(Icons.air_rounded, size: 18),
+      label: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(child: Text('${tx('Nefes')}: ${_pat.name}', overflow: TextOverflow.ellipsis)),
+        const Icon(Icons.arrow_drop_down_rounded),
+      ]),
     );
   }
 
@@ -3286,7 +3376,7 @@ class _MeditatePageState extends State<MeditatePage>
               // nefes düzeni (al-tut-ver): seans çalışırken değiştirilemez
               if (!running) ...[
                 const SizedBox(height: 10),
-                _patChips(),
+                _patButton(p),
               ],
               const SizedBox(height: 10),
               SizedBox(
@@ -3372,41 +3462,48 @@ class _MeditatePageState extends State<MeditatePage>
                   ),
                 ),
               ),
+              // 1.25.86: ses / titreşim / frekans / müzik tek satırda
               Wrap(
-                spacing: 8,
+                spacing: 6,
+                alignment: WrapAlignment.center,
                 children: [
                   FilterChip(
+                    visualDensity: VisualDensity.compact,
                     avatar: const Icon(Icons.volume_up_rounded, size: 18),
-                    label: Text(tx('Nefes sesi')),
+                    label: Text(tx('Ses')),
                     selected: store.medSound,
                     onSelected: store.setMedSound,
                   ),
                   FilterChip(
+                    visualDensity: VisualDensity.compact,
                     avatar: const Icon(Icons.vibration_rounded, size: 18),
                     label: Text(tx('Titreşim')),
                     selected: store.medVibe,
                     onSelected: (v) {
                       store.setMedVibe(v);
-                      if (running && _cueT != null) {
-                        if (v) {
-                          final w = _waveOf(_pat);
-                          buzzWave(w.$1, w.$2);
-                        } else {
-                          buzzStop();
-                        }
-                      }
+                      // seans sürerken: dalga döngünün o anki konumundan yeniden kurulur
+                      if (running && _cueT != null) _rebuildWave();
                     },
                   ),
                   ListenableBuilder(
                     listenable: _freq,
                     builder: (context, _) => FilterChip(
+                      visualDensity: VisualDensity.compact,
                       avatar: const Icon(Icons.graphic_eq_rounded, size: 18),
-                      label: Text(_freq.sel.isEmpty
-                          ? tx('Frekans sesi')
-                          : _freq.label(_freq.sel)),
+                      label: Text(
+                          _freq.sel.isEmpty
+                              ? tx('Frekans')
+                              : _freq.label(_freq.sel),
+                          overflow: TextOverflow.ellipsis),
                       selected: _freq.sel.isNotEmpty,
                       onSelected: (_) => _freqMenu(),
                     ),
+                  ),
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(Icons.music_note_rounded, size: 18),
+                    label: Text(tx('Müzik')),
+                    onPressed: _soundMenu,
                   ),
                 ],
               ),
@@ -3440,8 +3537,10 @@ class _MeditatePageState extends State<MeditatePage>
                   );
                 },
               ),
-              const SizedBox(height: 12),
-              _playerCard(p, tone),
+              if (_medHasSound) ...[
+                const SizedBox(height: 12),
+                _playerCard(p, tone),
+              ],
               const SizedBox(height: 18),
               Wrap(
                 spacing: 10,
@@ -3465,7 +3564,7 @@ class _MeditatePageState extends State<MeditatePage>
                 const SizedBox(height: 10),
                 _bigBtn(tx('Rutine kaydet'), Icons.add_task_rounded, _save),
               ],
-              const SizedBox(height: 26),
+              const SizedBox(height: 18),
               _medHistory(p, tone),
             ],
           ),
@@ -3477,26 +3576,25 @@ class _MeditatePageState extends State<MeditatePage>
   /// Geçmiş seanslar: dokununca not, çöp kutusu ile sil
   Widget _medHistory(Pal p, Color tone) {
     final list = store.medLog;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.history_rounded, color: tone),
-            const SizedBox(width: 8),
-            Text(tx('Meditasyon kayıtları'),
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w700, color: p.ink)),
-            const Spacer(),
-            if (list.isNotEmpty)
-              Text(
-                  tx('{0} dk', [
-                    fmt(list.fold<double>(0, (a, m) => a + m.minutes))
-                  ]),
-                  style: TextStyle(color: p.soft)),
-          ],
-        ),
-        const SizedBox(height: 8),
+    // 1.25.86: kayıtlar altta, varsayılan kapalı (sayfa sade kalsın)
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        leading: Icon(Icons.history_rounded, color: tone),
+        title: Text(tx('Meditasyon kayıtları'),
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w700, color: p.ink)),
+        trailing: list.isNotEmpty
+            ? Text(
+                tx('{0} dk',
+                    [fmt(list.fold<double>(0, (a, m) => a + m.minutes))]),
+                style: TextStyle(color: p.soft))
+            : null,
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        const SizedBox(height: 4),
         if (list.isEmpty)
           Padding(
             padding: const EdgeInsets.all(12),
@@ -3533,6 +3631,7 @@ class _MeditatePageState extends State<MeditatePage>
               ),
             ),
       ],
+    ),
     );
   }
 }

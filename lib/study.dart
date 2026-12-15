@@ -7,6 +7,7 @@ import 'notify.dart';
 import 'reminders.dart' show dtLabel, permissionMessage;
 import 'strings.dart';
 import 'theme.dart' show Pal;
+import 'tools.dart' show ToolPin, ToolScope;
 import 'studydata.dart';
 import 'studypatterns.dart';
 import 'studysum.dart';
@@ -380,7 +381,7 @@ class _StudyPageState extends State<StudyPage> {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(slideFromRight(const _PlanPage())),
+        onTap: () => Navigator.of(context).push(slideFromRight(const StudyPlanPage(viewOnly: true))),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1126,27 +1127,23 @@ class _RevPage extends StatelessWidget {
 String _hm2(int h, int m) =>
     '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
 
-Future<TimeOfDay?> _pick(BuildContext context, int h, int m) => showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: h, minute: m),
-      builder: (ctx, child) => MediaQuery(
-        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
-
 // 1.25.85: Haftalık çalışma programı artık
 //   - TABLO (satırlar: saat aralıkları, sütunlar: günler) ve GÜN GÜN (günler arası kaydırılır) görünümlü,
 //   - birden fazla program tutabilir (üstteki çipler: "Okul dönemi", "Yaz tatili"...; + ile yeni program,
 //     isteğe bağlı mevcut programdan kopyalanır; ⋮ menüsünden adı değişir / silinir).
-class _PlanPage extends StatefulWidget {
-  const _PlanPage();
+/// 1.25.86: Asıl (düzenlenebilir) program Araçlar > Ajanda'da; Ders çalışma altından
+/// sadece görüntüleme (günlük / haftalık, tam ekran) açılır.
+class StudyPlanPage extends StatefulWidget {
+  final bool viewOnly;
+  const StudyPlanPage({super.key, this.viewOnly = false});
 
   @override
-  State<_PlanPage> createState() => _PlanPageState();
+  State<StudyPlanPage> createState() => _PlanPageState();
 }
 
-class _PlanPageState extends State<_PlanPage> {
+class _PlanPageState extends State<StudyPlanPage> {
+  bool get _ro => widget.viewOnly;
+
   int _day = DateTime.now().weekday; // gün gün görünümünde açık gün (1 = pazartesi)
   late PageController _pc = PageController(initialPage: _day - 1);
 
@@ -1158,30 +1155,11 @@ class _PlanPageState extends State<_PlanPage> {
     super.dispose();
   }
 
-  /// Ders ekle / düzenle. Tabloda boş hücreye dokununca gün ve saat dolu gelir.
-  Future<void> _edit(StudyPlan? row,
-      {int day = 1, int sh = 18, int sm = 0, int eh = 18, int em = 45}) async {
-    final r = await showDialog<StudyPlan>(
-        context: context,
-        builder: (_) =>
-            _PlanDialog(row: row, day: day, sh: sh, sm: sm, eh: eh, em: em));
-    if (r == null) return;
-    if (row == null) {
-      final n = store.addStudyPlan(
-          r.day, r.subj, r.sh, r.sm, r.eh, r.em, r.remind);
-      await Notifier.syncPlan(n);
-    } else {
-      store.updateStudyPlan(row,
-          day: r.day,
-          subj: r.subj,
-          sh: r.sh,
-          sm: r.sm,
-          eh: r.eh,
-          em: r.em,
-          remind: r.remind);
-      await Notifier.syncPlan(row);
-    }
-    if (r.remind) await permissionMessage();
+  /// Ders ekleme ekranını açar (gün önceden seçili gelir)
+  Future<void> _open(int day) async {
+    if (_ro) return;
+    await Navigator.of(context)
+        .push(slideFromRight(_PlanBuilderPage(day: day)));
   }
 
   Future<void> _delete(StudyPlan r) async {
@@ -1257,41 +1235,40 @@ class _PlanPageState extends State<_PlanPage> {
           kind: 'study',
           backgroundColor: ambBg(p),
           appBar: AppBar(
-            title: Text(tx('Haftalık çalışma programı')),
+            title: Text(_ro ? tx('Ders programı') : tx('Ders programı (düzenle)')),
             actions: [
-              IconButton(
-                tooltip: _table ? tx('Gün gün görünüm') : tx('Tablo görünümü'),
-                icon: Icon(_table
-                    ? Icons.view_day_outlined
-                    : Icons.table_chart_outlined),
-                onPressed: () {
-                  // gün gün görünüme geçerken sayfa denetleyicisi açık günden başlasın
-                  if (_table) {
-                    _pc.dispose();
-                    _pc = PageController(initialPage: _day - 1);
-                  }
-                  store.setProf('spView', _table ? 'day' : 'table');
-                },
-              ),
-              PopupMenuButton<String>(
-                onSelected: (v) {
-                  if (v == 'new') _newProg();
-                  if (v == 'ren') _renameProg();
-                  if (v == 'del') _deleteProg();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'new', child: Text(tx('Yeni program'))),
-                  PopupMenuItem(value: 'ren', child: Text(tx('Adını değiştir'))),
-                  PopupMenuItem(value: 'del', child: Text(tx('Programı sil'))),
-                ],
-              ),
+              if (_ro)
+                IconButton(
+                  tooltip: tx('Programı düzenle'),
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  onPressed: () => Navigator.of(context).push(slideFromRight(
+                      const ToolScope(id: 'studyplan', child: StudyPlanPage()))),
+                )
+              else ...[
+                PopupMenuButton<String>(
+                  onSelected: (v) {
+                    if (v == 'new') _newProg();
+                    if (v == 'ren') _renameProg();
+                    if (v == 'del') _deleteProg();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'new', child: Text(tx('Yeni program'))),
+                    PopupMenuItem(
+                        value: 'ren', child: Text(tx('Adını değiştir'))),
+                    PopupMenuItem(value: 'del', child: Text(tx('Programı sil'))),
+                  ],
+                ),
+                const ToolPin(),
+              ],
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _edit(null, day: _day),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(tx('Ders ekle')),
-          ),
+          floatingActionButton: _ro
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () => _open(_day),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(tx('Ders ekle')),
+                ),
           body: Column(
             children: [
               // program seçici
@@ -1310,12 +1287,36 @@ class _PlanPageState extends State<_PlanPage> {
                           onSelected: (_) => store.setStudyProgSel(g.id),
                         ),
                       ),
-                    ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 16),
-                      label: Text(tx('Yeni program')),
-                      onPressed: _newProg,
-                    ),
+                    if (!_ro)
+                      ActionChip(
+                        avatar: const Icon(Icons.add_rounded, size: 16),
+                        label: Text(tx('Yeni program')),
+                        onPressed: _newProg,
+                      ),
                   ],
+                ),
+              ),
+              // günlük / haftalık seçimi
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: false, label: Text(tx('Günlük'))),
+                      ButtonSegment(value: true, label: Text(tx('Haftalık'))),
+                    ],
+                    selected: {_table},
+                    onSelectionChanged: (v) {
+                      // günlük görünüme geçerken sayfa denetleyicisi açık günden başlasın
+                      if (_table && !v.first) {
+                        _pc.dispose();
+                        _pc = PageController(initialPage: _day - 1);
+                      }
+                      store.setProf('spView', v.first ? 'table' : 'day');
+                    },
+                  ),
                 ),
               ),
               Expanded(child: _table ? _tableView(p, rows) : _dayView(p, rows)),
@@ -1353,7 +1354,7 @@ class _PlanPageState extends State<_PlanPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-              tx('Bu programda ders yok. "Ders ekle" ile başla; dersler gün ve saat aralığına göre tabloya yerleşir.'),
+              tx('Bu programda ders yok. Araçlar > Ajanda > Ders programı'ndan ders ekleyebilirsin.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: p.soft, height: 1.4)),
         ),
@@ -1396,8 +1397,7 @@ class _PlanPageState extends State<_PlanPage> {
           .toList();
       if (hit.isEmpty) {
         return GestureDetector(
-          onTap: () => _edit(null,
-              day: d, sh: slot.sh, sm: slot.sm, eh: slot.eh, em: slot.em),
+          onTap: _ro ? null : () => _open(d),
           child: Container(
             width: colW,
             margin: const EdgeInsets.all(2),
@@ -1407,15 +1407,17 @@ class _PlanPageState extends State<_PlanPage> {
               border: Border.all(color: p.line),
             ),
             alignment: Alignment.center,
-            child: Icon(Icons.add_rounded, size: 16, color: p.line),
+            child: _ro
+                ? null
+                : Icon(Icons.add_rounded, size: 16, color: p.line),
           ),
         );
       }
       final r = hit.first;
       final tone = _toneOf(r.subj);
       return GestureDetector(
-        onTap: () => _edit(r),
-        onLongPress: () => _delete(r),
+        onTap: _ro ? null : () => _open(d),
+        onLongPress: _ro ? null : () => _delete(r),
         child: Container(
           width: colW,
           margin: const EdgeInsets.all(2),
@@ -1481,7 +1483,9 @@ class _PlanPageState extends State<_PlanPage> {
             SizedBox(
               width: timeW + colW * 3,
               child: Text(
-                  tx('Hücreye dokun: düzenle / ekle. Uzun bas: sil.'),
+                  _ro
+                      ? tx('Düzenlemek için Araçlar > Ajanda > Ders programı.')
+                      : tx('Hücreye dokun: ders ekle / çıkar. Uzun bas: sil.'),
                   style: TextStyle(color: p.soft, fontSize: 11.5)),
             ),
           ],
@@ -1562,12 +1566,17 @@ class _PlanPageState extends State<_PlanPage> {
               ),
             ),
             child: ListTile(
-              onTap: () => _edit(r),
+              onTap: _ro ? null : () => _open(d),
               title: Text(r.subj,
                   style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
               subtitle: Text('${_hm2(r.sh, r.sm)}–${_hm2(r.eh, r.em)}',
                   style: TextStyle(color: p.soft)),
-              trailing: Row(
+              trailing: _ro
+                  ? (r.remind
+                      ? Icon(Icons.notifications_active_rounded,
+                          size: 18, color: p.soft)
+                      : null)
+                  : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Switch(
@@ -1589,142 +1598,354 @@ class _PlanPageState extends State<_PlanPage> {
           ),
         const SizedBox(height: 4),
         Text(
-            tx('Hatırlatma isteğe bağlıdır; açık olan derslerin başlangıç saatinde bildirim gelir. Günler arasında sağa / sola kaydır.'),
+            _ro
+                ? tx('Günler arasında sağa / sola kaydır.')
+                : tx('Hatırlatma isteğe bağlıdır; açık olan derslerin başlangıç saatinde bildirim gelir. Günler arasında sağa / sola kaydır.'),
             style: TextStyle(color: p.soft, fontSize: 12)),
       ],
     );
   }
 }
 
-class _PlanDialog extends StatefulWidget {
-  final StudyPlan? row;
-  final int day;
-  final int sh, sm, eh, em; // yeni ders için başlangıç saatleri (tablodaki boş hücreden gelir)
-  const _PlanDialog(
-      {required this.row,
-      required this.day,
-      this.sh = 18,
-      this.sm = 0,
-      this.eh = 18,
-      this.em = 45});
-
-  @override
-  State<_PlanDialog> createState() => _PlanDialogState();
+// ---------------------------------------------------------------
+// 1.25.86: DERS EKLEME EKRANI
+// Üstte gün çipleri (çoklu); altta her saat satırında TÜM dersler çip olarak durur.
+// Seçili günlerin hepsinde o saatte olan dersler mavi yanar. Çipe dokunmak dersi
+// o saate ekler; mavi çipe dokunmak programdan çıkarır (ayrı kaydet düğmesi yok).
+// Saatler 15 dakikalık açılır listeden seçilir; bitiş otomatik başlangıç + 40 dk olur,
+// bitiş elle seçildiyse öyle kalır.
+// ---------------------------------------------------------------
+class _Slot {
+  int sh, sm, eh, em;
+  bool auto; // bitiş elle seçilmediyse başlangıçla birlikte kayar
+  _Slot(this.sh, this.sm, this.eh, this.em, {this.auto = false});
+  int get s => sh * 60 + sm;
+  int get e => eh * 60 + em;
+  String get key => '$sh:$sm-$eh:$em';
 }
 
-class _PlanDialogState extends State<_PlanDialog> {
-  late int _day = widget.row?.day ?? widget.day;
-  late final TextEditingController _s =
-      TextEditingController(text: widget.row?.subj ?? '');
-  late int _sh = widget.row?.sh ?? widget.sh;
-  late int _sm = widget.row?.sm ?? widget.sm;
-  late int _eh = widget.row?.eh ?? widget.eh;
-  late int _em = widget.row?.em ?? widget.em;
-  late bool _rem = widget.row?.remind ?? false;
+class _PlanBuilderPage extends StatefulWidget {
+  final int day;
+  const _PlanBuilderPage({required this.day});
 
   @override
-  void dispose() {
-    _s.dispose();
-    super.dispose();
+  State<_PlanBuilderPage> createState() => _PlanBuilderPageState();
+}
+
+class _PlanBuilderPageState extends State<_PlanBuilderPage> {
+  static const _blue = Color(0xFF4F8EF7);
+  late final Set<int> _days = {widget.day};
+  final List<_Slot> _slots = [];
+  bool _rem = false;
+
+  String get _prog => store.studyProg.id;
+
+  List<StudyPlan> get _rows => store.studyPlanOf(_prog);
+
+  @override
+  void initState() {
+    super.initState();
+    _collect();
+    if (_slots.isEmpty) _addSlot();
+  }
+
+  /// Seçili günlerdeki mevcut saat aralıklarını satır olarak ekle
+  void _collect() {
+    for (final r in _rows) {
+      if (!_days.contains(r.day)) continue;
+      final k = '${r.sh}:${r.sm}-${r.eh}:${r.em}';
+      if (_slots.every((x) => x.key != k)) {
+        _slots.add(_Slot(r.sh, r.sm, r.eh, r.em));
+      }
+    }
+    _slots.sort((a, b) => a.s.compareTo(b.s));
+  }
+
+  void _addSlot() {
+    var st = 18 * 60;
+    if (_slots.isNotEmpty) {
+      st = _slots.map((x) => x.e).reduce((a, b) => a > b ? a : b);
+      st = ((st + 14) ~/ 15) * 15;
+    }
+    if (st > 23 * 60) st = 23 * 60;
+    final en = (st + 40).clamp(0, 23 * 60 + 59);
+    setState(() => _slots.add(_Slot(st ~/ 60, st % 60, en ~/ 60, en % 60, auto: true)));
+  }
+
+  // ----- ders listesi -----
+  List<String> get _custom {
+    final t = store.pStr('spSubj');
+    return t.isEmpty ? [] : t.split(';').where((x) => x.trim().isNotEmpty).toList();
+  }
+
+  List<(String, List<String>)> _groups() {
+    final seen = <String>{};
+    List<String> uniq(Iterable<String> l) =>
+        [for (final n in l) if (seen.add(n.toLowerCase())) n];
+    final lgs = uniq(studySubjects.where((s) => s.group == 'lgs').map((s) => s.name));
+    final dil = uniq(studySubjects.where((s) => s.group == 'dil').map((s) => s.name));
+    final other = uniq([..._custom, for (final r in store.studyPlan) r.subj]);
+    return [
+      (tx('LGS dersleri'), lgs),
+      (tx('Yabancı dil'), dil),
+      (tx('Diğer dersler'), other),
+    ];
+  }
+
+  Future<void> _addSubject() async {
+    final n = await askText(context, tx('Ders ekle'), label: tx('Ders adı'));
+    if (n == null || n.trim().isEmpty) return;
+    final l = _custom;
+    if (!l.any((x) => x.toLowerCase() == n.trim().toLowerCase())) l.add(n.trim());
+    store.setProf('spSubj', l.join(';'));
+    setState(() {});
+  }
+
+  Future<void> _dropSubject(String n) async {
+    if (!_custom.contains(n)) return;
+    final ok = await confirmDialog(
+        context, tx('"{0}" ders listesinden kaldırılsın mı?', [n]),
+        tx('Programdaki kayıtlar silinmez.'),
+        okLabel: tx('Kaldır'));
+    if (!ok) return;
+    store.setProf('spSubj', (_custom..remove(n)).join(';'));
+    setState(() {});
+  }
+
+  // ----- ders ekle / çıkar -----
+  StudyPlan? _rowOf(int d, _Slot sl, String subj) {
+    for (final r in _rows) {
+      if (r.day == d && r.subj == subj && r.sh == sl.sh && r.sm == sl.sm &&
+          r.eh == sl.eh && r.em == sl.em) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  bool _on(_Slot sl, String subj) =>
+      _days.isNotEmpty && _days.every((d) => _rowOf(d, sl, subj) != null);
+
+  Future<void> _toggle(_Slot sl, String subj) async {
+    if (_days.isEmpty) return;
+    if (_on(sl, subj)) {
+      for (final d in _days) {
+        final r = _rowOf(d, sl, subj);
+        if (r != null) {
+          await Notifier.cancelPlan(r);
+          store.deleteStudyPlan(r.id);
+        }
+      }
+    } else {
+      var asked = false;
+      for (final d in _days) {
+        if (_rowOf(d, sl, subj) != null) continue;
+        final n = store.addStudyPlan(d, subj, sl.sh, sl.sm, sl.eh, sl.em, _rem,
+            prog: _prog);
+        await Notifier.syncPlan(n);
+        if (_rem && !asked) {
+          asked = true;
+          await permissionMessage();
+        }
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  // ----- saat değişimi -----
+  Future<void> _setTimes(_Slot sl, {int? start, int? end}) async {
+    final oldKey = sl.key;
+    final oldS = sl.s, oldE = sl.e;
+    var s = start ?? sl.s;
+    var e = end ?? sl.e;
+    if (start != null && end == null) {
+      if (sl.auto) {
+        e = s + 40;
+      } else if (e <= s) {
+        e = s + 40; // elle seçilen bitiş korunur; başlangıçtan önceye düştüyse düzelt
+      }
+    }
+    if (end != null) sl.auto = false;
+    if (e > 23 * 60 + 59) e = 23 * 60 + 59;
+    if (e <= s) return;
+    if (s == oldS && e == oldE) return;
+    sl.sh = s ~/ 60;
+    sl.sm = s % 60;
+    sl.eh = e ~/ 60;
+    sl.em = e % 60;
+    // bu satırdaki dersler yeni saate taşınır
+    for (final r in _rows) {
+      if (!_days.contains(r.day)) continue;
+      if ('${r.sh}:${r.sm}-${r.eh}:${r.em}' != oldKey) continue;
+      store.updateStudyPlan(r, sh: sl.sh, sm: sl.sm, eh: sl.eh, em: sl.em);
+      await Notifier.syncPlan(r);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _removeSlot(_Slot sl) async {
+    final mine = [
+      for (final r in _rows)
+        if (_days.contains(r.day) &&
+            '${r.sh}:${r.sm}-${r.eh}:${r.em}' == sl.key)
+          r
+    ];
+    if (mine.isNotEmpty) {
+      final ok = await confirmDialog(
+          context,
+          tx('Bu saat satırı silinsin mi?'),
+          tx('Satırdaki {0} ders programdan kalkar.', ['${mine.length}']),
+          okLabel: tx('Sil'));
+      if (!ok) return;
+      for (final r in mine) {
+        await Notifier.cancelPlan(r);
+        store.deleteStudyPlan(r.id);
+      }
+    }
+    if (mounted) setState(() => _slots.remove(sl));
+  }
+
+  Widget _timeBox(Pal p, int v, ValueChanged<int> on) {
+    final items = <int>{for (var m = 0; m < 24 * 60; m += 15) m, v}.toList()
+      ..sort();
+    return DropdownButton<int>(
+      value: v,
+      isDense: true,
+      menuMaxHeight: 320,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final m in items)
+          DropdownMenuItem(value: m, child: Text(_hm2(m ~/ 60, m % 60)))
+      ],
+      onChanged: (x) {
+        if (x != null) on(x);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
-    return AlertDialog(
-      title: Text(widget.row == null ? tx('Ders ekle') : tx('Dersi düzenle')),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => AmbScaffold(
+        kind: 'study',
+        backgroundColor: ambBg(p),
+        appBar: AppBar(title: Text(tx('Ders ekle'))),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _addSlot,
+          icon: const Icon(Icons.more_time_rounded),
+          label: Text(tx('Saat ekle')),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 100),
           children: [
-            Wrap(
-              spacing: 6,
-              children: [
-                for (var d = 1; d <= 7; d++)
-                  ChoiceChip(
-                    label: Text(wdName(d)),
-                    selected: _day == d,
-                    onSelected: (_) => setState(() => _day = d),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _s,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: tx('Ders')),
-            ),
+            Text(tx('Gün seç (birden fazla olabilir)'),
+                style: TextStyle(color: p.soft, fontSize: 12.5)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
+              runSpacing: 2,
               children: [
-                for (final s in studySubjects)
-                  ActionChip(
-                    label: Text(s.name, style: const TextStyle(fontSize: 12)),
-                    onPressed: () => setState(() => _s.text = s.name),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      final t = await _pick(context, _sh, _sm);
-                      if (t != null) {
-                        setState(() {
-                          _sh = t.hour;
-                          _sm = t.minute;
-                        });
+                for (var d = 1; d <= 7; d++)
+                  FilterChip(
+                    label: Text(wdShort(d)),
+                    selected: _days.contains(d),
+                    onSelected: (v) => setState(() {
+                      if (v) {
+                        _days.add(d);
+                      } else if (_days.length > 1) {
+                        _days.remove(d);
                       }
-                    },
-                    child: Text(_hm2(_sh, _sm)),
+                      _collect();
+                    }),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('–', style: TextStyle(color: p.soft)),
-                ),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      final t = await _pick(context, _eh, _em);
-                      if (t != null) {
-                        setState(() {
-                          _eh = t.hour;
-                          _em = t.minute;
-                        });
-                      }
-                    },
-                    child: Text(_hm2(_eh, _em)),
-                  ),
-                ),
               ],
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(tx('Başlangıçta hatırlat')),
+              dense: true,
+              title: Text(tx('Eklerken başlangıçta hatırlat')),
               value: _rem,
               onChanged: (v) => setState(() => _rem = v),
             ),
+            Text(
+                tx('Dersin üstüne dokun: o saate ekle. Mavi dersin üstüne dokun: programdan çıkar.'),
+                style: TextStyle(color: p.soft, fontSize: 12)),
+            const SizedBox(height: 8),
+            for (final sl in _slots) _slotCard(p, sl),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context), child: Text(tx('Vazgeç'))),
-        FilledButton(
-          onPressed: () {
-            if (_s.text.trim().isEmpty) return;
-            Navigator.pop(
-                context,
-                StudyPlan('', _day, _s.text.trim(), _sh, _sm, _eh, _em, _rem, 0));
-          },
-          child: Text(tx('Kaydet')),
-        ),
-      ],
+    );
+  }
+
+  Widget _slotCard(Pal p, _Slot sl) {
+    final groups = _groups();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 10),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.schedule_rounded, size: 18, color: p.soft),
+            const SizedBox(width: 6),
+            _timeBox(p, sl.s, (v) => _setTimes(sl, start: v)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text('–', style: TextStyle(color: p.soft)),
+            ),
+            _timeBox(p, sl.e, (v) => _setTimes(sl, end: v)),
+            const Spacer(),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.delete_outline_rounded, color: p.soft),
+              onPressed: () => _removeSlot(sl),
+            ),
+          ]),
+          for (final g in groups)
+            if (g.$2.isNotEmpty || g.$1 == tx('Diğer dersler')) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 2),
+                child: Text(g.$1,
+                    style: TextStyle(
+                        color: p.soft,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700)),
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 0,
+                children: [
+                  for (final n in g.$2)
+                    GestureDetector(
+                      onLongPress: () => _dropSubject(n),
+                      child: FilterChip(
+                        showCheckmark: false,
+                        label: Text(n, style: const TextStyle(fontSize: 12.5)),
+                        selected: _on(sl, n),
+                        selectedColor: _blue.withOpacity(p.dark ? 0.55 : 0.35),
+                        onSelected: (_) => _toggle(sl, n),
+                      ),
+                    ),
+                  if (g.$1 == tx('Diğer dersler'))
+                    ActionChip(
+                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(tx('+ Ders ekle'),
+                          style: const TextStyle(fontSize: 12.5)),
+                      onPressed: _addSubject,
+                    ),
+                ],
+              ),
+            ],
+        ],
+      ),
     );
   }
 }

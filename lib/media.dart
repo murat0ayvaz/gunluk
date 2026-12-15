@@ -8,7 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'ambient.dart';
 import 'data.dart';
-import 'dock.dart' show DockSwitch;
+import 'dock.dart' show DockHomeButton;
 import 'icy.dart';
 import 'music.dart';
 import 'news.dart';
@@ -903,6 +903,7 @@ class MediaPage extends StatelessWidget {
             backgroundColor: ambBg(p),
             appBar: AppBar(
               title: Text(tx('Medya')),
+              actions: [DockHomeButton(ids: ids)],
               bottom: TabBar(tabs: [for (final id in ids) tab(id)]),
             ),
             body: Column(
@@ -911,7 +912,6 @@ class MediaPage extends StatelessWidget {
                   child: TabBarView(children: [
                     for (final id in ids)
                       Column(children: [
-                        DockSwitch(id: id),
                         Expanded(child: view(id)),
                       ]),
                   ]),

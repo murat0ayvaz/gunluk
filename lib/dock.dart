@@ -536,3 +536,38 @@ class _HomeDockState extends State<HomeDock> {
     );
   }
 }
+
+/// 1.25.86: Medya sayfasında "ana ekrana arayüz ekle" artık üst çubukta ev düğmesi
+/// (Rutinler'deki gibi; açıkken yeşil). Açık sekmenin çalma çubuğunu ekler / kaldırır.
+class DockHomeButton extends StatelessWidget {
+  final List<String> ids; // sekme kimlikleri (TabBar sırasıyla)
+  const DockHomeButton({super.key, required this.ids});
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([store, tc]),
+      builder: (ctx, _) {
+        final id = ids[tc.index.clamp(0, ids.length - 1)];
+        final on = dockOn(id);
+        return IconButton(
+          tooltip: tx('Ana ekrana ekle'),
+          icon: Icon(on ? Icons.home_rounded : Icons.home_outlined,
+              color: on ? const Color(0xFF2FB38A) : null),
+          onPressed: () {
+            dockSet(id, !on);
+            final m = ScaffoldMessenger.of(ctx);
+            m.hideCurrentSnackBar();
+            m.showSnackBar(SnackBar(
+              content: Text(on
+                  ? tx('Ana ekrandan arayüz kaldırıldı')
+                  : tx('Ana ekrana arayüz eklendi')),
+              duration: const Duration(milliseconds: 1400),
+            ));
+          },
+        );
+      },
+    );
+  }
+}
