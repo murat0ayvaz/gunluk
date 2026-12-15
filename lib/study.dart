@@ -1354,7 +1354,7 @@ class _PlanPageState extends State<StudyPlanPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-              tx('Bu programda ders yok. Araçlar > Ajanda > Ders programı'ndan ders ekleyebilirsin.'),
+              tx('Bu programda ders yok. Araçlar > Ajanda > Ders programı sayfasından ders ekleyebilirsin.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: p.soft, height: 1.4)),
         ),
