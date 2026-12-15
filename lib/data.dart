@@ -464,12 +464,24 @@ class StudyPlan {
 class StudyProg {
   final String id; // '' = ilk / ana program (eski veriler buna bağlanır)
   String name;
-  StudyProg(this.id, this.name);
+  int h0; // 1.25.87: tablonun ilk saat satırı (başlangıç saati)
+  int h1; // son saat satırının başlangıcı (23 = 23:00-24:00)
+  int dm; // gün kapsamı: 0 tüm hafta, 1 hafta içi, 2 hafta sonu
+  StudyProg(this.id, this.name, {this.h0 = 6, this.h1 = 23, this.dm = 0});
 
-  Map<String, dynamic> toJson() => {'id': id, 'n': name};
+  /// Programın günleri (1 = pazartesi ... 7 = pazar)
+  List<int> get days => dm == 1
+      ? [1, 2, 3, 4, 5]
+      : (dm == 2 ? [6, 7] : [1, 2, 3, 4, 5, 6, 7]);
 
-  factory StudyProg.fromJson(Map<String, dynamic> j) =>
-      StudyProg((j['id'] ?? '').toString(), (j['n'] ?? '').toString());
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'n': name, 'h0': h0, 'h1': h1, 'dm': dm};
+
+  factory StudyProg.fromJson(Map<String, dynamic> j) => StudyProg(
+      (j['id'] ?? '').toString(), (j['n'] ?? '').toString(),
+      h0: (j['h0'] as num?)?.toInt() ?? 6,
+      h1: (j['h1'] as num?)?.toInt() ?? 23,
+      dm: (j['dm'] as num?)?.toInt() ?? 0);
 }
 
 /// Kullanıcının eklediği konu başlığı
@@ -1569,6 +1581,17 @@ class AppStore extends ChangeNotifier {
     studyProgSel = g.id;
     _commit();
     return g;
+  }
+
+  /// Programın saat aralığı ve gün kapsamı
+  void setStudyProgCfg(String id, {int? h0, int? h1, int? dm}) {
+    for (final g in studyProgs) {
+      if (g.id != id) continue;
+      if (h0 != null) g.h0 = h0;
+      if (h1 != null) g.h1 = h1;
+      if (dm != null) g.dm = dm;
+    }
+    _commit();
   }
 
   void renameStudyProg(String id, String name) {

@@ -1,5 +1,6 @@
 import 'dart:math' show Random;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'ambient.dart';
 import 'data.dart';
 import 'media.dart' show slideFromRight;
@@ -1186,12 +1187,45 @@ class _PlanPageState extends State<StudyPlanPage> {
   bool get _ro => widget.viewOnly;
 
   int _day = DateTime.now().weekday; // gün gün görünümünde açık gün (1 = pazartesi)
-  late PageController _pc = PageController(initialPage: _day - 1);
+  late PageController _pc = PageController(initialPage: _pageOf());
+
+  /// Açık günün, programın gün listesindeki sırası
+  int _pageOf() {
+    final i = store.studyProg.days.indexOf(_day);
+    return i < 0 ? 0 : i;
+  }
 
   bool get _table => store.pStr('spView', 'table') != 'day';
 
+  bool _imm = false;
+
+  /// Yatayda sistem çubuklarını gizler (tam ekran), dikeye dönünce / sayfadan çıkınca geri getirir
+  void _immersive(bool on) {
+    if (on == _imm) return;
+    _imm = on;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemChrome.setEnabledSystemUIMode(
+          on ? SystemUiMode.immersiveSticky : SystemUiMode.manual,
+          overlays: on ? null : SystemUiOverlay.values);
+    });
+  }
+
+  /// Günlük (false) / haftalık (true) görünüm
+  void _setView(bool table) {
+    // günlük görünüme geçerken sayfa denetleyicisi açık günden başlasın
+    if (_table && !table) {
+      _pc.dispose();
+      _pc = PageController(initialPage: _pageOf());
+    }
+    store.setProf('spView', table ? 'table' : 'day');
+  }
+
   @override
   void dispose() {
+    if (_imm) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+          overlays: SystemUiOverlay.values);
+    }
     _pc.dispose();
     super.dispose();
   }
@@ -1245,6 +1279,69 @@ class _PlanPageState extends State<StudyPlanPage> {
     if (name != null) store.renameStudyProg(g.id, name);
   }
 
+  /// Program ayarları: saat aralığı (tabloda görünen ilk / son saat) ve gün kapsamı
+  Future<void> _progCfg() async {
+    final g = store.studyProg;
+    var h0 = g.h0, h1 = g.h1, dm = g.dm;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        Widget hourBox(int v, int min, int max, ValueChanged<int> on) =>
+            DropdownButton<int>(
+              value: v,
+              menuMaxHeight: 300,
+              items: [
+                for (var h = min; h <= max; h++)
+                  DropdownMenuItem(value: h, child: Text(_hm2(h % 24, 0)))
+              ],
+              onChanged: (x) {
+                if (x != null) on(x);
+              },
+            );
+        return AlertDialog(
+          title: Text(tx('Program ayarları')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tx('Günler')),
+              const SizedBox(height: 6),
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 0, label: Text(tx('Tüm hafta'))),
+                  ButtonSegment(value: 1, label: Text(tx('Hafta içi'))),
+                  ButtonSegment(value: 2, label: Text(tx('Hafta sonu'))),
+                ],
+                selected: {dm},
+                onSelectionChanged: (v) => setS(() => dm = v.first),
+              ),
+              const SizedBox(height: 14),
+              Text(tx('Saat aralığı')),
+              Row(children: [
+                hourBox(h0, 0, h1, (v) => setS(() => h0 = v)),
+                const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('–')),
+                hourBox(h1 + 1, h0 + 1, 24, (v) => setS(() => h1 = v - 1)),
+              ]),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
+            FilledButton(
+                onPressed: () {
+                  store.setStudyProgCfg(g.id, h0: h0, h1: h1, dm: dm);
+                  Navigator.pop(ctx);
+                },
+                child: Text(tx('Kaydet'))),
+          ],
+        );
+      }),
+    );
+  }
+
   Future<void> _deleteProg() async {
     final g = store.studyProg;
     if (store.studyProgs.length <= 1) {
@@ -1272,12 +1369,40 @@ class _PlanPageState extends State<StudyPlanPage> {
         final p = palOf(context);
         final prog = store.studyProg;
         final rows = store.studyPlanOf(prog.id);
+        // 1.25.87: yatayda üst katmanlar tek satıra iner ve sistem çubukları gizlenir (tam ekran)
+        final land = MediaQuery.of(context).orientation == Orientation.landscape;
+        _immersive(land);
         return AmbScaffold(
           kind: 'study',
           backgroundColor: ambBg(p),
           appBar: AppBar(
-            title: Text(_ro ? tx('Ders programı') : tx('Ders programı (düzenle)')),
+            toolbarHeight: land ? 40 : null,
+            title: land
+                ? PopupMenuButton<String>(
+                    tooltip: tx('Program seç'),
+                    onSelected: (id) => store.setStudyProgSel(id),
+                    itemBuilder: (_) => [
+                      for (final g in store.studyProgs)
+                        PopupMenuItem(value: g.id, child: Text(g.name)),
+                    ],
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                          child: Text(prog.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 17))),
+                      const Icon(Icons.arrow_drop_down_rounded),
+                    ]),
+                  )
+                : Text(_ro ? tx('Ders programı') : tx('Ders programı (düzenle)')),
             actions: [
+              if (land)
+                IconButton(
+                  tooltip: _table ? tx('Günlük') : tx('Haftalık'),
+                  icon: Icon(_table
+                      ? Icons.view_day_outlined
+                      : Icons.table_chart_outlined),
+                  onPressed: () => _setView(!_table),
+                ),
               if (_ro)
                 IconButton(
                   tooltip: tx('Programı düzenle'),
@@ -1290,10 +1415,13 @@ class _PlanPageState extends State<StudyPlanPage> {
                   onSelected: (v) {
                     if (v == 'new') _newProg();
                     if (v == 'ren') _renameProg();
+                    if (v == 'cfg') _progCfg();
                     if (v == 'del') _deleteProg();
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'new', child: Text(tx('Yeni program'))),
+                    PopupMenuItem(
+                        value: 'cfg', child: Text(tx('Saat ve gün ayarı'))),
                     PopupMenuItem(
                         value: 'ren', child: Text(tx('Adını değiştir'))),
                     PopupMenuItem(value: 'del', child: Text(tx('Programı sil'))),
@@ -1305,14 +1433,19 @@ class _PlanPageState extends State<StudyPlanPage> {
           ),
           floatingActionButton: _ro
               ? null
-              : FloatingActionButton.extended(
-                  onPressed: () => _open(_day),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(tx('Ders ekle')),
-                ),
+              : (land
+                  ? FloatingActionButton.small(
+                      onPressed: () => _open(_day),
+                      child: const Icon(Icons.add_rounded))
+                  : FloatingActionButton.extended(
+                      onPressed: () => _open(_day),
+                      icon: const Icon(Icons.add_rounded),
+                      label: Text(tx('Ders ekle')),
+                    )),
           body: Column(
             children: [
-              // program seçici
+              // program seçici (yatayda başlıktaki menüye taşındı)
+              if (!land)
               SizedBox(
                 height: 48,
                 child: ListView(
@@ -1337,7 +1470,8 @@ class _PlanPageState extends State<StudyPlanPage> {
                   ],
                 ),
               ),
-              // günlük / haftalık seçimi
+              // günlük / haftalık seçimi (yatayda üst çubuktaki düğme)
+              if (!land)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                 child: SizedBox(
@@ -1349,14 +1483,7 @@ class _PlanPageState extends State<StudyPlanPage> {
                       ButtonSegment(value: true, label: Text(tx('Haftalık'))),
                     ],
                     selected: {_table},
-                    onSelectionChanged: (v) {
-                      // günlük görünüme geçerken sayfa denetleyicisi açık günden başlasın
-                      if (_table && !v.first) {
-                        _pc.dispose();
-                        _pc = PageController(initialPage: _day - 1);
-                      }
-                      store.setProf('spView', v.first ? 'table' : 'day');
-                    },
+                    onSelectionChanged: (v) => _setView(v.first),
                   ),
                 ),
               ),
@@ -1395,7 +1522,9 @@ class _PlanPageState extends State<StudyPlanPage> {
   // basılı tutup başka hücreye bırakınca taşınır.
   Widget _tableView(Pal p, List<StudyPlan> rows) {
     final today = DateTime.now().weekday;
-    var lo = 6, hi = 23;
+    final pr = store.studyProg;
+    final dayList = pr.days;
+    var lo = pr.h0, hi = pr.h1;
     for (final r in rows) {
       if (r.sh < lo) lo = r.sh;
       if (r.sh > hi) hi = r.sh;
@@ -1504,7 +1633,7 @@ class _PlanPageState extends State<StudyPlanPage> {
         children: [
           Row(children: [
             const SizedBox(width: timeW),
-            for (var d = 1; d <= 7; d++)
+            for (final d in dayList)
               Expanded(child: head(wdShort(d), hi: d == today)),
           ]),
           for (var h = lo; h <= hi; h++)
@@ -1529,7 +1658,7 @@ class _PlanPageState extends State<StudyPlanPage> {
                               fontSize: thin ? 9.5 : 10.5,
                               color: thin ? p.soft.withOpacity(0.8) : p.soft)),
                     ),
-                    for (var d = 1; d <= 7; d++) Expanded(child: cell(d, h)),
+                    for (final d in dayList) Expanded(child: cell(d, h)),
                   ],
                 ),
               );
@@ -1656,6 +1785,8 @@ class _PlanPageState extends State<StudyPlanPage> {
   // ---------- GÜN GÜN: gün çipleri + günler arası kaydırma ----------
   Widget _dayView(Pal p, List<StudyPlan> rows) {
     final today = DateTime.now().weekday;
+    final dl = store.studyProg.days;
+    if (!dl.contains(_day)) _day = dl.first;
     return Column(
       children: [
         SizedBox(
@@ -1664,7 +1795,7 @@ class _PlanPageState extends State<StudyPlanPage> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
             children: [
-              for (var d = 1; d <= 7; d++)
+              for (final d in dl)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
@@ -1674,7 +1805,7 @@ class _PlanPageState extends State<StudyPlanPage> {
                     selected: _day == d,
                     onSelected: (_) {
                       setState(() => _day = d);
-                      _pc.animateToPage(d - 1,
+                      _pc.animateToPage(dl.indexOf(d),
                           duration: const Duration(milliseconds: 250),
                           curve: Curves.easeOut);
                     },
@@ -1686,9 +1817,9 @@ class _PlanPageState extends State<StudyPlanPage> {
         Expanded(
           child: PageView.builder(
             controller: _pc,
-            itemCount: 7,
-            onPageChanged: (i) => setState(() => _day = i + 1),
-            itemBuilder: (context, i) => _dayPage(p, rows, i + 1),
+            itemCount: dl.length,
+            onPageChanged: (i) => setState(() => _day = dl[i]),
+            itemBuilder: (context, i) => _dayPage(p, rows, dl[i]),
           ),
         ),
       ],
@@ -1781,7 +1912,11 @@ class _PlanBuilderPage extends StatefulWidget {
 /// 4) Ekle. Altta seçili günlerin programı görünür; mavi çipe dokununca ders programdan kalkar.
 class _PlanBuilderPageState extends State<_PlanBuilderPage> {
   static const _blue = Color(0xFF4F8EF7);
-  late final Set<int> _days = {widget.day};
+  late final Set<int> _days = {
+    store.studyProg.days.contains(widget.day)
+        ? widget.day
+        : store.studyProg.days.first
+  };
   final Set<String> _subs = {};
   final Set<int> _hours = {};
   bool _rem = false;
@@ -1932,7 +2067,7 @@ class _PlanBuilderPageState extends State<_PlanBuilderPage> {
               Wrap(
                 spacing: 6,
                 children: [
-                  for (var d = 1; d <= 7; d++)
+                  for (final d in store.studyProg.days)
                     FilterChip(
                       visualDensity: VisualDensity.compact,
                       label: Text(wdShort(d)),
@@ -1952,7 +2087,7 @@ class _PlanBuilderPageState extends State<_PlanBuilderPage> {
                 spacing: 5,
                 runSpacing: 0,
                 children: [
-                  for (var h = 6; h <= 23; h++)
+                  for (var h = store.studyProg.h0; h <= store.studyProg.h1; h++)
                     FilterChip(
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

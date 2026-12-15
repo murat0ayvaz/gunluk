@@ -392,7 +392,7 @@ class Notifier {
   static Future<void> syncPrayer(List<String>? times) async {
     try {
       await init();
-      for (var k = 0; k < 18; k++) {
+      for (var k = 0; k < 36; k++) {
         await _p.cancel(_prayBase + k);
       }
       if (times == null || times.length != 6 || !store.prayOn) return;
@@ -430,10 +430,55 @@ class Notifier {
                     usesChronometer: true, // bildirimde süre sayacı görünür
                     chronometerCountDown: true, // ileri değil GERİ sayar
                     timeoutAfter: early * 60 * 1000, // vakit girince bildirim otomatik kalkar
+                    // 1.25.87: "kalan süre" yazısı bir punto büyük ve beyaz (sayaç sistemin kendi satırında)
+                    styleInformation: BigTextStyleInformation(
+                      '<big><font color="#FFFFFF">$body</font></big>',
+                      htmlFormatBigText: true,
+                      contentTitle:
+                          '<big><b><font color="#FFFFFF">${tx('Kalan süre')}</font></b></big>',
+                      htmlFormatContentTitle: true,
+                    ),
                   ),
                 )
               : null;
-          await scheduleOnce(_prayBase + d * 6 + i, body, when, details: det);
+          await scheduleOnce(_prayBase + d * 6 + i, body, when,
+              title: early > 0 ? tx('Kalan süre') : 'Daily Routine', details: det);
+        }
+      }
+      // 1.25.87: bir sonraki vakte 1 saat kala "namazı kıldın mı?" sorusu; 5 dk geri sayar ve kalkar
+      if (store.pStr('prayAsk', '1') != '1') return;
+      // (kılınacak vakit, bitiş vakti): sabah→güneş, öğle→ikindi, ikindi→akşam, akşam→yatsı, yatsı→ertesi imsak
+      const pairs = [(0, 1), (2, 3), (3, 4), (4, 5), (5, 0)];
+      const names = ['Sabah', '', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'];
+      for (var d = 0; d < 3; d++) {
+        for (var k = 0; k < pairs.length; k++) {
+          final (a, b) = pairs[k];
+          final hm = times[b].split(':');
+          final h = int.tryParse(hm[0]);
+          final m = hm.length > 1 ? int.tryParse(hm[1]) : null;
+          if (h == null || m == null) continue;
+          // yatsının bitişi ertesi günün imsağı
+          final end = DateTime(now.year, now.month, now.day + d + (b == 0 ? 1 : 0), h, m);
+          final at = end.subtract(const Duration(hours: 1));
+          if (!at.isAfter(now)) continue;
+          final title = tx('{0} namazını kıldın mı?', [tx(names[a])]);
+          final det = NotificationDetails(
+            android: AndroidNotificationDetails(
+              'reminders',
+              tx('Hatırlatıcılar'),
+              channelDescription: tx('Hatırlatıcı bildirimleri'),
+              importance: Importance.high,
+              priority: Priority.high,
+              showWhen: true,
+              when: at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
+              usesChronometer: true,
+              chronometerCountDown: true, // 5 dk geri sayar
+              timeoutAfter: 5 * 60 * 1000, // 5 dk sonra kendiliğinden kalkar
+            ),
+          );
+          await scheduleOnce(_prayBase + 18 + d * 6 + k,
+              tx('{0} vaktinin çıkmasına 1 saat kaldı.', [tx(names[a])]), at,
+              title: title, details: det);
         }
       }
     } catch (_) {}

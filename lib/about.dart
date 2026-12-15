@@ -10,6 +10,10 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ders programı: yatayda üst katmanlar tek satıra iner (program menüsü başlıkta, Günlük / Haftalık düğmesi çubukta) ve ekran tam ekran olur.'),
+      tx('Programa özel saat aralığı ve gün kapsamı: program menüsü > Saat ve gün ayarı (tüm hafta / hafta içi / hafta sonu).'),
+      tx('Namaz uyarısı: "Kalan süre" yazısı büyük ve beyaz. Bir sonraki vakte 1 saat kala "namazı kıldın mı?" bildirimi gelir, 5 dakika geri sayıp kalkar (Vakitler ve uyarılar sayfasından kapatılır).'),
+      tx('Meditasyon: ortadaki daireye dokun başlat / durdur, uzun bas sıfırla. Seans sırasında sadece nefesle büyüyen tam ekran dalga, daire ve süre görünür. Dairedeki kelime seçilen frekansa göre değişir (Şifa, Dönüşüm, Huzur...). Nefes, ses, titreşim, Hz ve müzik dairenin üstünde; kayda ekle, rutine kaydet ve kayıtlar altında.'),
       tx('Bir şey çalıyorsan tüm sayfaların altında mini oynatıcı çubuğu görünür (oynat / duraklat, dokununca Medya, x ile gizle).'),
       tx('Haftalık program tablosu: saat başı satırları (20:00-21:00), dersi olmayan saatler ince; ders adları 3 harfe kısalır (Mat). Saate dokununca ders seçme penceresi (isim sıralı, Ekle); dersi basılı tutup başka saate sürükleyerek taşırsın.'),
       tx('Ders ekle: dersler isim sıralı ve küçük puntolu; önce dersler, sonra günler, sonra saatler seçilir, Ekle ile hepsi eklenir. Altta seçili günlerin programı görünür, dokununca ders kalkar.'),
