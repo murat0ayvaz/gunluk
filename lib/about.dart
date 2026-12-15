@@ -10,6 +10,10 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Bir şey çalıyorsan tüm sayfaların altında mini oynatıcı çubuğu görünür (oynat / duraklat, dokununca Medya, x ile gizle).'),
+      tx('Haftalık program tablosu: saat başı satırları (20:00-21:00), dersi olmayan saatler ince; ders adları 3 harfe kısalır (Mat). Saate dokununca ders seçme penceresi (isim sıralı, Ekle); dersi basılı tutup başka saate sürükleyerek taşırsın.'),
+      tx('Ders ekle: dersler isim sıralı ve küçük puntolu; önce dersler, sonra günler, sonra saatler seçilir, Ekle ile hepsi eklenir. Altta seçili günlerin programı görünür, dokununca ders kalkar.'),
+      tx('Meditasyon: süre tek yerde; sayı girişi ve − / + (1 dk), 0 yazarsan süresiz. Ortadaki balona dokununca seans başlar (yazısı Başlat).'),
       tx('Ders ekleme ekranı yenilendi: üstte gün çipleri (çoklu), her saat satırında tüm dersler; programdaki dersler mavi, dokununca eklenir / kalkar. Saatler 15 dakikalık listeden seçilir, bitiş otomatik +40 dk. Kendi dersini ekleyebilirsin.'),
       tx('Ders programı Araçlar > Ajanda altına taşındı (ana ekrana kısayol eklenebilir). Ders çalışma içinde sadece görüntüleme: Günlük / Haftalık, tam ekran.'),
       tx('Meditasyon ve nefes sayfası sadeleşti: nefes düzenleri tek menüde, seçince Hazır olur ve Başlat ile başlar; ses / titreşim / frekans / müzik tek satırda; kayıtlar altta kapalı. Titreşim animasyon ve sesle aynı zamandan yürür.'),

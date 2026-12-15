@@ -77,8 +77,33 @@ class GunlukApp extends StatelessWidget {
         builder: (context, child) => Stack(
           children: [
             Positioned.fill(
-                child: PullHome(
-                    navKey: navKey, child: child ?? const SizedBox.shrink())),
+              // 1.25.86: çalan bir şey varsa tüm sayfaların altında mini oynatıcı çubuğu
+              child: Column(children: [
+                Expanded(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: miniBarH,
+                    builder: (context, h, c) {
+                      if (h <= 0) return c!;
+                      // çubuk görünürken alttaki sistem boşluğu ve klavye payı çubuk kadar düşülür
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(
+                          padding: mq.padding.copyWith(bottom: 0),
+                          viewPadding: mq.viewPadding.copyWith(bottom: 0),
+                          viewInsets: mq.viewInsets.copyWith(
+                              bottom: (mq.viewInsets.bottom - h).clamp(0.0, 9999.0)),
+                        ),
+                        child: c!,
+                      );
+                    },
+                    child: PullHome(
+                        navKey: navKey,
+                        child: child ?? const SizedBox.shrink()),
+                  ),
+                ),
+                MiniPlayerBar(navKey: navKey),
+              ]),
+            ),
             const TvPopHost(), // TV pop-up: tüm sayfaların üstünde
           ],
         ),

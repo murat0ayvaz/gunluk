@@ -2544,6 +2544,18 @@ class _MeditatePageState extends State<MeditatePage>
   int _lastPhase = -1; // son işaretlenen aşama: 0 al, 1 tut, 2 ver, 3 tut
   Timer? _startDelay;
 
+  late final TextEditingController _durCtl =
+      TextEditingController(text: '$_medMin');
+
+  /// Süreyi değiştirir (dk); 0 = süresiz. Alan elle yazılıyorsa metne dokunulmaz.
+  void _setDur(int m, {bool fromField = false}) {
+    _medMin = m.clamp(0, 600);
+    _medCtl.set(_medSecs);
+    _medLoggedSec = 0;
+    if (!fromField) _durCtl.text = '$_medMin';
+    if (mounted) setState(() {});
+  }
+
   /// Seans süresi (sn): _medMin 0 ise "Süresiz" (en çok 10 saat)
   int get _medSecs => (_medMin == 0 ? 600 : _medMin) * 60;
 
@@ -2690,6 +2702,7 @@ class _MeditatePageState extends State<MeditatePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _durCtl.dispose();
     _startDelay?.cancel();
     _medCtl.removeListener(_u);
     if (_medPageHook == _finishedUi) _medPageHook = null;
@@ -3342,33 +3355,43 @@ class _MeditatePageState extends State<MeditatePage>
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
+              // 1.25.86: süre tek yerde: sayı girişi + − / + (1 dk). 0 = süresiz (ileri sayar).
               if (!running && idle)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (final m in const [5, 10, 20, 30])
-                      ChoiceChip(
-                        label: Text('$m ${tx('dk')}'),
-                        selected: _medMin == m,
-                        onSelected: (_) {
-                          _medMin = m;
-                          c.set(m * 60);
-                          _medLoggedSec = 0;
+                    IconButton.filledTonal(
+                      onPressed: _medMin > 0 ? () => _setDur(_medMin - 1) : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    SizedBox(
+                      width: 88,
+                      child: TextField(
+                        controller: _durCtl,
+                        textAlign: TextAlign.center,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(3),
+                        ],
+                        style: const TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w700),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          suffixText: tx('dk'),
+                          helperText: _medMin == 0 ? tx('Süresiz') : null,
+                          border: const UnderlineInputBorder(),
+                        ),
+                        onChanged: (t) {
+                          final v = int.tryParse(t);
+                          if (v != null) _setDur(v, fromField: true);
                         },
                       ),
-                    // eski Nefes sayfasındaki süresiz (ileri sayan) kullanım
-                    ChoiceChip(
-                      label: Text(tx('Süresiz')),
-                      selected: _medMin == 0,
-                      onSelected: (_) {
-                        _medMin = 0;
-                        c.set(_medSecs);
-                        _medLoggedSec = 0;
-                      },
                     ),
-                    ActionChip(label: Text(tx('Özel')), onPressed: _custom),
+                    IconButton.filledTonal(
+                      onPressed: _medMin < 600 ? () => _setDur(_medMin + 1) : null,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
                   ],
                 )
               else
@@ -3389,7 +3412,10 @@ class _MeditatePageState extends State<MeditatePage>
                     final v = running ? _scaleOf(ph, f) : 0.0;
                     final size = 130 + 120 * v;
                     return Center(
-                      child: Stack(
+                      // 1.25.86: ortadaki balona dokununca seans başlar
+                      child: GestureDetector(
+                       onTap: running ? null : _start,
+                       child: Stack(
                         alignment: Alignment.center,
                         children: [
                           Container(
@@ -3427,13 +3453,14 @@ class _MeditatePageState extends State<MeditatePage>
                                     ? (ph == 0
                                         ? tx('Nefes al')
                                         : (ph == 2 ? tx('Nefes ver') : tx('Tut')))
-                                    : tx('Hazır'),
+                                    : (idle ? tx('Başlat') : tx('Devam')),
                                 style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white)),
                           ),
                         ],
+                       ),
                       ),
                     );
                   },

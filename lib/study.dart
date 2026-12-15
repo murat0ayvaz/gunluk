@@ -1131,6 +1131,47 @@ String _hm2(int h, int m) =>
 //   - TABLO (satırlar: saat aralıkları, sütunlar: günler) ve GÜN GÜN (günler arası kaydırılır) görünümlü,
 //   - birden fazla program tutabilir (üstteki çipler: "Okul dönemi", "Yaz tatili"...; + ile yeni program,
 //     isteğe bağlı mevcut programdan kopyalanır; ⋮ menüsünden adı değişir / silinir).
+/// Türkçe alfabe sırasına göre karşılaştırma anahtarı (Ç, Ğ, İ, Ö, Ş, Ü yerinde)
+String _trKey(String s) {
+  const order = 'abcçdefgğhıijklmnoöprsştuüvyz';
+  final b = StringBuffer();
+  for (final r in s.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase().runes) {
+    final c = String.fromCharCode(r);
+    final i = order.indexOf(c);
+    b.write(String.fromCharCode(i >= 0 ? 0x61 + i : 0x20 + (r % 32)));
+  }
+  return b.toString();
+}
+
+/// Tabloda kısa ad: ilk kelimenin ilk 3 harfi (Matematik → Mat). "T.C." gibi noktalı kelimeler atlanır.
+String _abbr(String subj) {
+  final ws = subj.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (ws.isEmpty) return '';
+  final ok = ws.where((w) => !w.contains('.')).toList();
+  final w = (ok.isNotEmpty ? ok : ws).first;
+  return String.fromCharCodes(w.runes.take(3));
+}
+
+/// Tüm ders adları, isim sıralı: hazır dersler + eklenen dersler + programda kullanılanlar
+List<String> allStudySubjectNames() {
+  final seen = <String>{};
+  final out = <String>[];
+  void add(String n) {
+    final t = n.trim();
+    if (t.isNotEmpty && seen.add(t.toLowerCase())) out.add(t);
+  }
+  for (final s in studySubjects) {
+    add(s.name);
+  }
+  final c = store.pStr('spSubj');
+  if (c.isNotEmpty) c.split(';').forEach(add);
+  for (final r in store.studyPlan) {
+    add(r.subj);
+  }
+  out.sort((a, b) => _trKey(a).compareTo(_trKey(b)));
+  return out;
+}
+
 /// 1.25.86: Asıl (düzenlenebilir) program Araçlar > Ajanda'da; Ders çalışma altından
 /// sadece görüntüleme (günlük / haftalık, tam ekran) açılır.
 class StudyPlanPage extends StatefulWidget {
@@ -1348,37 +1389,28 @@ class _PlanPageState extends State<StudyPlanPage> {
     return _tones[h % _tones.length];
   }
 
+  // 1.25.86: HAFTALIK TABLO — satırlar saat başları (06:00-07:00 ...), sütunlar günler.
+  // Dersi olmayan saat satırları ince; dersli satırlar normal yükseklikte. Hücrede ders adı ilk
+  // 3 harfle kısalır (Matematik → Mat). Hücreye dokununca ders seçme penceresi, ders çipini
+  // basılı tutup başka hücreye bırakınca taşınır.
   Widget _tableView(Pal p, List<StudyPlan> rows) {
-    if (rows.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-              tx('Bu programda ders yok. Araçlar > Ajanda > Ders programı sayfasından ders ekleyebilirsin.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: p.soft, height: 1.4)),
-        ),
-      );
-    }
-    // benzersiz saat aralıkları (başlangıca göre sıralı)
-    String keyOf(StudyPlan r) => '${r.sh}:${r.sm}-${r.eh}:${r.em}';
-    final slots = <String, StudyPlan>{};
-    for (final r in rows) {
-      slots.putIfAbsent(keyOf(r), () => r);
-    }
-    final order = slots.values.toList()
-      ..sort((a, b) {
-        final c = (a.sh * 60 + a.sm).compareTo(b.sh * 60 + b.sm);
-        return c != 0 ? c : (a.eh * 60 + a.em).compareTo(b.eh * 60 + b.em);
-      });
-    const timeW = 62.0;
-    const colW = 92.0;
     final today = DateTime.now().weekday;
+    var lo = 6, hi = 23;
+    for (final r in rows) {
+      if (r.sh < lo) lo = r.sh;
+      if (r.sh > hi) hi = r.sh;
+    }
+
+    List<StudyPlan> inCell(int d, int h) {
+      final l = rows.where((r) => r.day == d && r.sh == h).toList()
+        ..sort((a, b) => _trKey(a.subj).compareTo(_trKey(b.subj)));
+      return l;
+    }
 
     Widget head(String t, {bool hi = false}) => Container(
-          height: 36,
+          height: 32,
           alignment: Alignment.center,
-          margin: const EdgeInsets.all(2),
+          margin: const EdgeInsets.all(1.5),
           decoration: BoxDecoration(
             color: hi ? p.accent.withOpacity(0.18) : p.card,
             borderRadius: BorderRadius.circular(8),
@@ -1386,111 +1418,238 @@ class _PlanPageState extends State<StudyPlanPage> {
           ),
           child: Text(t,
               style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink)),
+                  fontSize: 12, fontWeight: FontWeight.w700, color: p.ink)),
         );
 
-    Widget cell(int d, StudyPlan slot) {
-      final hit = rows
-          .where((r) => r.day == d && keyOf(r) == keyOf(slot))
-          .toList();
-      if (hit.isEmpty) {
-        return GestureDetector(
-          onTap: _ro ? null : () => _open(d),
-          child: Container(
-            width: colW,
-            margin: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: p.bg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.line),
-            ),
-            alignment: Alignment.center,
-            child: _ro
-                ? null
-                : Icon(Icons.add_rounded, size: 16, color: p.line),
-          ),
-        );
-      }
-      final r = hit.first;
+    Widget chip(StudyPlan r) {
       final tone = _toneOf(r.subj);
-      return GestureDetector(
-        onTap: _ro ? null : () => _open(d),
-        onLongPress: _ro ? null : () => _delete(r),
-        child: Container(
-          width: colW,
-          margin: const EdgeInsets.all(2),
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-          decoration: BoxDecoration(
-            color: tone.withOpacity(p.dark ? 0.30 : 0.20),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: tone.withOpacity(0.7)),
+      final w = Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 1),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        decoration: BoxDecoration(
+          color: tone.withOpacity(p.dark ? 0.32 : 0.22),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: tone.withOpacity(0.7)),
+        ),
+        child: Text(_abbr(r.subj),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: TextStyle(
+                fontSize: 11.5, fontWeight: FontWeight.w700, color: p.ink)),
+      );
+      if (_ro) return w;
+      return LongPressDraggable<StudyPlan>(
+        data: r,
+        feedback: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: tone,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text('${_abbr(r.subj)}  ${wdShort(r.day)} ${_hm2(r.sh, r.sm)}',
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w700)),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(hit.map((x) => x.subj).join('\n'),
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: p.ink)),
-              if (r.remind)
-                Icon(Icons.notifications_active_rounded,
-                    size: 12, color: p.soft),
-            ],
-          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.3, child: w),
+        child: w,
+      );
+    }
+
+    Widget cell(int d, int h) {
+      final hit = inCell(d, h);
+      final thin = !rows.any((r) => r.sh == h);
+      final body = Container(
+        constraints: BoxConstraints(minHeight: thin ? 22 : 40),
+        margin: const EdgeInsets.all(1.5),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: p.bg,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: p.line.withOpacity(thin ? 0.5 : 1)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [for (final r in hit) chip(r)],
+        ),
+      );
+      if (_ro) return body;
+      return DragTarget<StudyPlan>(
+        onWillAcceptWithDetails: (_) => true,
+        onAcceptWithDetails: (det) => _move(det.data, d, h),
+        builder: (context, cand, _) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _cellDialog(d, h),
+          child: cand.isEmpty
+              ? body
+              : Container(
+                  decoration: BoxDecoration(
+                    color: p.accent.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: body,
+                ),
         ),
       );
     }
 
+    const timeW = 64.0;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 90),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Column(
-          children: [
-            Row(children: [
-              const SizedBox(width: timeW),
-              for (var d = 1; d <= 7; d++)
-                SizedBox(width: colW, child: head(wdShort(d), hi: d == today)),
-            ]),
-            for (final slot in order)
-              IntrinsicHeight(
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 90),
+      child: Column(
+        children: [
+          Row(children: [
+            const SizedBox(width: timeW),
+            for (var d = 1; d <= 7; d++)
+              Expanded(child: head(wdShort(d), hi: d == today)),
+          ]),
+          for (var h = lo; h <= hi; h++)
+            Builder(builder: (context) {
+              final thin = !rows.any((r) => r.sh == h);
+              return IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
                       width: timeW,
-                      margin: const EdgeInsets.all(2),
                       alignment: Alignment.center,
+                      margin: const EdgeInsets.all(1.5),
                       decoration: BoxDecoration(
-                        color: p.card,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: p.line),
+                        color: thin ? Colors.transparent : p.card,
+                        borderRadius: BorderRadius.circular(6),
+                        border: thin ? null : Border.all(color: p.line),
                       ),
                       child: Text(
-                          '${_hm2(slot.sh, slot.sm)}\n${_hm2(slot.eh, slot.em)}',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 11.5, color: p.soft)),
+                          '${_hm2(h, 0)}-${_hm2((h + 1) % 24, 0)}',
+                          style: TextStyle(
+                              fontSize: thin ? 9.5 : 10.5,
+                              color: thin ? p.soft.withOpacity(0.8) : p.soft)),
                     ),
-                    for (var d = 1; d <= 7; d++) cell(d, slot),
+                    for (var d = 1; d <= 7; d++) Expanded(child: cell(d, h)),
                   ],
                 ),
-              ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: timeW + colW * 3,
-              child: Text(
-                  _ro
-                      ? tx('Düzenlemek için Araçlar > Ajanda > Ders programı.')
-                      : tx('Hücreye dokun: ders ekle / çıkar. Uzun bas: sil.'),
-                  style: TextStyle(color: p.soft, fontSize: 11.5)),
+              );
+            }),
+          const SizedBox(height: 8),
+          Text(
+              _ro
+                  ? tx('Düzenlemek için Araçlar > Ajanda > Ders programı.')
+                  : tx('Saate dokun: ders ekle / çıkar. Dersi basılı tutup başka saate sürükle.'),
+              style: TextStyle(color: p.soft, fontSize: 11.5)),
+        ],
+      ),
+    );
+  }
+
+  /// Dersi başka güne / saate taşır (süresi korunur)
+  Future<void> _move(StudyPlan r, int d, int h) async {
+    if (r.day == d && r.sh == h) return;
+    final dur = (r.eh * 60 + r.em) - (r.sh * 60 + r.sm);
+    var e = h * 60 + (dur > 0 ? dur : 60);
+    if (e > 23 * 60 + 59) e = 23 * 60 + 59;
+    final dup = store.studyPlanOf(store.studyProg.id).any(
+        (x) => x.id != r.id && x.day == d && x.sh == h && x.subj == r.subj);
+    if (dup) return;
+    store.updateStudyPlan(r, day: d, sh: h, sm: 0, eh: e ~/ 60, em: e % 60);
+    await Notifier.syncPlan(r);
+  }
+
+  /// Hücre penceresi: o saatteki dersler (dokununca çıkar) + isim sıralı ders listesi + Ekle
+  Future<void> _cellDialog(int d, int h) async {
+    final p = palOf(context);
+    var sel = '';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        final here = store
+            .studyPlanOf(store.studyProg.id)
+            .where((r) => r.day == d && r.sh == h)
+            .toList()
+          ..sort((a, b) => _trKey(a.subj).compareTo(_trKey(b.subj)));
+        final names = allStudySubjectNames();
+        return AlertDialog(
+          title: Text('${wdName(d)}  ${_hm2(h, 0)}-${_hm2((h + 1) % 24, 0)}'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (here.isNotEmpty) ...[
+                  Text(tx('Bu saatte (çıkarmak için dokun)'),
+                      style: TextStyle(color: p.soft, fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 6, children: [
+                    for (final r in here)
+                      InputChip(
+                        label: Text(r.subj, style: const TextStyle(fontSize: 12)),
+                        backgroundColor:
+                            const Color(0xFF4F8EF7).withOpacity(p.dark ? 0.5 : 0.3),
+                        onPressed: () async {
+                          await Notifier.cancelPlan(r);
+                          store.deleteStudyPlan(r.id);
+                          setS(() {});
+                        },
+                      ),
+                  ]),
+                  const Divider(),
+                ],
+                Text(tx('Ders seç'),
+                    style: TextStyle(color: p.soft, fontSize: 12)),
+                Flexible(
+                  child: SizedBox(
+                    height: 260,
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final n in names)
+                          ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                                sel == n
+                                    ? Icons.radio_button_checked_rounded
+                                    : Icons.radio_button_off_rounded,
+                                size: 20,
+                                color: sel == n ? p.accent : p.soft),
+                            title: Text(n, style: const TextStyle(fontSize: 14)),
+                            onTap: () => setS(() => sel = n),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: Text(tx('Kapat'))),
+            FilledButton(
+              onPressed: sel.isEmpty
+                  ? null
+                  : () async {
+                      final exists = store
+                          .studyPlanOf(store.studyProg.id)
+                          .any((r) => r.day == d && r.sh == h && r.subj == sel);
+                      if (!exists) {
+                        final n = store.addStudyPlan(
+                            d, sel, h, 0, (h + 1) % 24, 0, false,
+                            prog: store.studyProg.id);
+                        await Notifier.syncPlan(n);
+                      }
+                      setS(() => sel = '');
+                    },
+              child: Text(tx('Ekle')),
             ),
           ],
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -1608,22 +1767,8 @@ class _PlanPageState extends State<StudyPlanPage> {
 }
 
 // ---------------------------------------------------------------
-// 1.25.86: DERS EKLEME EKRANI
-// Üstte gün çipleri (çoklu); altta her saat satırında TÜM dersler çip olarak durur.
-// Seçili günlerin hepsinde o saatte olan dersler mavi yanar. Çipe dokunmak dersi
-// o saate ekler; mavi çipe dokunmak programdan çıkarır (ayrı kaydet düğmesi yok).
-// Saatler 15 dakikalık açılır listeden seçilir; bitiş otomatik başlangıç + 40 dk olur,
-// bitiş elle seçildiyse öyle kalır.
+// DERS EKLEME EKRANI (1.25.86): dersler → günler → saatler → Ekle; altta seçili günlerin programı
 // ---------------------------------------------------------------
-class _Slot {
-  int sh, sm, eh, em;
-  bool auto; // bitiş elle seçilmediyse başlangıçla birlikte kayar
-  _Slot(this.sh, this.sm, this.eh, this.em, {this.auto = false});
-  int get s => sh * 60 + sm;
-  int get e => eh * 60 + em;
-  String get key => '$sh:$sm-$eh:$em';
-}
-
 class _PlanBuilderPage extends StatefulWidget {
   final int day;
   const _PlanBuilderPage({required this.day});
@@ -1632,56 +1777,31 @@ class _PlanBuilderPage extends StatefulWidget {
   State<_PlanBuilderPage> createState() => _PlanBuilderPageState();
 }
 
+/// 1.25.86: Ders ekle — 1) dersleri seç (çoklu, isim sıralı) 2) günleri seç 3) saatleri seç
+/// 4) Ekle. Altta seçili günlerin programı görünür; mavi çipe dokununca ders programdan kalkar.
 class _PlanBuilderPageState extends State<_PlanBuilderPage> {
   static const _blue = Color(0xFF4F8EF7);
   late final Set<int> _days = {widget.day};
-  final List<_Slot> _slots = [];
+  final Set<String> _subs = {};
+  final Set<int> _hours = {};
   bool _rem = false;
 
   String get _prog => store.studyProg.id;
 
-  List<StudyPlan> get _rows => store.studyPlanOf(_prog);
-
-  @override
-  void initState() {
-    super.initState();
-    _collect();
-    if (_slots.isEmpty) _addSlot();
-  }
-
-  /// Seçili günlerdeki mevcut saat aralıklarını satır olarak ekle
-  void _collect() {
-    for (final r in _rows) {
-      if (!_days.contains(r.day)) continue;
-      final k = '${r.sh}:${r.sm}-${r.eh}:${r.em}';
-      if (_slots.every((x) => x.key != k)) {
-        _slots.add(_Slot(r.sh, r.sm, r.eh, r.em));
-      }
-    }
-    _slots.sort((a, b) => a.s.compareTo(b.s));
-  }
-
-  void _addSlot() {
-    var st = 18 * 60;
-    if (_slots.isNotEmpty) {
-      st = _slots.map((x) => x.e).reduce((a, b) => a > b ? a : b);
-      st = ((st + 14) ~/ 15) * 15;
-    }
-    if (st > 23 * 60) st = 23 * 60;
-    final en = (st + 40).clamp(0, 23 * 60 + 59);
-    setState(() => _slots.add(_Slot(st ~/ 60, st % 60, en ~/ 60, en % 60, auto: true)));
-  }
-
-  // ----- ders listesi -----
   List<String> get _custom {
     final t = store.pStr('spSubj');
     return t.isEmpty ? [] : t.split(';').where((x) => x.trim().isNotEmpty).toList();
   }
 
+  /// Gruplar kendi içinde isim sıralı
   List<(String, List<String>)> _groups() {
     final seen = <String>{};
-    List<String> uniq(Iterable<String> l) =>
-        [for (final n in l) if (seen.add(n.toLowerCase())) n];
+    List<String> uniq(Iterable<String> l) {
+      final r = [for (final n in l) if (seen.add(n.toLowerCase())) n];
+      r.sort((a, b) => _trKey(a).compareTo(_trKey(b)));
+      return r;
+    }
+
     final lgs = uniq(studySubjects.where((s) => s.group == 'lgs').map((s) => s.name));
     final dil = uniq(studySubjects.where((s) => s.group == 'dil').map((s) => s.name));
     final other = uniq([..._custom, for (final r in store.studyPlan) r.subj]);
@@ -1698,7 +1818,7 @@ class _PlanBuilderPageState extends State<_PlanBuilderPage> {
     final l = _custom;
     if (!l.any((x) => x.toLowerCase() == n.trim().toLowerCase())) l.add(n.trim());
     store.setProf('spSubj', l.join(';'));
-    setState(() {});
+    setState(() => _subs.add(n.trim()));
   }
 
   Future<void> _dropSubject(String n) async {
@@ -1709,243 +1829,190 @@ class _PlanBuilderPageState extends State<_PlanBuilderPage> {
         okLabel: tx('Kaldır'));
     if (!ok) return;
     store.setProf('spSubj', (_custom..remove(n)).join(';'));
-    setState(() {});
+    setState(() => _subs.remove(n));
   }
 
-  // ----- ders ekle / çıkar -----
-  StudyPlan? _rowOf(int d, _Slot sl, String subj) {
-    for (final r in _rows) {
-      if (r.day == d && r.subj == subj && r.sh == sl.sh && r.sm == sl.sm &&
-          r.eh == sl.eh && r.em == sl.em) {
-        return r;
-      }
-    }
-    return null;
-  }
+  bool get _ready => _subs.isNotEmpty && _days.isNotEmpty && _hours.isNotEmpty;
 
-  bool _on(_Slot sl, String subj) =>
-      _days.isNotEmpty && _days.every((d) => _rowOf(d, sl, subj) != null);
-
-  Future<void> _toggle(_Slot sl, String subj) async {
-    if (_days.isEmpty) return;
-    if (_on(sl, subj)) {
-      for (final d in _days) {
-        final r = _rowOf(d, sl, subj);
-        if (r != null) {
-          await Notifier.cancelPlan(r);
-          store.deleteStudyPlan(r.id);
-        }
-      }
-    } else {
-      var asked = false;
-      for (final d in _days) {
-        if (_rowOf(d, sl, subj) != null) continue;
-        final n = store.addStudyPlan(d, subj, sl.sh, sl.sm, sl.eh, sl.em, _rem,
-            prog: _prog);
-        await Notifier.syncPlan(n);
-        if (_rem && !asked) {
-          asked = true;
-          await permissionMessage();
+  /// Seçili ders × gün × saat kombinasyonlarının hepsini ekler (olanlar atlanır)
+  Future<void> _addAll() async {
+    final cur = store.studyPlanOf(_prog);
+    var added = 0;
+    var asked = false;
+    for (final d in _days) {
+      for (final h in _hours) {
+        for (final s in _subs) {
+          if (cur.any((r) => r.day == d && r.sh == h && r.subj == s)) continue;
+          final n = store.addStudyPlan(d, s, h, 0, (h + 1) % 24, 0, _rem, prog: _prog);
+          await Notifier.syncPlan(n);
+          added++;
+          if (_rem && !asked) {
+            asked = true;
+            await permissionMessage();
+          }
         }
       }
     }
+    if (!mounted) return;
+    setState(() {
+      _subs.clear();
+      _hours.clear();
+    });
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(content: Text(tx('{0} ders eklendi', ['$added']))));
+  }
+
+  Future<void> _removeRow(StudyPlan r) async {
+    await Notifier.cancelPlan(r);
+    store.deleteStudyPlan(r.id);
     if (mounted) setState(() {});
-  }
-
-  // ----- saat değişimi -----
-  Future<void> _setTimes(_Slot sl, {int? start, int? end}) async {
-    final oldKey = sl.key;
-    final oldS = sl.s, oldE = sl.e;
-    var s = start ?? sl.s;
-    var e = end ?? sl.e;
-    if (start != null && end == null) {
-      if (sl.auto) {
-        e = s + 40;
-      } else if (e <= s) {
-        e = s + 40; // elle seçilen bitiş korunur; başlangıçtan önceye düştüyse düzelt
-      }
-    }
-    if (end != null) sl.auto = false;
-    if (e > 23 * 60 + 59) e = 23 * 60 + 59;
-    if (e <= s) return;
-    if (s == oldS && e == oldE) return;
-    sl.sh = s ~/ 60;
-    sl.sm = s % 60;
-    sl.eh = e ~/ 60;
-    sl.em = e % 60;
-    // bu satırdaki dersler yeni saate taşınır
-    for (final r in _rows) {
-      if (!_days.contains(r.day)) continue;
-      if ('${r.sh}:${r.sm}-${r.eh}:${r.em}' != oldKey) continue;
-      store.updateStudyPlan(r, sh: sl.sh, sm: sl.sm, eh: sl.eh, em: sl.em);
-      await Notifier.syncPlan(r);
-    }
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _removeSlot(_Slot sl) async {
-    final mine = [
-      for (final r in _rows)
-        if (_days.contains(r.day) &&
-            '${r.sh}:${r.sm}-${r.eh}:${r.em}' == sl.key)
-          r
-    ];
-    if (mine.isNotEmpty) {
-      final ok = await confirmDialog(
-          context,
-          tx('Bu saat satırı silinsin mi?'),
-          tx('Satırdaki {0} ders programdan kalkar.', ['${mine.length}']),
-          okLabel: tx('Sil'));
-      if (!ok) return;
-      for (final r in mine) {
-        await Notifier.cancelPlan(r);
-        store.deleteStudyPlan(r.id);
-      }
-    }
-    if (mounted) setState(() => _slots.remove(sl));
-  }
-
-  Widget _timeBox(Pal p, int v, ValueChanged<int> on) {
-    final items = <int>{for (var m = 0; m < 24 * 60; m += 15) m, v}.toList()
-      ..sort();
-    return DropdownButton<int>(
-      value: v,
-      isDense: true,
-      menuMaxHeight: 320,
-      underline: const SizedBox.shrink(),
-      items: [
-        for (final m in items)
-          DropdownMenuItem(value: m, child: Text(_hm2(m ~/ 60, m % 60)))
-      ],
-      onChanged: (x) {
-        if (x != null) on(x);
-      },
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          child: Text(t,
+              style: TextStyle(
+                  color: p.soft, fontSize: 12.5, fontWeight: FontWeight.w700)),
+        );
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => AmbScaffold(
-        kind: 'study',
-        backgroundColor: ambBg(p),
-        appBar: AppBar(title: Text(tx('Ders ekle'))),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _addSlot,
-          icon: const Icon(Icons.more_time_rounded),
-          label: Text(tx('Saat ekle')),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 100),
-          children: [
-            Text(tx('Gün seç (birden fazla olabilir)'),
-                style: TextStyle(color: p.soft, fontSize: 12.5)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              children: [
-                for (var d = 1; d <= 7; d++)
-                  FilterChip(
-                    label: Text(wdShort(d)),
-                    selected: _days.contains(d),
-                    onSelected: (v) => setState(() {
-                      if (v) {
-                        _days.add(d);
-                      } else if (_days.length > 1) {
-                        _days.remove(d);
-                      }
-                      _collect();
-                    }),
+      builder: (context, _) {
+        final rows = store.studyPlanOf(_prog);
+        final days = _days.toList()..sort();
+        return AmbScaffold(
+          kind: 'study',
+          backgroundColor: ambBg(p),
+          appBar: AppBar(title: Text(tx('Ders ekle'))),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 40),
+            children: [
+              label(tx('1. Dersler (birden fazla seçilebilir)')),
+              for (final g in _groups())
+                if (g.$2.isNotEmpty || g.$1 == tx('Diğer dersler')) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 2),
+                    child: Text(g.$1, style: TextStyle(color: p.soft, fontSize: 11)),
                   ),
-              ],
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(tx('Eklerken başlangıçta hatırlat')),
-              value: _rem,
-              onChanged: (v) => setState(() => _rem = v),
-            ),
-            Text(
-                tx('Dersin üstüne dokun: o saate ekle. Mavi dersin üstüne dokun: programdan çıkar.'),
-                style: TextStyle(color: p.soft, fontSize: 12)),
-            const SizedBox(height: 8),
-            for (final sl in _slots) _slotCard(p, sl),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _slotCard(Pal p, _Slot sl) {
-    final groups = _groups();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 6, 8, 10),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(Icons.schedule_rounded, size: 18, color: p.soft),
-            const SizedBox(width: 6),
-            _timeBox(p, sl.s, (v) => _setTimes(sl, start: v)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text('–', style: TextStyle(color: p.soft)),
-            ),
-            _timeBox(p, sl.e, (v) => _setTimes(sl, end: v)),
-            const Spacer(),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.delete_outline_rounded, color: p.soft),
-              onPressed: () => _removeSlot(sl),
-            ),
-          ]),
-          for (final g in groups)
-            if (g.$2.isNotEmpty || g.$1 == tx('Diğer dersler')) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 2),
-                child: Text(g.$1,
-                    style: TextStyle(
-                        color: p.soft,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
-              ),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 0,
+                    children: [
+                      for (final n in g.$2)
+                        GestureDetector(
+                          onLongPress: () => _dropSubject(n),
+                          child: FilterChip(
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            showCheckmark: false,
+                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                            label: Text(n, style: const TextStyle(fontSize: 11)),
+                            selected: _subs.contains(n),
+                            selectedColor: _blue.withOpacity(p.dark ? 0.55 : 0.35),
+                            onSelected: (v) =>
+                                setState(() => v ? _subs.add(n) : _subs.remove(n)),
+                          ),
+                        ),
+                      if (g.$1 == tx('Diğer dersler'))
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          avatar: const Icon(Icons.add_rounded, size: 14),
+                          label: Text(tx('Ders ekle'),
+                              style: const TextStyle(fontSize: 11)),
+                          onPressed: _addSubject,
+                        ),
+                    ],
+                  ),
+                ],
+              label(tx('2. Günler')),
               Wrap(
                 spacing: 6,
-                runSpacing: 0,
                 children: [
-                  for (final n in g.$2)
-                    GestureDetector(
-                      onLongPress: () => _dropSubject(n),
-                      child: FilterChip(
-                        showCheckmark: false,
-                        label: Text(n, style: const TextStyle(fontSize: 12.5)),
-                        selected: _on(sl, n),
-                        selectedColor: _blue.withOpacity(p.dark ? 0.55 : 0.35),
-                        onSelected: (_) => _toggle(sl, n),
-                      ),
-                    ),
-                  if (g.$1 == tx('Diğer dersler'))
-                    ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 16),
-                      label: Text(tx('+ Ders ekle'),
-                          style: const TextStyle(fontSize: 12.5)),
-                      onPressed: _addSubject,
+                  for (var d = 1; d <= 7; d++)
+                    FilterChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(wdShort(d)),
+                      selected: _days.contains(d),
+                      onSelected: (v) => setState(() {
+                        if (v) {
+                          _days.add(d);
+                        } else if (_days.length > 1) {
+                          _days.remove(d);
+                        }
+                      }),
                     ),
                 ],
               ),
+              label(tx('3. Saatler (1 saatlik)')),
+              Wrap(
+                spacing: 5,
+                runSpacing: 0,
+                children: [
+                  for (var h = 6; h <= 23; h++)
+                    FilterChip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      showCheckmark: false,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                      label: Text('${_hm2(h, 0)}-${_hm2((h + 1) % 24, 0)}',
+                          style: const TextStyle(fontSize: 11)),
+                      selected: _hours.contains(h),
+                      onSelected: (v) =>
+                          setState(() => v ? _hours.add(h) : _hours.remove(h)),
+                    ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(tx('Başlangıçta hatırlat')),
+                value: _rem,
+                onChanged: (v) => setState(() => _rem = v),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _ready ? _addAll : null,
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(tx('Ekle')),
+                ),
+              ),
+              label(tx('Seçili günlerin programı (kaldırmak için dokun)')),
+              for (final d in days) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 2),
+                  child: Text(wdName(d),
+                      style: TextStyle(
+                          color: p.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+                ),
+                if (!rows.any((r) => r.day == d))
+                  Text(tx('Bu gün için ders yok.'),
+                      style: TextStyle(color: p.soft, fontSize: 12))
+                else
+                  Wrap(spacing: 5, runSpacing: 0, children: [
+                    for (final r in (rows.where((r) => r.day == d).toList()
+                      ..sort((a, b) {
+                        final c = (a.sh * 60 + a.sm).compareTo(b.sh * 60 + b.sm);
+                        return c != 0 ? c : _trKey(a.subj).compareTo(_trKey(b.subj));
+                      })))
+                      InputChip(
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: _blue.withOpacity(p.dark ? 0.5 : 0.3),
+                        label: Text('${_hm2(r.sh, r.sm)} ${r.subj}',
+                            style: const TextStyle(fontSize: 11)),
+                        onPressed: () => _removeRow(r),
+                      ),
+                  ]),
+              ],
             ],
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 }

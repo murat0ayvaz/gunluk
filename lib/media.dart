@@ -1306,3 +1306,108 @@ class EmbeddedPlayer extends StatelessWidget {
     );
   }
 }
+
+/// 1.25.86: Bir şey çalıyorsa (müzik, radyo, podcast, online) tüm sayfaların altında görünen ince çubuk.
+/// Dokununca Medya sayfası açılır; x ile bu çalma için gizlenir (yeni bir şey çalınca geri gelir).
+/// Mini çubuğun yüksekliği (görünmüyorsa 0); sayfaların alt boşluk / klavye hesabı bunu düşer.
+final ValueNotifier<double> miniBarH = ValueNotifier<double>(0);
+
+class MiniPlayerBar extends StatefulWidget {
+  final GlobalKey<NavigatorState> navKey;
+  const MiniPlayerBar({super.key, required this.navKey});
+
+  @override
+  State<MiniPlayerBar> createState() => _MiniPlayerBarState();
+}
+
+class _MiniPlayerBarState extends State<MiniPlayerBar> {
+  String _hiddenFor = ''; // gizlenen çalmanın kimliği
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: media,
+      builder: (context, _) {
+        final id = media.nowId;
+        if (id != null && media.playing && _hiddenFor == id) _hiddenFor = '';
+        final show = id != null &&
+            !media.isNews &&
+            media.nowTitle.isNotEmpty &&
+            _hiddenFor != id;
+        final h = show ? 52 + MediaQuery.of(context).padding.bottom : 0.0;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (miniBarH.value != h) miniBarH.value = h;
+        });
+        if (!show) return const SizedBox.shrink();
+        final p = palOf(context);
+        final song = media.nowSong;
+        final sub = media.isRadio && song.$2.isNotEmpty
+            ? (song.$1.isEmpty ? song.$2 : '${song.$1} - ${song.$2}')
+            : '';
+        return Material(
+          color: p.card,
+          elevation: 8,
+          child: SafeArea(
+            top: false,
+            child: InkWell(
+              onTap: () => widget.navKey.currentState
+                  ?.push(MaterialPageRoute<void>(builder: (_) => const MediaPage())),
+              child: SizedBox(
+                height: 52,
+                child: Row(children: [
+                  const SizedBox(width: 14),
+                  Icon(Icons.music_note_rounded, color: p.accent, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(media.nowTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: p.ink,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                decoration: TextDecoration.none)),
+                        if (sub.isNotEmpty)
+                          Text(sub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: p.soft,
+                                  fontSize: 12,
+                                  decoration: TextDecoration.none)),
+                      ],
+                    ),
+                  ),
+                  media.loading
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5)))
+                      : IconButton(
+                          tooltip: media.playing ? tx('Duraklat') : tx('Çal'),
+                          onPressed: media.toggle,
+                          icon: Icon(media.playing
+                              ? Icons.pause_circle_filled_rounded
+                              : Icons.play_circle_fill_rounded),
+                          iconSize: 34,
+                        ),
+                  IconButton(
+                    tooltip: tx('Gizle'),
+                    onPressed: () => setState(() => _hiddenFor = id!),
+                    icon: Icon(Icons.close_rounded, color: p.soft),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
