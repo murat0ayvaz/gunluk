@@ -435,7 +435,7 @@ class Notifier {
                       '<big><font color="#FFFFFF">$body</font></big>',
                       htmlFormatBigText: true,
                       contentTitle:
-                          '<big><b><font color="#FFFFFF">${tx('Kalan süre')}</font></b></big>',
+                          '<big><big><b><font color="#FF3B30">${tx('Kalan süre')}</font></b></big></big>',
                       htmlFormatContentTitle: true,
                     ),
                   ),

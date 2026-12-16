@@ -10,6 +10,10 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Namaz sayfası yenilendi: Vakitler (gün yayı, sonraki vakte canlı geri sayım), İmsakiye (aylık tablo), Takvim (Hicrî / Miladî) ve Dinî günler. Uyarı süresi tüm vakitler için ortak tek ayar.'),
+      tx('Ders programı: tablo altına program notu; saat penceresinde ders dışı serbest yazı ve ders için konu yazma. Konu tabloda dersin altında küçük görünür.'),
+      tx('Meditasyon: üstte sadece semboller (seçilenler altında sıralanır), daire sayfanın ortasında, süre üstte. Dairenin içinde küçük kelime ve büyük nefes yazısı. 4 tam ekran stil (Göl, Aura, Yağmur, Akış) ve 8 renk.'),
+      tx('Namaz bildirimi başlığı büyük ve kırmızı.'),
       tx('Ders programı: yatayda üst katmanlar tek satıra iner (program menüsü başlıkta, Günlük / Haftalık düğmesi çubukta) ve ekran tam ekran olur.'),
       tx('Programa özel saat aralığı ve gün kapsamı: program menüsü > Saat ve gün ayarı (tüm hafta / hafta içi / hafta sonu).'),
       tx('Namaz uyarısı: "Kalan süre" yazısı büyük ve beyaz. Bir sonraki vakte 1 saat kala "namazı kıldın mı?" bildirimi gelir, 5 dakika geri sayıp kalkar (Vakitler ve uyarılar sayfasından kapatılır).'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' show Random;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1186,6 +1187,53 @@ class StudyPlanPage extends StatefulWidget {
 class _PlanPageState extends State<StudyPlanPage> {
   bool get _ro => widget.viewOnly;
 
+  // 1.25.88: tablo altındaki program notu (program değişince metin yenilenir; yazarken kısa gecikmeyle kaydedilir)
+  final TextEditingController _noteC = TextEditingController();
+  String _noteProg = '\u0000';
+  Timer? _noteT;
+
+  Widget _noteBox(Pal p) {
+    final g = store.studyProg;
+    if (_noteProg != g.id) {
+      _noteProg = g.id;
+      _noteC.text = g.note;
+    }
+    if (_ro) {
+      if (g.note.trim().isEmpty) return const SizedBox.shrink();
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.line)),
+        child: Text(g.note, style: TextStyle(color: p.ink, height: 1.35)),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: TextField(
+        controller: _noteC,
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        minLines: 3,
+        maxLines: 10,
+        decoration: InputDecoration(
+          labelText: tx('Program notu'),
+          hintText: tx('Bu programa not yaz...'),
+          alignLabelWithHint: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        onChanged: (t) {
+          _noteT?.cancel();
+          _noteT = Timer(const Duration(milliseconds: 600),
+              () => store.setStudyProgCfg(g.id, note: t));
+        },
+      ),
+    );
+  }
+
   int _day = DateTime.now().weekday; // gün gün görünümünde açık gün (1 = pazartesi)
   late PageController _pc = PageController(initialPage: _pageOf());
 
@@ -1222,6 +1270,12 @@ class _PlanPageState extends State<StudyPlanPage> {
 
   @override
   void dispose() {
+    // bekleyen not kaydı varsa hemen yaz
+    if (_noteT?.isActive ?? false) {
+      _noteT!.cancel();
+      store.setStudyProgCfg(_noteProg, note: _noteC.text);
+    }
+    _noteC.dispose();
     if (_imm) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
           overlays: SystemUiOverlay.values);
@@ -1561,12 +1615,21 @@ class _PlanPageState extends State<StudyPlanPage> {
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: tone.withOpacity(0.7)),
         ),
-        child: Text(_abbr(r.subj),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            style: TextStyle(
-                fontSize: 11.5, fontWeight: FontWeight.w700, color: p.ink)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_abbr(r.subj),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: TextStyle(
+                  fontSize: 11.5, fontWeight: FontWeight.w700, color: p.ink)),
+          // konu varsa küçük harfle altında
+          if (r.topic.isNotEmpty)
+            Text(r.topic,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 8.5, height: 1.1, color: p.soft)),
+        ]),
       );
       if (_ro) return w;
       return LongPressDraggable<StudyPlan>(
@@ -1669,6 +1732,7 @@ class _PlanPageState extends State<StudyPlanPage> {
                   ? tx('Düzenlemek için Araçlar > Ajanda > Ders programı.')
                   : tx('Saate dokun: ders ekle / çıkar. Dersi basılı tutup başka saate sürükle.'),
               style: TextStyle(color: p.soft, fontSize: 11.5)),
+          _noteBox(p),
         ],
       ),
     );
@@ -1687,10 +1751,13 @@ class _PlanPageState extends State<StudyPlanPage> {
     await Notifier.syncPlan(r);
   }
 
-  /// Hücre penceresi: o saatteki dersler (dokununca çıkar) + isim sıralı ders listesi + Ekle
+  /// Hücre penceresi: o saatteki kayıtlar (konu düzenle / sil) + isim sıralı ders listesi,
+  /// ders dışı serbest yazı, konu ve Ekle
   Future<void> _cellDialog(int d, int h) async {
     final p = palOf(context);
     var sel = '';
+    final free = TextEditingController();
+    final topic = TextEditingController();
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -1704,36 +1771,53 @@ class _PlanPageState extends State<StudyPlanPage> {
           title: Text('${wdName(d)}  ${_hm2(h, 0)}-${_hm2((h + 1) % 24, 0)}'),
           content: SizedBox(
             width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (here.isNotEmpty) ...[
-                  Text(tx('Bu saatte (çıkarmak için dokun)'),
-                      style: TextStyle(color: p.soft, fontSize: 12)),
-                  const SizedBox(height: 4),
-                  Wrap(spacing: 6, children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (here.isNotEmpty) ...[
+                    Text(tx('Bu saatte'),
+                        style: TextStyle(color: p.soft, fontSize: 12)),
                     for (final r in here)
-                      InputChip(
-                        label: Text(r.subj, style: const TextStyle(fontSize: 12)),
-                        backgroundColor:
-                            const Color(0xFF4F8EF7).withOpacity(p.dark ? 0.5 : 0.3),
-                        onPressed: () async {
-                          await Notifier.cancelPlan(r);
-                          store.deleteStudyPlan(r.id);
-                          setS(() {});
-                        },
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(r.subj),
+                        subtitle: r.topic.isEmpty ? null : Text(r.topic),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: tx('Konu yaz'),
+                            icon: const Icon(Icons.edit_note_rounded),
+                            onPressed: () async {
+                              final t = await askText(ctx, tx('Konu'),
+                                  initial: r.topic, label: r.subj);
+                              if (t != null) {
+                                store.updateStudyPlan(r, topic: t);
+                                setS(() {});
+                              }
+                            },
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: tx('Çıkar'),
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            onPressed: () async {
+                              await Notifier.cancelPlan(r);
+                              store.deleteStudyPlan(r.id);
+                              setS(() {});
+                            },
+                          ),
+                        ]),
                       ),
-                  ]),
-                  const Divider(),
-                ],
-                Text(tx('Ders seç'),
-                    style: TextStyle(color: p.soft, fontSize: 12)),
-                Flexible(
-                  child: SizedBox(
-                    height: 260,
+                    const Divider(),
+                  ],
+                  Text(tx('Ders seç'),
+                      style: TextStyle(color: p.soft, fontSize: 12)),
+                  SizedBox(
+                    height: 200,
                     child: ListView(
-                      shrinkWrap: true,
                       children: [
                         for (final n in names)
                           ListTile(
@@ -1747,39 +1831,66 @@ class _PlanPageState extends State<StudyPlanPage> {
                                 size: 20,
                                 color: sel == n ? p.accent : p.soft),
                             title: Text(n, style: const TextStyle(fontSize: 14)),
-                            onTap: () => setS(() => sel = n),
+                            onTap: () => setS(() => sel = sel == n ? '' : n),
                           ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: free,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: tx('Ders dışı bir şey yaz (isteğe bağlı)'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: topic,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: tx('Konu (isteğe bağlı)'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx), child: Text(tx('Kapat'))),
             FilledButton(
-              onPressed: sel.isEmpty
-                  ? null
-                  : () async {
-                      final exists = store
-                          .studyPlanOf(store.studyProg.id)
-                          .any((r) => r.day == d && r.sh == h && r.subj == sel);
-                      if (!exists) {
-                        final n = store.addStudyPlan(
-                            d, sel, h, 0, (h + 1) % 24, 0, false,
-                            prog: store.studyProg.id);
-                        await Notifier.syncPlan(n);
-                      }
-                      setS(() => sel = '');
-                    },
+              onPressed: () async {
+                final items = [
+                  if (sel.isNotEmpty) sel,
+                  if (free.text.trim().isNotEmpty) free.text.trim(),
+                ];
+                if (items.isEmpty) return;
+                for (final n in items) {
+                  final exists = store
+                      .studyPlanOf(store.studyProg.id)
+                      .any((r) => r.day == d && r.sh == h && r.subj == n);
+                  if (!exists) {
+                    final x = store.addStudyPlan(
+                        d, n, h, 0, (h + 1) % 24, 0, false,
+                        prog: store.studyProg.id, topic: topic.text);
+                    await Notifier.syncPlan(x);
+                  }
+                }
+                free.clear();
+                topic.clear();
+                setS(() => sel = '');
+              },
               child: Text(tx('Ekle')),
             ),
           ],
         );
       }),
     );
+    free.dispose();
+    topic.dispose();
   }
 
   // ---------- GÜN GÜN: gün çipleri + günler arası kaydırma ----------
@@ -1859,7 +1970,9 @@ class _PlanPageState extends State<StudyPlanPage> {
               onTap: _ro ? null : () => _open(d),
               title: Text(r.subj,
                   style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
-              subtitle: Text('${_hm2(r.sh, r.sm)}–${_hm2(r.eh, r.em)}',
+              subtitle: Text(
+                  '${_hm2(r.sh, r.sm)}–${_hm2(r.eh, r.em)}'
+                  '${r.topic.isEmpty ? '' : '\n${r.topic}'}',
                   style: TextStyle(color: p.soft)),
               trailing: _ro
                   ? (r.remind

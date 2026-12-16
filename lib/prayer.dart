@@ -53,6 +53,14 @@ class PrayerCtl extends ChangeNotifier {
     return c;
   }
 
+  /// Seçili konumun koordinatları (favori yer ya da telefonun konumu)
+  Future<(double, double)?> coords() async {
+    final sel = store.wxSel;
+    final fav = (sel >= 0 && sel < store.wxFavs.length) ? store.wxFavs[sel] : null;
+    if (fav != null) return (fav.lat, fav.lon);
+    return weather.locate();
+  }
+
   Future<void> ensureDate(DateTime d) async {
     if (!store.prayOn || _isToday(d)) return;
     final k = '${_dayKey(d)}|${_locKeyNow()}';

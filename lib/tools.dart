@@ -21,6 +21,7 @@ import 'online.dart';
 import 'podcast.dart';
 import 'reminders.dart' show dtLabel, permissionMessage;
 import 'theme.dart' show Pal;
+import 'namazpage.dart' show NamazHub;
 import 'strings.dart';
 import 'study.dart' show StudyPlanPage;
 import 'timing.dart';
@@ -3338,7 +3339,7 @@ class _MeditatePageState extends State<MeditatePage>
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
-    const tone = Color(0xFF8E6CEF);
+    final tone = _medCols[_medColorI];
     final c = _medCtl;
     final running = c.running;
     final idle = c.idle;
@@ -3358,7 +3359,7 @@ class _MeditatePageState extends State<MeditatePage>
           final v = running ? _scaleOf(ph, f) : 0.0;
           final timeStr = _clock(unlimited ? elapsedSec : c.left);
 
-          // 1.25.87: seans sürerken yalnız tam ekran dalga, ortada daire (kelime) ve süre
+          // 1.25.88: seans sürerken tam ekran stil + ortada daire; süre ekranın altında
           if (running) {
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -3369,160 +3370,243 @@ class _MeditatePageState extends State<MeditatePage>
                 builder: (_, __) {
                   final (ph2, f2) = _phaseNow();
                   final v2 = _scaleOf(ph2, f2);
-                  return SizedBox.expand(
-                    child: CustomPaint(
-                      painter: _WavePainter(v2, tone, _loopSw.elapsedMilliseconds),
-                      child: Center(child: _core(tone, v2, ph2, true, timeStr, p)),
-                    ),
+                  return Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                            painter: _WavePainter(
+                                _medStyle, v2, tone, _loopSw.elapsedMilliseconds)),
+                      ),
+                      Center(child: _core(tone, v2, ph2, true)),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 28,
+                        child: Center(
+                          child: Text(timeStr,
+                              style: const TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w300,
+                                  color: Colors.white70,
+                                  fontFeatures: [FontFeature.tabularFigures()])),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
             );
           }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                // süre tek yerde: sayı girişi + − / + (1 dk). 0 = süresiz (ileri sayar).
-                if (idle)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton.filledTonal(
-                        onPressed: _medMin > 0 ? () => _setDur(_medMin - 1) : null,
-                        icon: const Icon(Icons.remove_rounded),
-                      ),
-                      SizedBox(
-                        width: 88,
-                        child: TextField(
-                          controller: _durCtl,
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(3),
-                          ],
-                          style: const TextStyle(
-                              fontSize: 24, fontWeight: FontWeight.w700),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            suffixText: tx('dk'),
-                            helperText: _medMin == 0 ? tx('Süresiz') : null,
-                            border: const UnderlineInputBorder(),
+          // seçili olanlar (üst sembollerin altında sıralanır)
+          final sel = <String>[
+            '${tx('Nefes')}: ${_pat.name}',
+            if (store.medSound) tx('Ses'),
+            if (store.medVibe) tx('Titreşim'),
+            if (_freq.sel.isNotEmpty) _freq.label(_freq.sel),
+            if (_medHasSound) tx('Müzik'),
+          ];
+          Widget sym(IconData ic, bool on, VoidCallback f, String tip) => IconButton(
+                tooltip: tip,
+                onPressed: f,
+                iconSize: 26,
+                style: IconButton.styleFrom(
+                    backgroundColor: on ? tone.withOpacity(0.22) : null),
+                icon: Icon(ic, color: on ? tone : p.soft),
+              );
+          return LayoutBuilder(
+            builder: (context, cs) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: cs.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Column(
+                      children: [
+                        // üst: zaman / süre
+                        if (idle)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconButton.filledTonal(
+                                onPressed: _medMin > 0 ? () => _setDur(_medMin - 1) : null,
+                                icon: const Icon(Icons.remove_rounded),
+                              ),
+                              SizedBox(
+                                width: 96,
+                                child: TextField(
+                                  controller: _durCtl,
+                                  textAlign: TextAlign.center,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(3),
+                                  ],
+                                  style: const TextStyle(
+                                      fontSize: 30, fontWeight: FontWeight.w300),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    suffixText: tx('dk'),
+                                    helperText: _medMin == 0 ? tx('Süresiz') : null,
+                                    border: InputBorder.none,
+                                  ),
+                                  onChanged: (t) {
+                                    final n = int.tryParse(t);
+                                    if (n != null) _setDur(n, fromField: true);
+                                  },
+                                ),
+                              ),
+                              IconButton.filledTonal(
+                                onPressed: _medMin < 600 ? () => _setDur(_medMin + 1) : null,
+                                icon: const Icon(Icons.add_rounded),
+                              ),
+                            ],
+                          )
+                        else
+                          Text(timeStr,
+                              style: TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w300,
+                                  color: p.ink,
+                                  fontFeatures: const [FontFeature.tabularFigures()])),
+                        const SizedBox(height: 6),
+                        // yalnız semboller; seçili olan renklenir
+                        ListenableBuilder(
+                          listenable: _freq,
+                          builder: (context, _) => Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              sym(Icons.air_rounded, true, _patMenu, tx('Nefes')),
+                              sym(Icons.volume_up_rounded, store.medSound,
+                                  () => store.setMedSound(!store.medSound), tx('Ses')),
+                              sym(Icons.vibration_rounded, store.medVibe,
+                                  () => store.setMedVibe(!store.medVibe), tx('Titreşim')),
+                              sym(Icons.graphic_eq_rounded, _freq.sel.isNotEmpty,
+                                  _freqMenu, tx('Hz')),
+                              sym(Icons.music_note_rounded, _medHasSound, _soundMenu,
+                                  tx('Müzik')),
+                            ],
                           ),
-                          onChanged: (t) {
-                            final n = int.tryParse(t);
-                            if (n != null) _setDur(n, fromField: true);
-                          },
                         ),
-                      ),
-                      IconButton.filledTonal(
-                        onPressed: _medMin < 600 ? () => _setDur(_medMin + 1) : null,
-                        icon: const Icon(Icons.add_rounded),
-                      ),
-                    ],
+                        // seçilenler hemen altında sıralanır
+                        ListenableBuilder(
+                          listenable: _freq,
+                          builder: (context, _) => Wrap(
+                            spacing: 12,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              for (final s in [
+                                '${tx('Nefes')}: ${_pat.name}',
+                                if (store.medSound) tx('Ses'),
+                                if (store.medVibe) tx('Titreşim'),
+                                if (_freq.sel.isNotEmpty) _freq.label(_freq.sel),
+                                if (_medHasSound) tx('Müzik'),
+                              ])
+                                Text(s, style: TextStyle(fontSize: 12.5, color: p.soft)),
+                            ],
+                          ),
+                        ),
+                        if (_medHasSound) ...[
+                          const SizedBox(height: 8),
+                          _playerCard(p, tone),
+                        ],
+                        // daire sayfanın ortasında: dokun = başlat / durdur, uzun bas = sıfırla
+                        Expanded(
+                          child: Center(
+                            child: ListenableBuilder(
+                              listenable: _freq,
+                              builder: (context, _) => GestureDetector(
+                                onTap: _start,
+                                onLongPress: _resetHold,
+                                child: _core(tone, 0, 0, false),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!idle)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(tx('Dokun: devam · Uzun bas: sıfırla'),
+                                style: TextStyle(fontSize: 12, color: p.soft)),
+                          ),
+                        // stil ve renk (daireye basınca tam ekranda uygulanır)
+                        Wrap(
+                          spacing: 6,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (var i = 0; i < _medStyles.length; i++)
+                              ChoiceChip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(tx(_medStyles[i]),
+                                    style: const TextStyle(fontSize: 12)),
+                                selected: _medStyle == i,
+                                onSelected: (_) {
+                                  store.setProf('medStyle', '$i');
+                                  setState(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 0; i < _medCols.length; i++)
+                              GestureDetector(
+                                onTap: () {
+                                  store.setProf('medColor', '$i');
+                                  setState(() {});
+                                },
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  decoration: BoxDecoration(
+                                    color: _medCols[i],
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: _medColorI == i ? p.ink : Colors.transparent,
+                                        width: 2.5),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (canLog)
+                          _bigBtn(tx('Kayda ekle'), Icons.bookmark_add_outlined, _logNow,
+                              filled: false),
+                        if (_elapsedMin >= 0.5) ...[
+                          const SizedBox(height: 10),
+                          _bigBtn(tx('Rutine kaydet'), Icons.add_task_rounded, _save),
+                        ],
+                        const SizedBox(height: 8),
+                        _medHistory(p, tone),
+                      ],
+                    ),
                   ),
-                const SizedBox(height: 10),
-                // 1.25.87: yuvarlağın üstünde tek satır: nefes · ses · titreşim · frekans · müzik
-                Wrap(
-                  spacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.air_rounded, size: 18),
-                      label: Text(_pat.name),
-                      onPressed: _patMenu,
-                    ),
-                    FilterChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.volume_up_rounded, size: 18),
-                      label: Text(tx('Ses')),
-                      selected: store.medSound,
-                      onSelected: store.setMedSound,
-                    ),
-                    FilterChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.vibration_rounded, size: 18),
-                      label: Text(tx('Titreşim')),
-                      selected: store.medVibe,
-                      onSelected: store.setMedVibe,
-                    ),
-                    ListenableBuilder(
-                      listenable: _freq,
-                      builder: (context, _) => FilterChip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: const Icon(Icons.graphic_eq_rounded, size: 18),
-                        label: Text(
-                            _freq.sel.isEmpty ? tx('Hz') : _freq.label(_freq.sel),
-                            overflow: TextOverflow.ellipsis),
-                        selected: _freq.sel.isNotEmpty,
-                        onSelected: (_) => _freqMenu(),
-                      ),
-                    ),
-                    ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.music_note_rounded, size: 18),
-                      label: Text(tx('Müzik')),
-                      onPressed: _soundMenu,
-                    ),
-                  ],
                 ),
-                if (_medHasSound) ...[
-                  const SizedBox(height: 10),
-                  _playerCard(p, tone),
-                ],
-                // yuvarlak sayfanın ortasında: dokun = başlat / durdur, uzun bas = sıfırla
-                ListenableBuilder(
-                  listenable: _freq,
-                  builder: (context, _) => GestureDetector(
-                    onTap: _start,
-                    onLongPress: _resetHold,
-                    child: SizedBox(
-                      height: 340,
-                      child: Center(child: _core(tone, 0, 0, false, timeStr, p)),
-                    ),
-                  ),
-                ),
-                if (_freq.sel.isNotEmpty && _freqPurpose(_freq.sel).isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _freqInfoDialog(
-                          context, _freq.sel, _freq.label(_freq.sel)),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Text('${_freq.label(_freq.sel)}: ${_freqPurpose(_freq.sel)}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12.5, color: p.soft)),
-                      ),
-                    ),
-                  ),
-                // yuvarlağın altı: kayda ekle · rutine kaydet · kayıtlar
-                if (!idle)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(tx('Dokun: devam · Uzun bas: sıfırla'),
-                        style: TextStyle(fontSize: 12, color: p.soft)),
-                  ),
-                if (canLog)
-                  _bigBtn(tx('Kayda ekle'), Icons.bookmark_add_outlined, _logNow,
-                      filled: false),
-                if (_elapsedMin >= 0.5) ...[
-                  const SizedBox(height: 10),
-                  _bigBtn(tx('Rutine kaydet'), Icons.add_task_rounded, _save),
-                ],
-                const SizedBox(height: 18),
-                _medHistory(p, tone),
-              ],
+              ),
             ),
           );
         },
       ),
     );
   }
+
+  static const _medStyles = ['Göl', 'Aura', 'Yağmur', 'Akış'];
+  static const _medCols = <Color>[
+    Color(0xFF8E6CEF), // mor
+    Color(0xFF4F8EF7), // mavi
+    Color(0xFF26A69A), // turkuaz
+    Color(0xFF43A047), // yeşil
+    Color(0xFFFFB300), // altın
+    Color(0xFFFB8C00), // turuncu
+    Color(0xFFEC407A), // pembe
+    Color(0xFFEF5350), // kırmızı
+  ];
+  int get _medStyle => (int.tryParse(store.pStr('medStyle', '0')) ?? 0) % _medStyles.length;
+  int get _medColorI => (int.tryParse(store.pStr('medColor', '0')) ?? 0) % _medCols.length;
 
   /// Uzun basış: seansı sıfırlar
   void _resetHold() {
@@ -3560,56 +3644,39 @@ class _MeditatePageState extends State<MeditatePage>
     return tx('Huzur');
   }
 
-  /// Ortadaki daire: boşta "Başlat / Devam"; seansta frekansın kelimesi (yoksa nefes aşaması)
-  Widget _core(Color tone, double v, int ph, bool running, String timeStr, Pal p) {
+  /// Ortadaki daire: boşta "Başlat / Devam"; seansta üstte küçük kelime (frekansa göre: Şifa, Huzur...),
+  /// altında büyük nefes aşaması (Nefes al / Tut / Nefes ver)
+  Widget _core(Color tone, double v, int ph, bool running) {
     final size = 150 + 70 * v;
     final phase = ph == 0 ? tx('Nefes al') : (ph == 2 ? tx('Nefes ver') : tx('Tut'));
-    final hasF = _freq.sel.isNotEmpty;
-    final main = !running
-        ? (_medCtl.idle ? tx('Başlat') : tx('Devam'))
-        : (hasF ? _wordOf(_freq.sel) : phase);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [
-              tone.withOpacity(0.85),
-              const Color(0xFF5C6BC0).withOpacity(0.45),
-            ]),
-            boxShadow: [
-              BoxShadow(
-                  color: tone.withOpacity(0.25 + 0.30 * v),
-                  blurRadius: 20 + 30 * v),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(main,
-                  style: TextStyle(
-                      fontSize: running && hasF ? 20 : 20,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: running && hasF ? 5 : 1,
-                      color: Colors.white)),
-              if (running && hasF)
-                Text(phase,
-                    style: const TextStyle(fontSize: 12, color: Colors.white70)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(timeStr,
-            style: TextStyle(
-                fontSize: 44,
-                fontWeight: FontWeight.w300,
-                color: p.ink,
-                fontFeatures: const [FontFeature.tabularFigures()])),
-      ],
+    final word = _freq.sel.isNotEmpty ? _wordOf(_freq.sel) : '';
+    final main = !running ? (_medCtl.idle ? tx('Başlat') : tx('Devam')) : phase;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: [
+          tone.withOpacity(0.9),
+          tone.withOpacity(0.45),
+        ]),
+        boxShadow: [
+          BoxShadow(color: tone.withOpacity(0.25 + 0.30 * v), blurRadius: 20 + 30 * v),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (word.isNotEmpty)
+            Text(word,
+                style: const TextStyle(
+                    fontSize: 12, letterSpacing: 4, color: Colors.white70)),
+          Text(main,
+              style: const TextStyle(
+                  fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+        ],
+      ),
     );
   }
 
@@ -3817,192 +3884,112 @@ class _KazaPageState extends State<KazaPage> {
 // ---------------------------------------------------------------
 // Namaz: bugünün vakitleri ve her vakit için uyarı (aç/kapa + kaç dk önce)
 // ---------------------------------------------------------------
-class NamazPage extends StatefulWidget {
+class NamazPage extends StatelessWidget {
   const NamazPage({super.key});
 
   @override
-  State<NamazPage> createState() => _NamazPageState();
+  Widget build(BuildContext context) => const NamazHub();
 }
 
-class _NamazPageState extends State<NamazPage> {
-
-  @override
-  void initState() {
-    super.initState();
-    prayer.ensure();
-  }
-
-  Future<void> _change(int i, int v, {bool ask = false}) async {
-    store.setPrayAlert(i, v);
-    if (ask && v >= 0) {
-      final msg = await permissionMessage();
-      if (msg != null && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(msg)));
-      }
-    }
-    await Notifier.syncPrayer(prayer.times);
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = palOf(context);
-    return _page(
-      context,
-      tx('Namaz vakitleri'),
-      ListenableBuilder(
-        listenable: Listenable.merge([prayer, store]),
-        builder: (context, _) {
-          final t = prayer.times;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              Text(
-                  tx('Her vakit için uyarıyı aç/kapat; − / + ile kaç dakika önce çalacağını istediğin kadar ayarla. Vakitler Aladhan (Diyanet yöntemi) ile hesaplanır.'),
-                  style: TextStyle(color: p.soft, height: 1.4)),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tx('Vakit çıkmadan 1 saat önce "kıldın mı?" sor')),
-                subtitle: Text(tx('Bildirim 5 dakika geri sayar ve kalkar.')),
-                value: store.pStr('prayAsk', '1') == '1',
-                onChanged: (v) async {
-                  store.setProf('prayAsk', v ? '1' : '0');
-                  await Notifier.syncPrayer(prayer.times);
-                },
-              ),
-              const SizedBox(height: 6),
-              if (t == null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Center(
-                    child: prayer.loading
-                        ? const CircularProgressIndicator()
-                        : TextButton.icon(
-                            onPressed: () => prayer.ensure(force: true),
-                            icon: const Icon(Icons.refresh_rounded),
-                            label: Text(tx(
-                                'Namaz vakitleri alınamadı. Dokun, yeniden dene.'))),
-                  ),
-                ),
-              if (t != null)
-                for (var i = 0; i < 6; i++)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-                    decoration: BoxDecoration(
-                      color: p.card,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(tx(prayerNames[i]),
-                                  style: TextStyle(
-                                      color: p.ink,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16)),
-                              Text(t[i],
-                                  style: TextStyle(color: p.soft, fontSize: 14)),
-                            ],
-                          ),
-                        ),
-                        if (store.prayAlert[i] >= 0) ...[
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: store.prayAlert[i] <= 0
-                                ? null
-                                : () => _change(i, store.prayAlert[i] - 1),
-                            icon: const Icon(Icons.remove_circle_outline),
-                          ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () async {
-                              final v = await askNumber(context,
-                                  title: tx('Kaç dakika önce?'),
-                                  unit: tx('dk'),
-                                  initial: store.prayAlert[i].toDouble());
-                              if (v == null || v < 0) return;
-                              _change(i, v.round().clamp(0, 720));
-                            },
-                            child: SizedBox(
-                              width: 70,
-                              child: Text(
-                                  store.prayAlert[i] == 0
-                                      ? tx('Vaktinde')
-                                      : tx('{0} dk önce', [store.prayAlert[i]]),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      color: p.ink,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13)),
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: store.prayAlert[i] >= 720
-                                ? null
-                                : () => _change(i, store.prayAlert[i] + 1),
-                            icon: const Icon(Icons.add_circle_outline),
-                          ),
-                        ],
-                        Switch(
-                          value: store.prayAlert[i] >= 0,
-                          onChanged: (on) => _change(i, on ? 5 : -1, ask: true),
-                        ),
-                      ],
-                    ),
-                  ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// 1.25.87: Meditasyon: ekranın ortasından yayılan, nefesle büyüyüp küçülen tam ekran dalga
+/// 1.25.88: Meditasyon tam ekran stilleri: 0 Göl (taş dalgası), 1 Aura, 2 Yağmur, 3 Akış.
+/// Hepsi aynı zaman kaynağından (döngü kronometresi) ve seçili renkten çizilir.
 class _WavePainter extends CustomPainter {
+  final int style;
   final double v; // 0..1 nefes büyüklüğü
   final Color tone;
-  final int ms; // döngü kronometresi (halkaların akışı için)
-  _WavePainter(this.v, this.tone, this.ms);
+  final int ms;
+  _WavePainter(this.style, this.v, this.tone, this.ms);
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height / 2);
     final maxR = math.sqrt(size.width * size.width + size.height * size.height) / 2;
-    final base = 110.0;
-    final r = base + (maxR - base) * (0.25 + 0.75 * v);
-    // dolgu: merkezden dışa solan renk
+    // tam ekran arka plan: seçili renge çalan koyu zemin
+    canvas.drawRect(Offset.zero & size,
+        Paint()..color = Color.alphaBlend(tone.withOpacity(0.22), const Color(0xFF0A0E1A)));
+    const base = 80.0;
+    switch (style) {
+      case 1: // Aura: merkezden nefesle büyüyüp küçülen yumuşak ışık katmanları
+        for (var i = 5; i >= 1; i--) {
+          final r = base + (maxR - base) * (0.15 + 0.85 * v) * (i / 5);
+          canvas.drawCircle(
+              c,
+              r,
+              Paint()
+                ..shader = RadialGradient(colors: [
+                  tone.withOpacity(0.0),
+                  tone.withOpacity(0.10 + 0.04 * (6 - i)),
+                ], stops: const [0.45, 1.0])
+                    .createShader(Rect.fromCircle(center: c, radius: r)));
+        }
+      case 2: // Yağmur: rastgele noktalara düşen damlalar, her biri küçük halkalar
+        for (var k = 0; k < 14; k++) {
+          final period = 2600 + k * 211;
+          final shifted = ms + k * 397;
+          final idx = shifted ~/ period;
+          final t = (shifted % period) / period;
+          final h = ((idx * 73856093) ^ (k * 19349663)) & 0xFFFF;
+          final x = (h % 1000) / 1000 * size.width;
+          final y = ((h ~/ 7) % 1000) / 1000 * size.height;
+          for (var q = 0; q < 2; q++) {
+            final tt = (t - q * 0.18);
+            if (tt <= 0) continue;
+            canvas.drawCircle(
+                Offset(x, y),
+                tt * 150,
+                Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 1.8
+                  ..color = tone.withOpacity(0.5 * (1 - tt)));
+          }
+        }
+      case 3: // Akış: ekranda yavaşça kayan renk lekeleri (aurora)
+        for (var i = 0; i < 3; i++) {
+          final a = ms / 5000.0 + i * 2.1;
+          final o = Offset(size.width * (0.5 + 0.38 * math.sin(a)),
+              size.height * (0.5 + 0.38 * math.cos(a * 0.8 + i)));
+          final hsl = HSLColor.fromColor(tone);
+          final col = hsl.withHue((hsl.hue + (i - 1) * 40) % 360).toColor();
+          final r = math.max(size.width, size.height) * (0.45 + 0.15 * v);
+          canvas.drawCircle(
+              o,
+              r,
+              Paint()
+                ..shader = RadialGradient(colors: [
+                  col.withOpacity(0.45),
+                  col.withOpacity(0.0),
+                ]).createShader(Rect.fromCircle(center: o, radius: r)));
+        }
+      default: // Göl: göle atılan taşın halkaları, merkezden dışa yayılır
+        const period = 4200;
+        for (var i = 0; i < 6; i++) {
+          final t = ((ms + i * (period ~/ 6)) % period) / period;
+          final r = base * 0.8 + (maxR - base * 0.8) * t;
+          final a = math.pow(1 - t, 1.6).toDouble();
+          canvas.drawCircle(
+              c,
+              r,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 3.0 * (1 - t) + 1
+                ..color = tone.withOpacity(0.55 * a));
+          // ince ikinci halka (suyun yankısı)
+          canvas.drawCircle(
+              c,
+              r * 0.93,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1
+                ..color = tone.withOpacity(0.25 * a));
+        }
+    }
+    // her stilde merkezde nefes parıltısı
     canvas.drawCircle(
         c,
-        r,
+        base + 60 * v,
         Paint()
-          ..shader = RadialGradient(colors: [
-            tone.withOpacity(0.55),
-            tone.withOpacity(0.18),
-            tone.withOpacity(0.0),
-          ], stops: const [0.0, 0.55, 1.0])
-              .createShader(Rect.fromCircle(center: c, radius: r)));
-    // halkalar: dışa doğru yavaşça akar
-    final t = (ms % 6000) / 6000.0;
-    for (var i = 0; i < 5; i++) {
-      final f = ((i / 5.0) + t) % 1.0;
-      final rr = base + (r - base) * f;
-      canvas.drawCircle(
-          c,
-          rr,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = tone.withOpacity(0.35 * (1 - f)));
-    }
+          ..shader = RadialGradient(colors: [tone.withOpacity(0.35), tone.withOpacity(0.0)])
+              .createShader(Rect.fromCircle(center: c, radius: base + 60 * v)));
   }
 
   @override

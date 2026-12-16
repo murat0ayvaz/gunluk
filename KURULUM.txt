@@ -1,4 +1,4 @@
-DAILY ROUTINE v1.25.88
+DAILY ROUTINE v1.25.89
 
 GitHub'da DEĞİŞİKLİK: .github/workflows/build.yml AYNI (değişmedi). Ama widget_src klasörü (apply.py, GwWidgets.kt, gwl_media.xml)
 değişti: zipteki TÜM klasörleri (widget_src DAHİL) tek commit ile yükle.

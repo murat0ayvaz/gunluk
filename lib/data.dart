@@ -430,9 +430,10 @@ class StudyPlan {
   bool remind;
   int nid;
   String prog; // 1.25.85: hangi programa ait ('' = ilk / ana program)
+  String topic; // 1.25.88: dersin konusu (isteğe bağlı)
   StudyPlan(this.id, this.day, this.subj, this.sh, this.sm, this.eh, this.em,
       this.remind, this.nid,
-      [this.prog = '']);
+      [this.prog = '', this.topic = '']);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -445,6 +446,7 @@ class StudyPlan {
         'r': remind,
         'n': nid,
         'p': prog,
+        't': topic,
       };
 
   factory StudyPlan.fromJson(Map<String, dynamic> j) => StudyPlan(
@@ -457,7 +459,8 @@ class StudyPlan {
       (j['em'] as num?)?.toInt() ?? 0,
       j['r'] == true,
       (j['n'] as num?)?.toInt() ?? 0,
-      (j['p'] ?? '').toString());
+      (j['p'] ?? '').toString(),
+      (j['t'] ?? '').toString());
 }
 
 /// 1.25.85: Haftalık çalışma programı (birden fazla program tutulabilir: "Okul dönemi", "Yaz tatili"...)
@@ -467,7 +470,9 @@ class StudyProg {
   int h0; // 1.25.87: tablonun ilk saat satırı (başlangıç saati)
   int h1; // son saat satırının başlangıcı (23 = 23:00-24:00)
   int dm; // gün kapsamı: 0 tüm hafta, 1 hafta içi, 2 hafta sonu
-  StudyProg(this.id, this.name, {this.h0 = 6, this.h1 = 23, this.dm = 0});
+  String note; // 1.25.88: tablo altındaki serbest not
+  StudyProg(this.id, this.name,
+      {this.h0 = 6, this.h1 = 23, this.dm = 0, this.note = ''});
 
   /// Programın günleri (1 = pazartesi ... 7 = pazar)
   List<int> get days => dm == 1
@@ -475,13 +480,14 @@ class StudyProg {
       : (dm == 2 ? [6, 7] : [1, 2, 3, 4, 5, 6, 7]);
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'n': name, 'h0': h0, 'h1': h1, 'dm': dm};
+      {'id': id, 'n': name, 'h0': h0, 'h1': h1, 'dm': dm, 'nt': note};
 
   factory StudyProg.fromJson(Map<String, dynamic> j) => StudyProg(
       (j['id'] ?? '').toString(), (j['n'] ?? '').toString(),
       h0: (j['h0'] as num?)?.toInt() ?? 6,
       h1: (j['h1'] as num?)?.toInt() ?? 23,
-      dm: (j['dm'] as num?)?.toInt() ?? 0);
+      dm: (j['dm'] as num?)?.toInt() ?? 0,
+      note: (j['nt'] ?? '').toString());
 }
 
 /// Kullanıcının eklediği konu başlığı
@@ -1555,9 +1561,9 @@ class AppStore extends ChangeNotifier {
 
   StudyPlan addStudyPlan(
       int day, String subj, int sh, int sm, int eh, int em, bool remind,
-      {String? prog}) {
+      {String? prog, String topic = ''}) {
     final p = StudyPlan(newId(), day, subj.trim(), sh, sm, eh, em, remind,
-        remind ? newNid() : 0, prog ?? studyProgSel);
+        remind ? newNid() : 0, prog ?? studyProgSel, topic.trim());
     studyPlan.add(p);
     _commit();
     return p;
@@ -1584,9 +1590,10 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Programın saat aralığı ve gün kapsamı
-  void setStudyProgCfg(String id, {int? h0, int? h1, int? dm}) {
+  void setStudyProgCfg(String id, {int? h0, int? h1, int? dm, String? note}) {
     for (final g in studyProgs) {
       if (g.id != id) continue;
+      if (note != null) g.note = note;
       if (h0 != null) g.h0 = h0;
       if (h1 != null) g.h1 = h1;
       if (dm != null) g.dm = dm;
@@ -1622,7 +1629,9 @@ class AppStore extends ChangeNotifier {
       int? sm,
       int? eh,
       int? em,
-      bool? remind}) {
+      bool? remind,
+      String? topic}) {
+    if (topic != null) p.topic = topic.trim();
     if (day != null) p.day = day;
     if (subj != null) p.subj = subj.trim();
     if (sh != null) p.sh = sh;
