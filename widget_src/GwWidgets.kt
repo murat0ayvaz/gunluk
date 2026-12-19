@@ -383,11 +383,17 @@ open class GwWx : AppWidgetProvider() {
                 val sp = app.getSharedPreferences("gunluk_widget", Context.MODE_PRIVATE)
                 val raw = sp.getString("data", "") ?: ""
                 val nowMs = System.currentTimeMillis()
-                if (raw.indexOf("\"wxa_t\"") < 0 || nowMs - sp.getLong("wx_bg_at", 0L) < 20 * 60 * 1000L) {
+                if (raw.indexOf("\"wxa_t\"") < 0) {
+                    sp.edit().putString("wx_bg_res", "atlandı: widgette hava verisi yok, uygulamayı bir kez aç").apply()
                     fin()
                     return
                 }
-                sp.edit().putLong("wx_bg_at", nowMs).apply()
+                if (nowMs - sp.getLong("wx_bg_at", 0L) < 8 * 60 * 1000L) {
+                    fin()
+                    return
+                }
+                // 1.25.90: deneme zamanı ve sonucu kaydedilir (bitmeden kalırsa "yarım kaldı" görünür)
+                sp.edit().putLong("wx_bg_at", nowMs).putString("wx_bg_res", "yarım kaldı (zaman aşımı?)").apply()
                 val loader = io.flutter.FlutterInjector.instance().flutterLoader()
                 loader.startInitialization(app)
                 loader.ensureInitializationComplete(app, null)
@@ -417,6 +423,10 @@ open class GwWx : AppWidgetProvider() {
                             }
                             result.success(true)
                         } else if (call.method == "done") {
+                            try {
+                                sp.edit().putString("wx_bg_res", call.argument<String>("res") ?: "ok").apply()
+                            } catch (x: Exception) {
+                            }
                             result.success(true)
                             handler.post { fin() }
                         } else {
@@ -443,7 +453,9 @@ open class GwWx : AppWidgetProvider() {
                 c.set(Calendar.SECOND, 0)
                 c.set(Calendar.MILLISECOND, 0)
                 // yarım saatte bir uyanır (saat başı ve :30); her uyanışta hava da yenilenir
-                if (m0 < 30) c.set(Calendar.MINUTE, 30) else c.add(Calendar.HOUR_OF_DAY, 1)
+                // 1.25.91: 30 dk yerine 10 dk: bir sonraki 10'luk dakikaya (:00 :10 :20 :30 :40 :50) kurulur
+                c.set(Calendar.MINUTE, (m0 / 10) * 10)
+                c.add(Calendar.MINUTE, 10)
                 var at = c.timeInMillis
                 val pa = d.optJSONArray("prl")
                 if (pa != null) {
@@ -464,6 +476,36 @@ open class GwWx : AppWidgetProvider() {
                     am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
                 } catch (e: SecurityException) {
                     am.set(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                }
+                // 1.25.93: sıradaki namaz vaktine ÖZEL ayrı alarm (kod 903). Geri sayım saati vakitte 0'a inince
+                // widget yenilenmezse "-08:40 dk kaldı" gibi negatif görünür; bu alarm tam vakitte (+2 sn) yeniler.
+                try {
+                    var nextP = Long.MAX_VALUE
+                    val pl = d.optJSONArray("prl")
+                    if (pl != null) {
+                        for (k in 0 until pl.length()) {
+                            val ms = pl.optJSONArray(k)?.optLong(0) ?: continue
+                            if (ms > now + 1000L && ms < nextP) nextP = ms
+                        }
+                    }
+                    if (nextP != Long.MAX_VALUE) {
+                        val pp = PendingIntent.getBroadcast(ctx, 903, ii,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                        try {
+                            am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, nextP + 2000L, pp)
+                        } catch (e: SecurityException) {
+                            am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, nextP + 2000L, pp)
+                        }
+                    }
+                } catch (e: Exception) {
+                }
+                // 1.25.90: YEDEK alarm (farklı kod): asıl zincir koparsa 20 dk sonra aynı işi tetikler.
+                // Zincir sağlamsa her tikte yeniden kurulduğu için hiç çalışmaz.
+                try {
+                    val pb = PendingIntent.getBroadcast(ctx, 902, ii,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at + 20 * 60 * 1000L, pb)
+                } catch (e: Exception) {
                 }
             } catch (e: Exception) {
             }
