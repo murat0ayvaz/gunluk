@@ -2,6 +2,7 @@ import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'data.dart';
+import 'prayer.dart';
 import 'weather.dart';
 import 'widget.dart';
 
@@ -16,15 +17,30 @@ Future<void> wxBg() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   const ch = MethodChannel('gunluk/widget');
+  // 1.25.90: sonuç (ok / hata metni) Android tarafına iletilir; ayarlarda "son arka plan yenileme" olarak gösterilir.
+  var res = 'ok';
   try {
     store.bgMode = true;
     await store.init().timeout(const Duration(seconds: 8));
     await weather.refreshQuiet();
+    // 1.25.91: arka plan motorunda namaz vakitleri yüklü değildi; gece/gündüz hesabı 06-20 yedeğine düşüp kışın
+    // akşam 17'de bile "gündüz" gösteriyordu. Bugünün kayıtlı vakitleri (ağsız) okunur.
+    // Kayıt dünden kalsa bile vakitler günde ~1 dk kayar; 06-20 yedeğinden çok daha doğrudur.
+    try {
+      final c = store.prayCache;
+      if (c['t'] is List && (c['t'] as List).length == 6 && prayer.times == null) {
+        prayer.times = [for (final x in c['t'] as List) '$x'];
+      }
+    } catch (_) {}
     if (weather.data != null && weather.updatedAt != null) {
       await ch.invokeMethod('wxmerge', {'json': widgetSvc.buildJson()});
+    } else {
+      res = 'veri yok (konum/ağ?)';
     }
-  } catch (_) {}
+  } catch (e) {
+    res = 'hata: ${e.toString().split('\n').first}';
+  }
   try {
-    await ch.invokeMethod('done');
+    await ch.invokeMethod('done', {'res': res});
   } catch (_) {}
 }

@@ -499,6 +499,33 @@ class WidgetSvc {
     }
   }
 
+  /// 1.25.90: arka plan hava yenilemesinin son durumu (metin); eski sürümde boş
+  Future<String> bgInfo() async {
+    try {
+      final m = await _ch.invokeMapMethod<String, dynamic>('status');
+      if (m == null) return '';
+      final at = ((m['bgAt'] ?? 0) as num).toInt();
+      final res = (m['bgRes'] ?? '') as String;
+      final exact = m['exact'] != false;
+      final b = StringBuffer();
+      if (at == 0) {
+        b.write(res.isEmpty ? tx('Arka plan hava yenilemesi henüz hiç çalışmadı.') : res);
+      } else {
+        final d = DateTime.fromMillisecondsSinceEpoch(at);
+        final ago = DateTime.now().difference(d).inMinutes;
+        final hh = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+        b.write(tx('Son arka plan yenileme: {0} ({1} dk önce) – {2}', [hh, '$ago', res]));
+      }
+      if (!exact) {
+        b.write('\n');
+        b.write(tx('Kesin alarm izni kapalı: Ayarlar > Uygulamalar > Günlük > "Alarmlar ve hatırlatıcılar" açılmalı.'));
+      }
+      return b.toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// Ana ekrana widget eklemeyi ister (telefon onay penceresi gösterir); desteklenmiyorsa false
   Future<bool> pin([String kind = 'all']) async {
     try {
@@ -641,6 +668,7 @@ class WidgetSetupTile extends StatefulWidget {
 
 class _WidgetSetupTileState extends State<WidgetSetupTile> {
   String _st = '';
+  String _bg = ''; // 1.25.90: arka plan yenileme durumu
 
   @override
   void initState() {
@@ -650,8 +678,10 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
 
   Future<void> _load() async {
     final r = await widgetSvc.status();
+    final bg = await widgetSvc.bgInfo();
     if (!mounted) return;
     setState(() {
+      _bg = bg;
       _st = r == null
           ? tx('Bu sürümde araç desteği yok (eski sürüm kurulu olabilir).')
           : r.$1 == 0
@@ -691,7 +721,7 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.widgets_outlined),
           title: Text(tx('Ana ekran araçları (widget)')),
-          subtitle: Text(_st),
+          subtitle: Text(_bg.isEmpty ? _st : '$_st\n$_bg'),
         ),
         Wrap(
           spacing: 8,

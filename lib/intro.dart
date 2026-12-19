@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'data.dart';
@@ -115,6 +116,41 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
+  // 1.25.90: veri okununca 5 sn sonra ekran kendiliğinden geçer; halkaya basınca hemen geçer.
+  Timer? _auto;
+  bool _went = false;
+
+  void _go() {
+    if (_went) return; // çift geçişi engelle (hem zamanlayıcı hem dokunuş)
+    _went = true;
+    _auto?.cancel();
+    widget.onGo();
+  }
+
+  void _arm() {
+    if (widget.ready && _auto == null && !_went) {
+      _auto = Timer(const Duration(seconds: 5), _go);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _arm();
+  }
+
+  @override
+  void didUpdateWidget(covariant SplashPage old) {
+    super.didUpdateWidget(old);
+    _arm();
+  }
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    super.dispose();
+  }
+
   late final String _tip = () {
     final t = _tips();
     return t[Random().nextInt(t.length)];
@@ -161,9 +197,15 @@ class _SplashPageState extends State<SplashPage> {
                 color: g.all ? const Color(0xFF2E8B57) : _sAcc,
               ),
             ),
-            Text('%${(v * 100).round()}',
-                style: const TextStyle(
-                    fontSize: 28, fontWeight: FontWeight.w800, color: _sInk)),
+            // 1.25.90: yüzdenin altında "Devam" yazar; halkaya basınca ekran geçer
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('%${(v * 100).round()}',
+                  style: const TextStyle(
+                      fontSize: 28, fontWeight: FontWeight.w800, color: _sInk)),
+              Text(tx('Devam'),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700, color: _sAcc)),
+            ]),
           ],
         ),
       ),
@@ -253,7 +295,8 @@ class _SplashPageState extends State<SplashPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (showGoal) ...[
-                          _ring(g),
+                          GestureDetector(
+                              behavior: HitTestBehavior.opaque, onTap: _go, child: _ring(g)),
                           const SizedBox(height: 18),
                           Text(
                             _message(g),
@@ -287,42 +330,36 @@ class _SplashPageState extends State<SplashPage> {
                   ),
                 ),
               ),
-              // Sağ altta küçük "Geç" düğmesi (veri okunurken dönen halka)
-              Positioned(
-                right: 16,
-                bottom: 0,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 18),
-                    child: widget.ready
-                        ? FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _sAcc,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.fromLTRB(22, 0, 14, 0),
-                              shape: const StadiumBorder(),
-                            ),
-                            onPressed: widget.onGo,
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(tx('Geç'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.chevron_right_rounded, size: 20),
-                            ]),
-                          )
-                        : const SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Center(
-                              child: SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(strokeWidth: 2.5, color: _sAcc)),
-                            )),
+              // 1.25.90: "Geç" düğmesi kaldırıldı. Hedef yoksa ortada sadece "Devam" yuvarlağı; veri okunurken dönen halka
+              if (!widget.ready)
+                const Positioned(
+                  right: 16,
+                  bottom: 18,
+                  child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: _sAcc)),
+                )
+              else if (!showGoal)
+                Positioned(
+                  right: 0,
+                  left: 0,
+                  bottom: 24,
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: _go,
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(shape: BoxShape.circle, color: _sAcc),
+                        child: Text(tx('Devam'),
+                            style: const TextStyle(
+                                color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      ),
+                    ),
                   ),
                 ),
-              ),
               if (showGoal && g.all) const Positioned.fill(child: FireworksOverlay()),
             ],
           );

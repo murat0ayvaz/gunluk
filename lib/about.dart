@@ -10,6 +10,10 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Widget: namaz vaktinde geri sayım negatife düşmesin diye her vakte özel ayrı yenileme alarmı eklendi.'),
+      tx('Widget her 10 dakikada bir yenilenir; kapalıyken gece/gündüz sahnesi artık namaz vakitlerine göre doğru seçilir (kışın akşam erken kararınca gündüz kalmıyor).'),
+      tx('Widget hava durumu: kapalıyken yenilemenin son durumu Ayarlar > Ana ekran araçları altında görünür; yenileme 10 dk\'da bir denenir ve zincir koparsa yedek alarm devreye girer.'),
+      tx('Açılış ekranı 5 saniye sonra kendiliğinden geçer; "Geç" düğmesi kalktı, yüzdeli halkadaki "Devam" yazısına basınca da geçer.'),
       tx('Namaz sayfası yenilendi: Vakitler (gün yayı, sonraki vakte canlı geri sayım), İmsakiye (aylık tablo), Takvim (Hicrî / Miladî) ve Dinî günler. Uyarı süresi tüm vakitler için ortak tek ayar.'),
       tx('Ders programı: tablo altına program notu; saat penceresinde ders dışı serbest yazı ve ders için konu yazma. Konu tabloda dersin altında küçük görünür.'),
       tx('Meditasyon: üstte sadece semboller (seçilenler altında sıralanır), daire sayfanın ortasında, süre üstte. Dairenin içinde küçük kelime ve büyük nefes yazısı. 4 tam ekran stil (Göl, Aura, Yağmur, Akış) ve 8 renk.'),
