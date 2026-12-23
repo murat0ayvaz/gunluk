@@ -77,6 +77,12 @@ if 'GwMedia' not in s:
     s = s.replace('</application>', rcv + '    </application>', 1)
     open(m, 'w', encoding='utf-8').write(s)
 
+# 3a) 1.25.94: namaz geri sayım bildirimi alıcısı
+s = open(m, encoding='utf-8').read()
+if 'GwNotif' not in s:
+    s = s.replace('</application>', '        <receiver android:name=".GwNotif" android:exported="false" />\n    </application>', 1)
+    open(m, 'w', encoding='utf-8').write(s)
+
 # 3b) Ana etkinlik küçük pencereyi (resim içinde resim) desteklesin
 s = open(m, encoding='utf-8').read()
 if 'supportsPictureInPicture' not in s:
@@ -155,6 +161,22 @@ if 'gunluk/widget' not in t:
         '                    if (json != null) {\n'
         '                        getSharedPreferences("gunluk_widget", Context.MODE_PRIVATE).edit().putString("data", json).apply()\n'
         '                        GunlukWidget.refresh(this)\n'
+        '                    }\n'
+        '                    result.success(true)\n'
+        '                }\n'
+        '                "pnSet" -> {\n'
+        '                    var ok = false\n'
+        '                    try {\n'
+        '                        GwNotif.set(this, call.argument<String>("json") ?: "[]")\n'
+        '                        ok = true\n'
+        '                    } catch (e: Throwable) {\n'
+        '                    }\n'
+        '                    result.success(ok)\n'
+        '                }\n'
+        '                "wxnow" -> {\n'
+        '                    try {\n'
+        '                        GwWx.bgRefresh(applicationContext, null, true)\n'
+        '                    } catch (e: Throwable) {\n'
         '                    }\n'
         '                    result.success(true)\n'
         '                }\n'

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.25.94: namaz geri sayım bildirimi: kırmızı büyük başlık, altında BÜYÜK geri sayım sayacı -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="6dp" android:paddingBottom="8dp">
+  <TextView android:id="@+id/gw_pn_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#FFFF3B30" android:textSize="22sp" android:textStyle="bold" />
+  <TextView android:id="@+id/gw_pn_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:singleLine="true" android:ellipsize="end" android:textColor="?android:attr/textColorSecondary" android:textSize="14sp" />
+  <Chronometer android:id="@+id/gw_pn_cd" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="?android:attr/textColorPrimary" android:textSize="40sp" android:textStyle="bold" />
+</LinearLayout>

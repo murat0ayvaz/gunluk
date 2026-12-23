@@ -90,8 +90,8 @@ class GwMedia : AppWidgetProvider() {
             g.txt(ctx, rv, "gw_np_s", if (act) d.optString("mt_now", "Çalıyor") else d.optString("mt_last", "Son çalan"), g.soft(dark))
             g.txt(ctx, rv, "gw_np_t", if (rname.isNotEmpty()) rname else d.optString("mt_radio", "Radyo"), g.ink(dark))
             val npb = g.rid(ctx, "gw_np_b")
-            rv.setImageViewResource(npb, g.rdraw(ctx, if (act && d.optBoolean("rplaying", false)) "gw_pause" else "gw_play"))
-            rv.setInt(npb, "setColorFilter", g.ink(dark))
+            // 1.25.94: yuvarlak oynat/duraklat düğmesi (kendi renkleri var; renk filtresi uygulanmaz)
+            rv.setImageViewResource(npb, g.rdraw(ctx, if (act && d.optBoolean("rplaying", false)) "gw_pb_pause" else "gw_pb_play"))
             val npPi = if (act) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, "bg:radio", 31)
             rv.setOnClickPendingIntent(npb, npPi)
             rv.setOnClickPendingIntent(g.rid(ctx, "gw_np"), npPi)
@@ -109,8 +109,7 @@ class GwMedia : AppWidgetProvider() {
                 g.vis(ctx, rv, "gw_m_" + k + "_s", false)
                 val btn = g.rid(ctx, "gw_m_" + k + "_b")
                 val activeThis = mkind == k
-                rv.setImageViewResource(btn, g.rdraw(ctx, if (activeThis && playing) "gw_pause" else "gw_play"))
-                rv.setInt(btn, "setColorFilter", g.ink(dark))
+                rv.setImageViewResource(btn, g.rdraw(ctx, if (activeThis && playing) "gw_pb_pause" else "gw_pb_play"))
                 val pi = if (activeThis) g.mediaPi(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else g.launchPi(ctx, "bg:" + k, 32 + i)
                 rv.setOnClickPendingIntent(btn, pi)
                 rv.setOnClickPendingIntent(g.rid(ctx, "gw_m_" + k), pi)
@@ -362,7 +361,7 @@ open class GwWx : AppWidgetProvider() {
         /// Uygulama kapalıyken hava durumunu yeniler: kısa ömürlü bir Flutter motoru açar,
         /// lib/wxbg.dart içindeki wxBg çalışır, hava alanları "wxmerge" ile widget verisine eklenir.
         /// Veri 20 dakikadan tazeyse ya da widget'ta hava yoksa hiçbir şey yapılmaz.
-        fun bgRefresh(ctx: Context, pr: BroadcastReceiver.PendingResult?) {
+        fun bgRefresh(ctx: Context, pr: BroadcastReceiver.PendingResult?, force: Boolean = false) {
             val app = ctx.applicationContext
             var engine: io.flutter.embedding.engine.FlutterEngine? = null
             var finished = false
@@ -383,12 +382,12 @@ open class GwWx : AppWidgetProvider() {
                 val sp = app.getSharedPreferences("gunluk_widget", Context.MODE_PRIVATE)
                 val raw = sp.getString("data", "") ?: ""
                 val nowMs = System.currentTimeMillis()
-                if (raw.indexOf("\"wxa_t\"") < 0) {
+                if (raw.indexOf("\"wxa_t\"") < 0 && !force) {
                     sp.edit().putString("wx_bg_res", "atlandı: widgette hava verisi yok, uygulamayı bir kez aç").apply()
                     fin()
                     return
                 }
-                if (nowMs - sp.getLong("wx_bg_at", 0L) < 8 * 60 * 1000L) {
+                if (!force && nowMs - sp.getLong("wx_bg_at", 0L) < 8 * 60 * 1000L) {
                     fin()
                     return
                 }
@@ -422,6 +421,13 @@ open class GwWx : AppWidgetProvider() {
                             } catch (x: Exception) {
                             }
                             result.success(true)
+                        } else if (call.method == "stage") {
+                            // 1.25.94: Dart hangi aşamada olduğunu bildirir; yarım kalırsa satırda görünür
+                            try {
+                                sp.edit().putString("wx_bg_res", "yarım kaldı – son aşama: " + (call.argument<String>("s") ?: "?")).apply()
+                            } catch (x: Exception) {
+                            }
+                            result.success(true)
                         } else if (call.method == "done") {
                             try {
                                 sp.edit().putString("wx_bg_res", call.argument<String>("res") ?: "ok").apply()
@@ -436,7 +442,7 @@ open class GwWx : AppWidgetProvider() {
                 e.dartExecutor.executeDartEntrypoint(
                     io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint(
                         loader.findAppBundlePath(), "package:gunluk/wxbg.dart", "wxBg"))
-                handler.postDelayed({ fin() }, 25000L)
+                handler.postDelayed({ fin() }, 55000L) // 1.25.94: 25 sn yetmiyordu
             } catch (e: Throwable) {
                 fin()
             }
@@ -518,7 +524,28 @@ open class GwWx : AppWidgetProvider() {
             val white = 0xFFFFFFFF.toInt()
             val wet = 0xFFFFFFFF.toInt()
             // Arka plan: ANLIK hava durumuna göre sahne (yağmur, güneş, gece, kar...)
-            var sc = "gw_sc_" + d.optString("wxs", "cloud")
+            var wsc = d.optString("wxs", "cloud")
+            // 1.25.94: gece/gündüz, kayıtlı sahneye değil güneş doğuş ("sr") ve batış ("ss") saatine göre YERİNDE hesaplanır.
+            // Böylece hava verisi yenilenmese bile akşam olunca gece sahnesine geçer.
+            try {
+                val sr = d.optString("sr", "")
+                val ss = d.optString("ss", "")
+                if (sr.length >= 4 && ss.length >= 4) {
+                    fun mn(x: String): Int {
+                        val p = x.split(":")
+                        return p[0].trim().toInt() * 60 + p[1].trim().toInt()
+                    }
+                    val cal = Calendar.getInstance()
+                    cal.timeInMillis = System.currentTimeMillis()
+                    val cur = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                    val night = cur < mn(sr) || cur >= mn(ss)
+                    val base = if (wsc.endsWith("_n")) wsc.substring(0, wsc.length - 2) else wsc
+                    if (night && g.rdraw(ctx, "gw_sc_" + base + "_n") != 0) wsc = base + "_n"
+                    else if (!night) wsc = base
+                }
+            } catch (e: Exception) {
+            }
+            var sc = "gw_sc_" + wsc
             if (g.rdraw(ctx, sc) == 0) sc = "gw_sc_cloud"
             g.setBg(ctx, rv, "gw_root", sc)
             // Bulutlar ayrı katman (1.25.78): büyük bulutlar boş yerlerde, yazıların arkasında küçük ve soluk.
