@@ -1523,48 +1523,84 @@ Future<WxAll> fetchWxAll(double lat, double lon, {String place = ''}) async {
 }
 
 /// Birkaç kaynağı öncelik sırasıyla birleştirir: eksik alanlar sıradaki kaynaktan dolar
+/// 1.25.94: aynı zamana ait noktaları kaynak sırasına göre birleştirir.
+/// RÜZGAR GRUBU (wind, gust, dir) tek kaynaktan alınır: önce hem hızı hem hamlesi olan kaynak, yoksa hızı olan.
+/// Önceki sürümde hız MGM'den, hamle Open-Meteo'dan geliyordu ("4 km/sa, hamle 15" gibi tutarsız satırlar).
+WxPt _mergePts(DateTime t, List<WxPt> pts) {
+  final out = WxPt(t);
+  WxPt? wsrc;
+  for (final o in pts) {
+    if (o.v.containsKey('wind') && o.v.containsKey('gust')) {
+      wsrc = o;
+      break;
+    }
+  }
+  wsrc ??= pts.cast<WxPt?>().firstWhere((o) => o!.v.containsKey('wind'), orElse: () => null);
+  if (wsrc != null) {
+    for (final k in const ['wind', 'gust', 'dir']) {
+      final x = wsrc.v[k];
+      if (x != null) {
+        out.v[k] = x;
+        out.s[k] = wsrc.s[k] ?? '';
+      }
+    }
+  }
+  for (final o in pts) {
+    o.v.forEach((k, x) {
+      if (k == 'wind' || k == 'gust' || k == 'dir') return; // grup yukarıda tek kaynaktan alındı
+      if (!out.v.containsKey(k)) {
+        out.v[k] = x;
+        out.s[k] = o.s[k] ?? '';
+      }
+    });
+    if (out.code == null && o.code != null) {
+      out.code = o.code;
+      out.codeSrc = o.codeSrc;
+    }
+  }
+  return out;
+}
+
 WxDetail mergeWx(List<WxDetail> ok) {
   final out = WxDetail();
   if (ok.isEmpty) return out;
   for (final d in ok) {
     out.used.addAll(d.used);
   }
+  final nows = [for (final d in ok) if (d.now != null) d.now!];
+  if (nows.isNotEmpty) out.now = _mergePts(nows.first.t, nows);
+  // 1.25.94: saat listesi TÜM kaynakların saatlerinin birleşimi (MGM 3 saatlik, Open-Meteo saatlik).
+  // Eskiden yalnız ilk kaynağın saatleri alınıyordu: liste 15:00'ten başlıyor, şimdiki saat satırı olmuyordu.
+  final times = <String, DateTime>{};
   for (final d in ok) {
-    final n = d.now;
-    if (n == null) continue;
-    if (out.now == null) {
-      out.now = WxPt(n.t)..fillFrom(n);
-    } else {
-      out.now!.fillFrom(n);
+    for (final o in d.hourly) {
+      times.putIfAbsent(_hKey(o.t), () => o.t);
     }
   }
-  final base = ok.firstWhere((d) => d.hourly.isNotEmpty, orElse: () => ok.first);
-  for (final bp in base.hourly) {
-    final p = WxPt(bp.t)..fillFrom(bp);
+  final keys = times.keys.toList()..sort((x, y) => times[x]!.compareTo(times[y]!));
+  for (final k in keys) {
+    final pts = <WxPt>[];
     for (final d in ok) {
-      if (identical(d, base)) continue;
       for (final o in d.hourly) {
-        if (_hKey(o.t) == _hKey(bp.t)) {
-          p.fillFrom(o);
+        if (_hKey(o.t) == k) {
+          pts.add(o);
           break;
         }
       }
     }
-    out.hourly.add(p);
+    out.hourly.add(_mergePts(times[k]!, pts));
   }
-  final days = <String, WxPt>{};
+  final dayPts = <String, List<WxPt>>{};
   for (final d in ok) {
     for (final o in d.daily) {
-      final k = _dk(o.t);
-      final ex = days[k];
-      if (ex == null) {
-        days[k] = WxPt(DateTime(o.t.year, o.t.month, o.t.day))..fillFrom(o);
-      } else {
-        ex.fillFrom(o);
-      }
+      dayPts.putIfAbsent(_dk(o.t), () => []).add(o);
     }
   }
-  out.daily = days.values.toList()..sort((a, b) => a.t.compareTo(b.t));
+  final days = <WxPt>[
+    for (final e in dayPts.entries)
+      _mergePts(DateTime(e.value.first.t.year, e.value.first.t.month, e.value.first.t.day), e.value)
+  ]..sort((a, b) => a.t.compareTo(b.t));
+  out.daily = days;
   return out;
 }
 

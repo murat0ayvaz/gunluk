@@ -20,9 +20,19 @@ Future<void> wxBg() async {
   // 1.25.90: sonuç (ok / hata metni) Android tarafına iletilir; ayarlarda "son arka plan yenileme" olarak gösterilir.
   var res = 'ok';
   try {
+    // 1.25.94: her aşamada Android tarafına haber verilir; yarım kalırsa ayarlardaki satır nerede kaldığını söyler
+    Future<void> st(String s) async {
+      try {
+        await ch.invokeMethod('stage', {'s': s});
+      } catch (_) {}
+    }
+
+    await st('motor açıldı');
     store.bgMode = true;
-    await store.init().timeout(const Duration(seconds: 8));
+    await store.init().timeout(const Duration(seconds: 15));
+    await st('veri okundu');
     await weather.refreshQuiet();
+    await st('hava çekildi');
     // 1.25.91: arka plan motorunda namaz vakitleri yüklü değildi; gece/gündüz hesabı 06-20 yedeğine düşüp kışın
     // akşam 17'de bile "gündüz" gösteriyordu. Bugünün kayıtlı vakitleri (ağsız) okunur.
     // Kayıt dünden kalsa bile vakitler günde ~1 dk kayar; 06-20 yedeğinden çok daha doğrudur.

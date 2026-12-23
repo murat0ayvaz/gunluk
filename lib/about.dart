@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Borsa: Medya sayfasında yeni "Borsa" sekmesi (BIST endeksleri, döviz, altın, kendi hisse listen; grafik için satıra dokun).'),
+      tx('Ders sayfalarına genel not ve ses kaydı; LGS sayfasında "Not ve kayıtlar" sekmesi (hepsi tek yerde, aramalı).'),
+      tx('Namaz geri sayım bildirimi yenilendi: kırmızı büyük başlık, altında büyük geri sayım sayacı.'),
+      tx('Rüzgâr listesi: saatlik tam liste, hız ve hamle aynı kaynaktan.'),
+      tx('Medya widget: yuvarlak oynat / duraklat düğmeleri. Widget hava yenileme: aşama kaydı ve "Şimdi dene" düğmesi (Ayarlar > Ana ekran).'),
       tx('Widget: namaz vaktinde geri sayım negatife düşmesin diye her vakte özel ayrı yenileme alarmı eklendi.'),
       tx('Widget her 10 dakikada bir yenilenir; kapalıyken gece/gündüz sahnesi artık namaz vakitlerine göre doğru seçilir (kışın akşam erken kararınca gündüz kalmıyor).'),
       tx('Widget hava durumu: kapalıyken yenilemenin son durumu Ayarlar > Ana ekran araçları altında görünür; yenileme 10 dk\'da bir denenir ve zincir koparsa yedek alarm devreye girer.'),

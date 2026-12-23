@@ -459,6 +459,7 @@ class SettingsPage extends StatelessWidget {
                   ('tv', 'TV', Icons.live_tv_rounded),
                   ('podcast', 'Podcast', Icons.podcasts_rounded),
                   ('news', 'Haber', Icons.newspaper_rounded),
+                  ('borsa', 'Borsa', Icons.show_chart_rounded),
                   ('online', 'Online', Icons.cloud_queue_rounded),
                 ])
                   appRow(a.$2, a.$3, null, [

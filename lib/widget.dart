@@ -436,6 +436,8 @@ class WidgetSvc {
         'wxl': _wxFull(),
         'hr': _hourly(),
         'wxs': _scene(),
+        // 1.25.94: güneş doğuş / batış saati; Android tarafı gece-gündüz sahnesini yerinde buna göre seçer
+        if (prayer.times != null && prayer.times!.length >= 5) ...{'sr': prayer.times![1], 'ss': prayer.times![4]},
         'wxnow': tx('Şimdi'),
         'wxcity': _city(),
         'wxtom': tx('Yarın'),
@@ -497,6 +499,13 @@ class WidgetSvc {
     } catch (_) {
       return null;
     }
+  }
+
+  /// 1.25.94: arka plan yenilemeyi hemen çalıştırır (test); sonuç ayarlardaki satıra yazılır
+  Future<void> bgNow() async {
+    try {
+      await _ch.invokeMethod('wxnow');
+    } catch (_) {}
   }
 
   /// 1.25.90: arka plan hava yenilemesinin son durumu (metin); eski sürümde boş
@@ -722,6 +731,23 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
           leading: const Icon(Icons.widgets_outlined),
           title: Text(tx('Ana ekran araçları (widget)')),
           subtitle: Text(_bg.isEmpty ? _st : '$_st\n$_bg'),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(tx('Şimdi dene (arka plan hava yenileme)')),
+            onPressed: () async {
+              final m = ScaffoldMessenger.of(context);
+              m.clearSnackBars();
+              m.showSnackBar(SnackBar(content: Text(tx('Deneniyor… 30–60 sn sonra sonuç satırda görünür.'))));
+              await widgetSvc.bgNow();
+              for (var i = 0; i < 6 && mounted; i++) {
+                await Future.delayed(const Duration(seconds: 10));
+                if (mounted) await _load();
+              }
+            },
+          ),
         ),
         Wrap(
           spacing: 8,

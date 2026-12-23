@@ -213,6 +213,8 @@ class _StudyPageState extends State<StudyPage> {
       ];
 
   String get _tab {
+    // 1.25.94: 'rec' = "Not ve ders kayıtları" sekmesi (tüm derslerin not ve ses kayıtları)
+    if (store.studyTab == 'rec') return 'rec';
     final want = store.studyTab == 'dil' ? 'dil' : 'lgs';
     final v = _tabs;
     if (v.isEmpty || v.contains(want)) return want;
@@ -222,6 +224,7 @@ class _StudyPageState extends State<StudyPage> {
   Future<void> _maybeAsk() async {
     if (!mounted || _asking || _tabs.isEmpty) return;
     final g = _tab;
+    if (g == 'rec') return;
     if (store.studyAsked.contains(g)) return;
     _asking = true;
     final yes = await showDialog<bool>(
@@ -321,20 +324,20 @@ class _StudyPageState extends State<StudyPage> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              if (tabs.length > 1) ...[
-                SegmentedButton<String>(
-                  segments: [
-                    for (final t in tabs)
-                      ButtonSegment(
-                          value: t,
-                          label: Text(t == 'lgs' ? tx('LGS') : tx('Yabancı dil'))),
-                  ],
-                  selected: {tab},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => _setTab(s.first),
-                ),
-                const SizedBox(height: 10),
-              ],
+              SegmentedButton<String>(
+                segments: [
+                  for (final t in tabs)
+                    ButtonSegment(
+                        value: t,
+                        label: Text(t == 'lgs' ? tx('LGS') : tx('Yabancı dil'))),
+                  ButtonSegment(value: 'rec', label: Text(tx('Not ve kayıtlar'))),
+                ],
+                selected: {tab},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => _setTab(s.first),
+              ),
+              const SizedBox(height: 10),
+              if (tab == 'rec') const _AllNotes() else ...[
               _planCard(context, p),
               const SizedBox(height: 10),
               for (final s in list) _subjectCard(context, p, s),
@@ -369,6 +372,7 @@ class _StudyPageState extends State<StudyPage> {
                 tx('Hazır içerikler yardımcı notlardır; kaynaklarla tek tek doğrulanmamıştır. Düzenleyebilir, silebilir ve kendi kartlarını ekleyebilirsin.'),
                 style: TextStyle(color: p.soft, fontSize: 12, height: 1.4),
               ),
+              ],
             ],
           ),
         );
@@ -537,6 +541,9 @@ class _SubjectPage extends StatelessWidget {
                     () => Navigator.of(context)
                         .push(slideFromRight(_PatternPage(sid)))),
               ],
+              // 1.25.94: dersin genel notları ve ses kayıtları (konuya bağlı değil; anahtar '@<dersId>')
+              const SizedBox(height: 20),
+              _NotesBlock('@$sid'),
             ],
           ),
         );
@@ -989,6 +996,207 @@ class _TopicPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 1.25.94: not ekle / düzenle (konu ya da ders anahtarı için)
+Future<void> _editNoteFor(BuildContext context, String key, StudyNote? n) async {
+  final t = await showDialog<String>(
+      context: context, builder: (_) => _NoteDialog(text: n?.text ?? ''));
+  if (t == null || t.trim().isEmpty) return;
+  if (n == null) {
+    store.addStudyNote(key, t);
+  } else {
+    store.editStudyNote(n.id, t);
+  }
+}
+
+Widget _blockHeader(Pal p, String text, IconData icon, String addLabel, IconData addIcon,
+        VoidCallback onAdd) =>
+    Row(
+      children: [
+        Icon(icon, size: 20, color: p.accent),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Text(text,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink))),
+        TextButton.icon(
+            onPressed: onAdd, icon: Icon(addIcon, size: 18), label: Text(addLabel)),
+      ],
+    );
+
+Widget _noteCard(BuildContext context, Pal p, StudyNote n, String key, {String sub = ''}) =>
+    Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.line),
+      ),
+      child: ListTile(
+        onTap: () => _editNoteFor(context, key, n),
+        title: Text(n.text, style: TextStyle(color: p.ink)),
+        subtitle: Text(sub.isEmpty ? dtLabel(n.ms) : '$sub • ${dtLabel(n.ms)}',
+            style: TextStyle(color: p.soft, fontSize: 11.5)),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline_rounded),
+          onPressed: () async {
+            final ok = await confirmDialog(context, tx('Not silinsin mi?'), n.text);
+            if (ok) store.deleteStudyNote(n.id);
+          },
+        ),
+      ),
+    );
+
+/// 1.25.94: bir anahtara (konu ya da '@dersId') bağlı Notlar + Ses kayıtları bölümleri
+class _NotesBlock extends StatelessWidget {
+  final String keyId;
+  const _NotesBlock(this.keyId);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final p = palOf(context);
+        final notes = store.studyNotes.where((n) => n.topic == keyId).toList();
+        final recs = store.studyRecs.where((r) => r.topic == keyId).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _blockHeader(p, tx('Notlar'), Icons.sticky_note_2_outlined, tx('Not ekle'),
+                Icons.add_rounded, () => _editNoteFor(context, keyId, null)),
+            if (notes.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(tx('Henüz not yazılmadı.'),
+                    style: TextStyle(color: p.soft, fontSize: 13)),
+              ),
+            for (final n in notes) _noteCard(context, p, n, keyId),
+            const SizedBox(height: 10),
+            _blockHeader(p, tx('Ses kayıtları'), Icons.mic_none_rounded, tx('Kaydet'),
+                Icons.fiber_manual_record_rounded, () async {
+              final f = await recordVoice(context);
+              if (f != null) store.addStudyRec(keyId, f);
+            }),
+            if (recs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(tx('Henüz ses kaydı yok.'),
+                    style: TextStyle(color: p.soft, fontSize: 13)),
+              ),
+            for (final r in recs)
+              VoiceTile(
+                name: r.file,
+                onDelete: () async {
+                  final ok = await confirmDialog(context, tx('Ses kaydı silinsin mi?'),
+                      tx('Kayıt kalıcı olarak silinir.'));
+                  if (ok) store.deleteStudyRec(r.id);
+                },
+              ),
+            if (recs.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                    tx('Ses kayıtları yedek dosyasına girmez; yalnız bu telefonda durur.'),
+                    style: TextStyle(color: p.soft, fontSize: 11.5)),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 1.25.94: LGS sayfasındaki "Not ve kayıtlar" sekmesi: tüm derslerin / konuların not ve ses kayıtları,
+/// derse göre gruplu, arama kutulu.
+class _AllNotes extends StatefulWidget {
+  const _AllNotes();
+
+  @override
+  State<_AllNotes> createState() => _AllNotesState();
+}
+
+class _AllNotesState extends State<_AllNotes> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    // anahtar -> (ders adı, konu adı)
+    final names = <String, (String, String)>{};
+    for (final s in studySubjects) {
+      names['@${s.id}'] = (s.name, tx('Ders notu'));
+      for (final t in _topicsOf(s)) {
+        names[t.id] = (s.name, t.name);
+      }
+    }
+    (String, String) nm(String k) => names[k] ?? (tx('Diğer'), '');
+    final q = _q.trim().toLowerCase();
+    bool hit(String k, String text) {
+      if (q.isEmpty) return true;
+      final (l, tp) = nm(k);
+      return text.toLowerCase().contains(q) ||
+          l.toLowerCase().contains(q) ||
+          tp.toLowerCase().contains(q);
+    }
+
+    final notes = [for (final n in store.studyNotes) if (hit(n.topic, n.text)) n];
+    final recs = [for (final r in store.studyRecs) if (hit(r.topic, '')) r];
+    // ders adına göre grupla (Türkçe sıralı)
+    final lessons = <String>{
+      for (final n in notes) nm(n.topic).$1,
+      for (final r in recs) nm(r.topic).$1,
+    }.toList()
+      ..sort((a, b) => _trKey(a).compareTo(_trKey(b)));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          onChanged: (v) => setState(() => _q = v),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search_rounded),
+            hintText: tx('Not, ders veya konu ara'),
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (lessons.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+                tx('Henüz not ya da ses kaydı yok. Ders ve konu sayfalarından ekleyebilirsin.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.soft, height: 1.4)),
+          ),
+        for (final l in lessons) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 6),
+            child: Text(l,
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: p.ink)),
+          ),
+          for (final n in notes.where((n) => nm(n.topic).$1 == l))
+            _noteCard(context, p, n, n.topic, sub: nm(n.topic).$2),
+          for (final r in recs.where((r) => nm(r.topic).$1 == l)) ...[
+            if (nm(r.topic).$2.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 2),
+                child: Text(nm(r.topic).$2, style: TextStyle(color: p.soft, fontSize: 11.5)),
+              ),
+            VoiceTile(
+              name: r.file,
+              onDelete: () async {
+                final ok = await confirmDialog(context, tx('Ses kaydı silinsin mi?'),
+                    tx('Kayıt kalıcı olarak silinir.'));
+                if (ok) store.deleteStudyRec(r.id);
+              },
+            ),
+          ],
+        ],
+        const SizedBox(height: 24),
+      ],
     );
   }
 }

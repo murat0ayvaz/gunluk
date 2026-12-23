@@ -520,7 +520,7 @@ class _HomeDockState extends State<HomeDock> {
       builder: (context, _) {
         final ids = [
           for (final id in mediaTabIds())
-            if (dockOn(id)) id
+            if (id != 'borsa' && dockOn(id)) id // 1.25.94: Borsa sekmesinin ana ekran çalma paneli yok
         ];
         if (ids.isEmpty) return const SizedBox.shrink();
         if (_open.isNotEmpty && !ids.contains(_open)) _open = '';
@@ -550,6 +550,7 @@ class DockHomeButton extends StatelessWidget {
       listenable: Listenable.merge([store, tc]),
       builder: (ctx, _) {
         final id = ids[tc.index.clamp(0, ids.length - 1)];
+        if (id == 'borsa') return const SizedBox.shrink(); // 1.25.94: Borsa için ana ekran paneli yok
         final on = dockOn(id);
         return IconButton(
           tooltip: tx('Ana ekrana ekle'),

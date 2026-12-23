@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'ambient.dart';
 import 'data.dart';
+import 'borsa.dart' show BorsaTab;
 import 'dock.dart' show DockHomeButton;
 import 'icy.dart';
 import 'music.dart';
@@ -838,7 +839,7 @@ class MediaGroup extends StatelessWidget {
 // ---------------------------------------------------------------
 /// Açık olan sekmeler (Ayarlar > Uygulamalar'dan kapatılanlar çıkar)
 List<String> mediaTabIds() => [
-      for (final id in const ['music', 'radio', 'tv', 'podcast', 'news'])
+      for (final id in const ['music', 'radio', 'tv', 'podcast', 'news', 'borsa'])
         if (!store.appHidden(id)) id
     ];
 
@@ -873,6 +874,8 @@ class MediaPage extends StatelessWidget {
               return Tab(icon: const Icon(Icons.podcasts_rounded), text: tx('Podcast'));
             case 'news':
               return Tab(icon: const Icon(Icons.newspaper_rounded), text: tx('Haber'));
+            case 'borsa':
+              return Tab(icon: const Icon(Icons.show_chart_rounded), text: tx('Borsa'));
             default:
               return Tab(icon: const Icon(Icons.cloud_queue_rounded), text: tx('Online'));
           }
@@ -890,6 +893,8 @@ class MediaPage extends StatelessWidget {
               return const PodcastTab();
             case 'news':
               return const NewsTab();
+            case 'borsa':
+              return const BorsaTab();
             default:
               return const OnlineTab();
           }
@@ -904,7 +909,7 @@ class MediaPage extends StatelessWidget {
             appBar: AppBar(
               title: Text(tx('Medya')),
               actions: [DockHomeButton(ids: ids)],
-              bottom: TabBar(tabs: [for (final id in ids) tab(id)]),
+              bottom: TabBar(isScrollable: ids.length > 5, tabs: [for (final id in ids) tab(id)]),
             ),
             body: Column(
               children: [

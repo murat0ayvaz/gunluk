@@ -1,5 +1,7 @@
+import 'dart:convert' show jsonEncode;
 import 'dart:typed_data' show Int32List;
 import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -389,12 +391,26 @@ class Notifier {
   static const _prayBase = 770000;
   static const _prayNames = ['İmsak', 'Güneş', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'];
 
+  /// 1.25.94: özel (native) namaz bildirimlerini kurar; liste boşsa eskileri iptal eder.
+  /// Dönüş true ise native taraf var ve kuruldu; false ise eski (eklenti) yoluna düşülür.
+  static Future<bool> _nativeSet(List<Map<String, Object>> items) async {
+    try {
+      final r = await const MethodChannel('gunluk/widget')
+          .invokeMethod<bool>('pnSet', {'json': jsonEncode(items)});
+      return r == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> syncPrayer(List<String>? times) async {
     try {
       await init();
       for (var k = 0; k < 36; k++) {
         await _p.cancel(_prayBase + k);
       }
+      final useNative = await _nativeSet(const []); // eskileri iptal eder + native destek var mı yoklar
+      final nat = <Map<String, Object>>[];
       if (times == null || times.length != 6 || !store.prayOn) return;
       final now = DateTime.now();
       for (var d = 0; d < 3; d++) {
@@ -441,12 +457,27 @@ class Notifier {
                   ),
                 )
               : null;
+          if (early > 0 && useNative) {
+            // 1.25.94: özel tasarım: kırmızı büyük başlık + altta büyük geri sayım
+            nat.add({
+              'id': _prayBase + d * 6 + i,
+              'at': when.millisecondsSinceEpoch,
+              'end': vakit.millisecondsSinceEpoch,
+              'title': tx('Kalan süre'),
+              'line': body,
+              'timeout': early * 60 * 1000,
+            });
+            continue;
+          }
           await scheduleOnce(_prayBase + d * 6 + i, body, when,
               title: early > 0 ? tx('Kalan süre') : 'Daily Routine', details: det);
         }
       }
       // 1.25.87: bir sonraki vakte 1 saat kala "namazı kıldın mı?" sorusu; 5 dk geri sayar ve kalkar
-      if (store.pStr('prayAsk', '1') != '1') return;
+      if (store.pStr('prayAsk', '1') != '1') {
+        if (useNative) await _nativeSet(nat);
+        return;
+      }
       // (kılınacak vakit, bitiş vakti): sabah→güneş, öğle→ikindi, ikindi→akşam, akşam→yatsı, yatsı→ertesi imsak
       const pairs = [(0, 1), (2, 3), (3, 4), (4, 5), (5, 0)];
       const names = ['Sabah', '', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'];
@@ -476,11 +507,23 @@ class Notifier {
               timeoutAfter: 5 * 60 * 1000, // 5 dk sonra kendiliğinden kalkar
             ),
           );
+          if (useNative) {
+            nat.add({
+              'id': _prayBase + 18 + d * 6 + k,
+              'at': at.millisecondsSinceEpoch,
+              'end': at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
+              'title': title,
+              'line': tx('{0} vaktinin çıkmasına 1 saat kaldı.', [tx(names[a])]),
+              'timeout': 5 * 60 * 1000,
+            });
+            continue;
+          }
           await scheduleOnce(_prayBase + 18 + d * 6 + k,
               tx('{0} vaktinin çıkmasına 1 saat kaldı.', [tx(names[a])]), at,
               title: title, details: det);
         }
       }
+      if (useNative) await _nativeSet(nat);
     } catch (_) {}
   }
 
