@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'net.dart';
@@ -72,6 +73,63 @@ Future<_Q> _fetch(String sym, String name, {String range = '1mo', String interva
   return q;
 }
 
+// ---------------------------------------------------------------
+// 1.25.99: Borsa sekmesi yenilendi
+//  - Hisse/sembol arama: en az 3 harf yazınca Yahoo arama servisi (BIST .IS önde) + uygulamaya gömülü BIST listesi (yedek).
+//  - Ana sayfadaki üç bölüm (Endeksler, Döviz, Altın) düzenlenebilir: ekle / sil / sürükleyip sırala (üstteki kalem simgesi).
+//  - Sınırsız sayıda adlandırılabilir izleme listesi (sekmeler halinde). Eski tek liste ("borsaWl") ilk açılışta "İzleme listem" olarak taşınır.
+//  Saklama (store.prof, JSON): 'borsaSec' = {"idx":[[sym,ad]..],"fx":[..],"gold":[..]}, 'borsaLists' = [{"n":ad,"s":[[sym,ad]..]}], 'borsaCur' = seçili liste.
+// ---------------------------------------------------------------
+
+/// Gömülü BIST hisse listesi (arama servisi yanıt vermezse yedek): kod, kısa ad
+const _bistList = <(String, String)>[
+  ('AEFES', 'Anadolu Efes'), ('AGHOL', 'Anadolu Grubu Holding'), ('AKBNK', 'Akbank'), ('AKSA', 'Aksa Akrilik'),
+  ('AKSEN', 'Aksa Enerji'), ('ALARK', 'Alarko Holding'), ('ALFAS', 'Alfa Solar Enerji'), ('ANSGR', 'Anadolu Sigorta'),
+  ('ARCLK', 'Arçelik'), ('ASELS', 'Aselsan'), ('ASTOR', 'Astor Enerji'), ('BERA', 'Bera Holding'),
+  ('BIENY', 'Bien Yapı'), ('BIMAS', 'BİM Mağazalar'), ('BIOEN', 'Biotrend Enerji'), ('BJKAS', 'Beşiktaş Futbol'),
+  ('BRISA', 'Brisa'), ('BRSAN', 'Borusan Boru'), ('BTCIM', 'Batıçim'), ('CANTE', 'Çan2 Termik'),
+  ('CCOLA', 'Coca-Cola İçecek'), ('CIMSA', 'Çimsa'), ('CWENE', 'CW Enerji'), ('DEVA', 'Deva Holding'),
+  ('DOAS', 'Doğuş Otomotiv'), ('DOHOL', 'Doğan Holding'), ('ECILC', 'Eczacıbaşı İlaç'), ('EGEEN', 'Ege Endüstri'),
+  ('EKGYO', 'Emlak Konut GYO'), ('ENJSA', 'Enerjisa'), ('ENKAI', 'Enka İnşaat'), ('EREGL', 'Ereğli Demir Çelik'),
+  ('EUPWR', 'Europower Enerji'), ('FENER', 'Fenerbahçe Futbol'), ('FROTO', 'Ford Otosan'), ('GARAN', 'Garanti BBVA'),
+  ('GENIL', 'Gen İlaç'), ('GESAN', 'Girişim Elektrik'), ('GLYHO', 'Global Yatırım Holding'), ('GSRAY', 'Galatasaray'),
+  ('GUBRF', 'Gübre Fabrikaları'), ('GWIND', 'Galata Wind'), ('HALKB', 'Halkbank'), ('HEKTS', 'Hektaş'),
+  ('IPEKE', 'İpek Enerji'), ('ISCTR', 'İş Bankası C'), ('ISDMR', 'İskenderun Demir Çelik'), ('ISGYO', 'İş GYO'),
+  ('ISMEN', 'İş Yatırım'), ('KARSN', 'Karsan Otomotiv'), ('KCAER', 'Kocaer Çelik'), ('KCHOL', 'Koç Holding'),
+  ('KLSER', 'Kaleseramik'), ('KMPUR', 'Kimteks Poliüretan'), ('KONTR', 'Kontrolmatik'), ('KORDS', 'Kordsa'),
+  ('KOZAA', 'Koza Madencilik'), ('KOZAL', 'Koza Altın'), ('KRDMD', 'Kardemir D'), ('LOGO', 'Logo Yazılım'),
+  ('MAVI', 'Mavi Giyim'), ('MGROS', 'Migros'), ('MIATK', 'Mia Teknoloji'), ('NTHOL', 'Net Holding'),
+  ('ODAS', 'Odaş Elektrik'), ('OTKAR', 'Otokar'), ('OYAKC', 'Oyak Çimento'), ('PENTA', 'Penta Teknoloji'),
+  ('PETKM', 'Petkim'), ('PGSUS', 'Pegasus'), ('QUAGR', 'Qua Granite'), ('REEDR', 'Reeder Teknoloji'),
+  ('SAHOL', 'Sabancı Holding'), ('SASA', 'Sasa Polyester'), ('SDTTR', 'SDT Uzay'), ('SISE', 'Şişecam'),
+  ('SKBNK', 'Şekerbank'), ('SMRTG', 'Smart Güneş'), ('SNGYO', 'Sinpaş GYO'), ('SOKM', 'Şok Marketler'),
+  ('TATGD', 'Tat Gıda'), ('TAVHL', 'TAV Havalimanları'), ('TCELL', 'Turkcell'), ('THYAO', 'Türk Hava Yolları'),
+  ('TKFEN', 'Tekfen Holding'), ('TMSN', 'Tümosan'), ('TOASO', 'Tofaş'), ('TRGYO', 'Torunlar GYO'),
+  ('TSKB', 'TSKB'), ('TSPOR', 'Trabzonspor'), ('TTKOM', 'Türk Telekom'), ('TTRAK', 'Türk Traktör'),
+  ('TUPRS', 'Tüpraş'), ('TURSG', 'Türkiye Sigorta'), ('ULKER', 'Ülker'), ('VAKBN', 'Vakıfbank'),
+  ('VESBE', 'Vestel Beyaz Eşya'), ('VESTL', 'Vestel'), ('YEOTK', 'Yeo Teknoloji'), ('YKBNK', 'Yapı Kredi'),
+  ('ZOREN', 'Zorlu Enerji'),
+];
+
+/// Yahoo sembolü: kod zaten . = - ^ içeriyorsa olduğu gibi, yoksa BIST (.IS)
+String _ys(String s) => RegExp(r'[.=\-^]').hasMatch(s) ? s : '$s.IS';
+
+const _defSec = <String, List<List<String>>>{
+  'idx': [
+    ['XU100.IS', 'BIST 100'],
+    ['XU030.IS', 'BIST 30'],
+    ['XBANK.IS', 'BIST Banka'],
+  ],
+  'fx': [
+    ['USDTRY=X', 'Dolar / TL'],
+    ['EURTRY=X', 'Euro / TL'],
+  ],
+  'gold': [
+    ['GRAM', 'Gram altın (TL)'],
+    ['GC=F', 'Ons altın (USD)'],
+  ],
+};
+
 class BorsaTab extends StatefulWidget {
   const BorsaTab({super.key});
 
@@ -80,30 +138,68 @@ class BorsaTab extends StatefulWidget {
 }
 
 class _BorsaTabState extends State<BorsaTab> {
-  static const _idx = [
-    ('XU100.IS', 'BIST 100'),
-    ('XU030.IS', 'BIST 30'),
-    ('XBANK.IS', 'BIST Banka'),
-  ];
-  static const _fx = [
-    ('USDTRY=X', 'Dolar / TL'),
-    ('EURTRY=X', 'Euro / TL'),
-  ];
-
   final Map<String, _Q> _q = {};
   _Q? _gram; // ons altın × dolar / 31,1035
   bool _loading = false;
+  bool _edit = false; // düzenleme modu (sil / sürükle)
   DateTime? _at;
   Timer? _timer;
 
-  List<String> get _wl {
-    final s = store.pStr('borsaWl');
-    return s.isEmpty ? <String>[] : s.split(',');
+  // ---- saklanan ayarlar ----
+  late Map<String, List<List<String>>> _sec;
+  late List<Map<String, dynamic>> _lists; // {n: ad, s: [[sym, ad], ...]}
+  int _cur = 0;
+
+  static List<List<String>> _pairs(dynamic l) => [
+        for (final e in (l as List)) [for (final x in (e as List)) x.toString()]
+      ];
+
+  void _readPrefs() {
+    // ana bölümler
+    _sec = {for (final e in _defSec.entries) e.key: [for (final x in e.value) [x[0], tx(x[1])]]};
+    try {
+      final raw = store.pStr('borsaSec');
+      if (raw.isNotEmpty) {
+        final j = jsonDecode(raw) as Map;
+        for (final k in _sec.keys.toList()) {
+          if (j[k] != null) _sec[k] = _pairs(j[k]);
+        }
+      }
+    } catch (_) {}
+    // izleme listeleri
+    _lists = [];
+    try {
+      final raw = store.pStr('borsaLists');
+      if (raw.isNotEmpty) {
+        for (final e in (jsonDecode(raw) as List)) {
+          _lists.add({'n': (e['n'] ?? '').toString(), 's': _pairs(e['s'])});
+        }
+      }
+    } catch (_) {}
+    if (_lists.isEmpty) {
+      // eski tek liste ("borsaWl") taşınır
+      final old = store.pStr('borsaWl');
+      final codes = old.isEmpty ? <String>[] : old.split(',');
+      _lists.add({
+        'n': tx('İzleme listem'),
+        's': [for (final c in codes) [_ys(c), c]],
+      });
+    }
+    _cur = store.pInt('borsaCur', 0).clamp(0, _lists.length - 1);
   }
+
+  void _save() {
+    store.setProf('borsaSec', jsonEncode(_sec));
+    store.setProf('borsaLists', jsonEncode(_lists));
+    store.setProf('borsaCur', _cur);
+  }
+
+  List<List<String>> get _wl => (_lists[_cur]['s'] as List).cast<List<String>>();
 
   @override
   void initState() {
     super.initState();
+    _readPrefs();
     _load();
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
   }
@@ -118,13 +214,19 @@ class _BorsaTabState extends State<BorsaTab> {
     if (_loading) return;
     _loading = true;
     if (mounted) setState(() {});
-    final jobs = <Future<_Q>>[
-      for (final e in _idx) _fetch(e.$1, e.$2),
-      for (final e in _fx) _fetch(e.$1, e.$2),
-      _fetch('GC=F', tx('Ons altın (USD)')),
-      for (final s in _wl) _fetch(s.contains('.') ? s : '$s.IS', s),
-    ];
-    final res = await Future.wait(jobs);
+    final names = <String, String>{};
+    for (final l in _sec.values) {
+      for (final e in l) {
+        if (e[0] != 'GRAM') names[e[0]] = e[1];
+      }
+    }
+    for (final e in _wl) {
+      names[e[0]] = e[1];
+    }
+    // gram altın için ons ve dolar kuru her zaman gerekir
+    names.putIfAbsent('GC=F', () => tx('Ons altın (USD)'));
+    names.putIfAbsent('USDTRY=X', () => tx('Dolar / TL'));
+    final res = await Future.wait([for (final e in names.entries) _fetch(e.key, e.value)]);
     for (final r in res) {
       _q[r.sym] = r;
     }
@@ -145,46 +247,60 @@ class _BorsaTabState extends State<BorsaTab> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _add() async {
-    final c = TextEditingController();
-    final s = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tx('Hisse ekle')),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-              labelText: tx('Hisse kodu'), hintText: 'THYAO, ASELS, EREGL'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text), child: Text(tx('Ekle'))),
-        ],
-      ),
-    );
-    c.dispose();
-    final code = (s ?? '').trim().toUpperCase().replaceAll(' ', '');
-    if (code.isEmpty) return;
-    if (_wl.contains(code)) return;
-    final test = await _fetch(code.contains('.') ? code : '$code.IS', code);
+  /// Arama penceresini açar; seçilen (sembol, ad) ile ilgili listeye ekler
+  Future<void> _addTo(List<List<String>> list, {bool bist = false}) async {
+    final r = await showDialog<(String, String)>(
+        context: context, builder: (_) => _SymbolSearch(bist: bist));
+    if (r == null) return;
+    if (list.any((e) => e[0] == r.$1)) return;
+    final test = await _fetch(r.$1, r.$2);
     if (test.err != null || test.price == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tx('"{0}" bulunamadı.', [code]))));
+          .showSnackBar(SnackBar(content: Text(tx('"{0}" bulunamadı.', [r.$1]))));
       return;
     }
-    store.setProf('borsaWl', [..._wl, code].join(','));
+    list.add([r.$1, r.$2]);
     _q[test.sym] = test;
+    _save();
     if (mounted) setState(() {});
   }
 
-  Future<void> _remove(String code) async {
-    final ok = await confirmDialog(context, tx('Listeden çıkarılsın mı?'), code);
-    if (!ok) return;
-    store.setProf('borsaWl', _wl.where((x) => x != code).join(','));
+  Future<void> _newList() async {
+    final n = await askText(context, tx('Yeni izleme listesi'), label: tx('Liste adı'));
+    if (n == null || n.trim().isEmpty) return;
+    _lists.add({'n': n.trim(), 's': <List<String>>[]});
+    _cur = _lists.length - 1;
+    _save();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _listMenu(int i) async {
+    final a = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(title: Text(_lists[i]['n'] as String), children: [
+        SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'ren'), child: Text(tx('Yeniden adlandır'))),
+        if (_lists.length > 1)
+          SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, 'del'),
+              child: Text(tx('Listeyi sil'), style: const TextStyle(color: Color(0xFFC0504D)))),
+      ]),
+    );
+    if (a == 'ren') {
+      if (!mounted) return;
+      final n = await askText(context, tx('Liste adı'), label: tx('Liste adı'), initial: _lists[i]['n'] as String);
+      if (n != null && n.trim().isNotEmpty) _lists[i]['n'] = n.trim();
+    } else if (a == 'del') {
+      if (!mounted) return;
+      final ok = await confirmDialog(context, tx('Liste silinsin mi?'), _lists[i]['n'] as String);
+      if (!ok) return;
+      _lists.removeAt(i);
+      _cur = _cur.clamp(0, _lists.length - 1);
+    } else {
+      return;
+    }
+    _save();
     if (mounted) setState(() {});
   }
 
@@ -200,11 +316,14 @@ class _BorsaTabState extends State<BorsaTab> {
             if (trailing != null) trailing,
           ]),
         );
-    Widget rows(List<_Q?> l, {void Function(String)? onLong}) => Column(children: [
-          for (final q in l)
-            if (q != null) _row(p, q, onLong: onLong),
+    Widget addBtn(List<List<String>> l, {bool bist = false, String? label}) => TextButton.icon(
+        onPressed: () => _addTo(l, bist: bist),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: Text(label ?? tx('Ekle')));
+    Widget sec(String title, String key) => Column(children: [
+          head(title, trailing: addBtn(_sec[key]!)),
+          _items(p, _sec[key]!),
         ]);
-    final wl = _wl;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -221,6 +340,11 @@ class _BorsaTabState extends State<BorsaTab> {
                   style: TextStyle(color: p.soft, fontSize: 12)),
             ),
             IconButton(
+              tooltip: _edit ? tx('Bitti') : tx('Düzenle'),
+              onPressed: () => setState(() => _edit = !_edit),
+              icon: Icon(_edit ? Icons.check_rounded : Icons.edit_outlined),
+            ),
+            IconButton(
               tooltip: tx('Yenile'),
               onPressed: _loading ? null : _load,
               icon: _loading
@@ -229,29 +353,48 @@ class _BorsaTabState extends State<BorsaTab> {
                   : const Icon(Icons.refresh_rounded),
             ),
           ]),
-          head(tx('Endeksler')),
-          rows([for (final e in _idx) _q[e.$1] ?? _Q(e.$1, e.$2)]),
-          head(tx('Döviz')),
-          rows([for (final e in _fx) _q[e.$1] ?? _Q(e.$1, e.$2)]),
-          head(tx('Altın')),
-          rows([_gram, _q['GC=F']]),
-          head(tx('İzleme listem'),
-              trailing: TextButton.icon(
-                  onPressed: _add,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(tx('Hisse ekle')))),
-          if (wl.isEmpty)
+          sec(tx('Endeksler'), 'idx'),
+          sec(tx('Döviz'), 'fx'),
+          sec(tx('Altın'), 'gold'),
+          head(tx('İzleme listesi'), trailing: addBtn(_wl, bist: true, label: tx('Hisse ekle'))),
+          // liste sekmeleri: istediğin kadar liste; uzun basınca yeniden adlandır / sil
+          SizedBox(
+            height: 42,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (var i = 0; i < _lists.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onLongPress: () => _listMenu(i),
+                    child: ChoiceChip(
+                      label: Text(_lists[i]['n'] as String),
+                      selected: i == _cur,
+                      onSelected: (_) {
+                        _cur = i;
+                        _save();
+                        setState(() {});
+                        _load();
+                      },
+                    ),
+                  ),
+                ),
+              ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(tx('Yeni liste')),
+                  onPressed: _newList),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          if (_wl.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(tx('Henüz hisse yok. "Hisse ekle" ile BIST kodu gir (ör. THYAO).'),
+              child: Text(tx('Bu listede henüz hisse yok. "Hisse ekle" ile ilk 3 harfi yazıp ara (ör. THY).'),
                   style: TextStyle(color: p.soft, fontSize: 13)),
             ),
-          rows([
-            for (final s in wl) _q[s.contains('.') ? s : '$s.IS'] ?? _Q(s, s)
-          ], onLong: (sym) => _remove(sym.replaceAll('.IS', ''))),
+          _items(p, _wl),
           const SizedBox(height: 14),
           Text(
-            tx('Veriler Yahoo Finance kaynaklıdır; BIST verisi yaklaşık 15 dk gecikmelidir. Bilgi amaçlıdır, yatırım tavsiyesi değildir. Listeden çıkarmak için hisseye uzun bas.'),
+            tx('Veriler Yahoo Finance kaynaklıdır; BIST verisi yaklaşık 15 dk gecikmelidir. Bilgi amaçlıdır, yatırım tavsiyesi değildir. Düzenlemek (silmek, sıralamak) için üstteki kalem simgesine dokun; liste adına uzun basarak yeniden adlandırabilir ya da silebilirsin.'),
             style: TextStyle(color: p.soft, fontSize: 11.5, height: 1.4),
           ),
         ],
@@ -259,12 +402,52 @@ class _BorsaTabState extends State<BorsaTab> {
     );
   }
 
-  Widget _row(Pal p, _Q q, {void Function(String)? onLong}) {
+  _Q? _qOf(List<String> e) => e[0] == 'GRAM' ? _gram : _q[e[0]];
+
+  /// Bir listenin satırları. Düzenleme modunda sürüklenip sıralanır, silinir.
+  Widget _items(Pal p, List<List<String>> l) {
+    Widget rowOf(List<String> e, int i) {
+      final q = _qOf(e) ?? _Q(e[0], e[1]);
+      return _row(p, q,
+          key: ValueKey('b_${e[0]}'),
+          shownName: e[1],
+          index: i,
+          onDelete: () {
+            l.removeAt(i);
+            _save();
+            setState(() {});
+          });
+    }
+
+    if (_edit) {
+      return ReorderableListView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorder: (a, b) {
+          if (b > a) b--;
+          final x = l.removeAt(a);
+          l.insert(b, x);
+          _save();
+          setState(() {});
+        },
+        children: [for (var i = 0; i < l.length; i++) rowOf(l[i], i)],
+      );
+    }
+    return Column(children: [for (var i = 0; i < l.length; i++) rowOf(l[i], i)]);
+  }
+
+  Widget _row(Pal p, _Q q,
+      {required Key key,
+      required String shownName,
+      required int index,
+      required VoidCallback onDelete}) {
     final pct = q.pct;
     final up = (pct ?? 0) >= 0;
     final col = pct == null ? p.soft : (up ? const Color(0xFF2E9E5B) : const Color(0xFFD64545));
     final dec = (q.price ?? 0) >= 1000 ? 2 : ((q.price ?? 0) >= 10 ? 2 : 4);
     return Container(
+      key: key,
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         color: p.card,
@@ -273,47 +456,216 @@ class _BorsaTabState extends State<BorsaTab> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: q.price == null
+        onTap: (q.price == null || _edit)
             ? null
             : () => showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
-                  builder: (_) => _ChartSheet(q.sym == 'GRAM' ? 'GC=F' : q.sym, q.name,
+                  builder: (_) => _ChartSheet(q.sym == 'GRAM' ? 'GC=F' : q.sym, shownName,
                       gramK: q.sym == 'GRAM' ? (_q['USDTRY=X']?.price ?? 0) / 31.1035 : 1),
                 ),
-        onLongPress: onLong == null ? null : () => onLong(q.sym),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: EdgeInsets.symmetric(horizontal: _edit ? 6 : 14, vertical: 10),
           child: Row(children: [
+            if (_edit)
+              ReorderableDragStartListener(
+                index: index,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(Icons.drag_handle_rounded, color: p.soft),
+                ),
+              ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(q.name,
+                Text(shownName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink)),
-                Text(q.err ?? (q.sym == 'GRAM' ? 'GC=F × USDTRY' : q.sym),
+                Text(q.err ?? (q.sym == 'GRAM' ? 'GC=F × USDTRY' : q.sym.replaceAll('.IS', '')),
                     style: TextStyle(fontSize: 11.5, color: q.err != null ? col : p.soft)),
               ]),
             ),
-            if (q.spark.length >= 2)
+            if (q.spark.length >= 2 && !_edit)
               SizedBox(
                 width: 64,
                 height: 26,
                 child: CustomPaint(painter: _SparkPainter(q.spark, col)),
               ),
             const SizedBox(width: 10),
-            SizedBox(
-              width: 92,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(q.price == null ? '—' : _fmt(q.price!, dec),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.ink)),
-                Text(pct == null ? '' : '${up ? '+' : ''}${_fmt(pct, 2)}%',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: col)),
-              ]),
-            ),
+            if (_edit)
+              IconButton(
+                  tooltip: tx('Kaldır'),
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFC0504D)))
+            else
+              SizedBox(
+                width: 92,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(q.price == null ? '—' : _fmt(q.price!, dec),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.ink)),
+                  Text(pct == null ? '' : '${up ? '+' : ''}${_fmt(pct, 2)}%',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: col)),
+                ]),
+              ),
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// 1.25.99: sembol arama penceresi. En az 3 harf yazınca Yahoo aramasıyla eşleşenleri listeler
+/// (BIST .IS sonuçları önde); servis yanıt vermezse gömülü BIST listesinde arar.
+/// Dönen değer: (Yahoo sembolü, görünen ad).
+class _SymbolSearch extends StatefulWidget {
+  final bool bist; // true: hisse arama (BIST önde); false: her tür sembol
+  const _SymbolSearch({required this.bist});
+
+  @override
+  State<_SymbolSearch> createState() => _SymbolSearchState();
+}
+
+class _SymbolSearchState extends State<_SymbolSearch> {
+  final _c = TextEditingController();
+  Timer? _deb;
+  List<(String, String, String)> _res = []; // sembol, ad, borsa
+  bool _busy = false;
+  String _last = '';
+
+  @override
+  void dispose() {
+    _deb?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  String _norm(String s) => s
+      .toLowerCase()
+      .replaceAll('ı', 'i')
+      .replaceAll('İ', 'i')
+      .replaceAll('ş', 's')
+      .replaceAll('ğ', 'g')
+      .replaceAll('ü', 'u')
+      .replaceAll('ö', 'o')
+      .replaceAll('ç', 'c');
+
+  void _onChanged(String v) {
+    _deb?.cancel();
+    final t = v.trim();
+    if (t.length < 3) {
+      setState(() {
+        _res = [];
+        _busy = false;
+      });
+      return;
+    }
+    _deb = Timer(const Duration(milliseconds: 350), () => _search(t));
+  }
+
+  Future<void> _search(String t) async {
+    _last = t;
+    setState(() => _busy = true);
+    final out = <(String, String, String)>[];
+    // 1) gömülü BIST listesi (anında)
+    final n = _norm(t);
+    for (final e in _bistList) {
+      if (_norm(e.$1).startsWith(n) || _norm(e.$2).contains(n)) {
+        out.add(('${e.$1}.IS', e.$2, 'BIST'));
+      }
+    }
+    // 2) Yahoo arama servisi
+    try {
+      final j = await httpGetJson(
+          Uri.https('query1.finance.yahoo.com', '/v1/finance/search',
+              {'q': t, 'quotesCount': '20', 'newsCount': '0', 'lang': 'tr-TR', 'region': 'TR'}),
+          ua: _ua);
+      for (final x in (j['quotes'] as List? ?? const [])) {
+        final sym = (x['symbol'] ?? '').toString();
+        if (sym.isEmpty) continue;
+        final nm = (x['shortname'] ?? x['longname'] ?? sym).toString();
+        final ex = (x['exchDisp'] ?? x['exchange'] ?? '').toString();
+        if (out.any((o) => o.$1 == sym)) continue;
+        out.add((sym, nm, sym.endsWith('.IS') ? 'BIST' : ex));
+      }
+    } catch (_) {}
+    // BIST sonuçları önde
+    out.sort((a, b) {
+      final ai = a.$1.endsWith('.IS') ? 0 : 1, bi = b.$1.endsWith('.IS') ? 0 : 1;
+      return ai != bi ? ai - bi : a.$1.compareTo(b.$1);
+    });
+    if (!mounted || _last != t) return;
+    setState(() {
+      _res = out;
+      _busy = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final t = _c.text.trim();
+    return AlertDialog(
+      title: Text(widget.bist ? tx('Hisse ara') : tx('Sembol ara')),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: _c,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: _onChanged,
+            decoration: InputDecoration(
+              labelText: tx('İlk 3 harfi yaz (ör. THY)'),
+              suffixIcon: _busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 340),
+              child: ListView(shrinkWrap: true, children: [
+                if (t.length < 3)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(tx('Aramak için en az 3 harf yaz.'),
+                        style: TextStyle(color: p.soft, fontSize: 13)),
+                  ),
+                for (final r in _res)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(r.$1.replaceAll('.IS', ''),
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: Text(r.$3, style: TextStyle(fontSize: 11.5, color: p.soft)),
+                    onTap: () => Navigator.pop(context, (r.$1, r.$2)),
+                  ),
+                if (t.length >= 3 && !_busy && _res.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(tx('Sonuç yok. Kodu bilirsen aşağıdan doğrudan ekleyebilirsin.'),
+                        style: TextStyle(color: p.soft, fontSize: 13)),
+                  ),
+                if (t.length >= 2)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.add_circle_outline_rounded),
+                    title: Text(tx('“{0}” kodunu doğrudan ekle', [t.toUpperCase()])),
+                    onTap: () => Navigator.pop(context, (_ys(t.toUpperCase().replaceAll(' ', '')), t.toUpperCase())),
+                  ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Vazgeç'))),
+      ],
     );
   }
 }

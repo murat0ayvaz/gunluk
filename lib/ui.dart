@@ -234,6 +234,7 @@ class _SubDialogState extends State<_SubDialog> {
   late bool _routine;
   late bool _isMax;
   late bool _summable;
+  late bool _check; // 1.25.99: hedef yok
   late Set<int> _days;
   String? _err;
 
@@ -248,6 +249,7 @@ class _SubDialogState extends State<_SubDialog> {
     _routine = s?.routine ?? false;
     _isMax = s?.isMax ?? false;
     _summable = s?.summable ?? true;
+    _check = s?.check ?? false;
     _days = Set<int>.from(s?.days ?? {1, 2, 3, 4, 5, 6, 7});
   }
 
@@ -260,7 +262,7 @@ class _SubDialogState extends State<_SubDialog> {
   }
 
   // Hedef alanı: rutinse veya toplanmayan (ör. kilo) veriyse görünür
-  bool get _showGoal => !widget.simple && (_routine || !_summable);
+  bool get _showGoal => !widget.simple && !_check && (_routine || !_summable);
 
   void _ok() {
     final name = _name.text.trim();
@@ -285,6 +287,7 @@ class _SubDialogState extends State<_SubDialog> {
         goal: goal,
         isMax: _showGoal && _routine && _summable && _isMax,
         summable: widget.simple ? true : _summable,
+        check: !widget.simple && _routine && _check,
         days: _days,
       ),
     );
@@ -331,8 +334,15 @@ class _SubDialogState extends State<_SubDialog> {
                   onChanged: (v) => setState(() => _days = v),
                 ),
                 const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tx('Hedef yok')),
+                  subtitle: Text(tx('Sayı girilmez, sadece “yapıldı” işaretlenir (ilaç al, oruç tut...)')),
+                  value: _check,
+                  onChanged: (v) => setState(() => _check = v),
+                ),
               ],
-              SwitchListTile(
+              if (!_check) SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tx('Değerler toplanır')),
                 subtitle:

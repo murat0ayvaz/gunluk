@@ -36,6 +36,27 @@ class _Item {
   const _Item(this.id, this.topic, this.front, this.exp, this.ex, this.builtin);
 }
 
+/// 1.25.99: İngilizce kelime / kalıp konusu mu? (ilk bakışta sadece İngilizce görünür, anlam göz simgesiyle açılır)
+bool _engVocab(String topicId) {
+  final i = topicId.indexOf('.');
+  if (i < 0) return false;
+  final sid = topicId.substring(0, i);
+  if (sid != 'lgs_ing' && sid != 'dil_en') return false;
+  final s = _subj(sid);
+  if (s == null) return false;
+  for (final t in s.topics) {
+    if (t.id == topicId) {
+      final n = t.name;
+      return n.contains('elime') || n.contains('alıp') || n.contains('diom') || n.contains('kökleri');
+    }
+  }
+  return false;
+}
+
+/// Örnek cümle verisi "İngilizce cümle ## Türkçesi" biçimindedir (1.25.99)
+String _exEn(String ex) => ex.split(' ## ').first;
+String _exTr(String ex) => ex.contains(' ## ') ? ex.split(' ## ').last : '';
+
 StudySubjectDef? _subj(String id) {
   for (final s in studySubjects) {
     if (s.id == id) return s;
@@ -732,11 +753,22 @@ class _TopicListPage extends StatelessWidget {
 // ---------------------------------------------------------------
 // Konu: bilgi parçaları + notlar + ses kayıtları
 // ---------------------------------------------------------------
-class _TopicPage extends StatelessWidget {
+class _TopicPage extends StatefulWidget {
   final String sid;
   final String topicId;
   final String name;
   const _TopicPage(this.sid, this.topicId, this.name);
+
+  @override
+  State<_TopicPage> createState() => _TopicPageState();
+}
+
+class _TopicPageState extends State<_TopicPage> {
+  String get sid => widget.sid;
+  String get topicId => widget.topicId;
+  String get name => widget.name;
+  bool _all = false; // 1.25.99: "Anlamları göster" (hepsi açık)
+  final Set<String> _open = {}; // tek tek açılan kartlar
 
   Future<void> _edit(BuildContext context, _Item? it) async {
     final r = await showDialog<List<String>>(
@@ -825,6 +857,26 @@ class _TopicPage extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: p.soft)),
                 ),
+              if (items.isNotEmpty && _engVocab(topicId))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [
+                    Icon(Icons.translate_rounded, size: 20, color: p.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text(
+                            name.contains('alıp') || name.contains('kökleri') ? tx('Kalıplar') : tx('Kelimeler'),
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink))),
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        _all = !_all;
+                        _open.clear();
+                      }),
+                      icon: Icon(_all ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                      label: Text(_all ? tx('Anlamları gizle') : tx('Anlamları göster')),
+                    ),
+                  ]),
+                ),
               for (final i in items) _piece(context, p, i),
               const SizedBox(height: 14),
               _header(p, tx('Notlar'), Icons.sticky_note_2_outlined,
@@ -880,7 +932,7 @@ class _TopicPage extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                      tx('Ses kayıtları yedek dosyasına girmez; yalnız bu telefonda durur.'),
+                      tx('Ses kayıtları yedek .zip dosyasına ve otomatik yedeğe girer.'),
                       style: TextStyle(color: p.soft, fontSize: 11.5)),
                 ),
             ],
@@ -911,9 +963,47 @@ class _TopicPage extends StatelessWidget {
         ],
       );
 
+  /// 1.25.99: kelime kartı gövdesi: İngilizce örnek cümle hep görünür; Türkçe karşılık ve cümlenin Türkçesi göz simgesiyle açılır
+  Widget _vocabBody(Pal p, _Item i, bool open) {
+    final en = _exEn(i.ex);
+    final tr = _exTr(i.ex);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8, top: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (en.isNotEmpty)
+          Text(en,
+              style: TextStyle(color: p.ink, fontSize: 14.5, fontStyle: FontStyle.italic, height: 1.4)),
+        const SizedBox(height: 6),
+        if (open) ...[
+          Text(i.exp, style: TextStyle(color: p.ink, fontSize: 16, fontWeight: FontWeight.w600)),
+          if (tr.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(tr, style: TextStyle(color: p.soft, fontSize: 13.5, height: 1.4)),
+            ),
+        ] else
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Icon(Icons.visibility_outlined, size: 30, color: p.soft.withOpacity(0.4)),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _piece(BuildContext context, Pal p, _Item i) {
     final inRev = _inRev(i);
-    return Container(
+    final vocab = _engVocab(i.topic);
+    final open = !vocab || _all || _open.contains(i.id);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: vocab
+          ? () => setState(() {
+                if (!_open.remove(i.id)) _open.add(i.id);
+              })
+          : null,
+      child: Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 6),
       decoration: BoxDecoration(
@@ -955,7 +1045,8 @@ class _TopicPage extends StatelessWidget {
               ),
             ],
           ),
-          if (i.exp.isNotEmpty)
+          if (vocab) _vocabBody(p, i, open),
+          if (!vocab && i.exp.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 8, top: 2),
               child: i.exp.contains('||')
@@ -966,7 +1057,7 @@ class _TopicPage extends StatelessWidget {
                   : Text(i.exp,
                       style: TextStyle(color: p.ink, fontSize: 14, height: 1.4)),
             ),
-          if (i.ex.isNotEmpty)
+          if (!vocab && i.ex.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 8, top: 4),
               child: Text(i.ex,
@@ -995,6 +1086,7 @@ class _TopicPage extends StatelessWidget {
                   ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -1099,7 +1191,7 @@ class _NotesBlock extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                    tx('Ses kayıtları yedek dosyasına girmez; yalnız bu telefonda durur.'),
+                    tx('Ses kayıtları yedek .zip dosyasına ve otomatik yedeğe girer.'),
                     style: TextStyle(color: p.soft, fontSize: 11.5)),
               ),
           ],
@@ -2559,6 +2651,7 @@ class _ReviewPage extends StatefulWidget {
 class _ReviewPageState extends State<_ReviewPage> {
   late final List<_Item> _q = List.of(widget.items)..shuffle(Random());
   bool _shown = false; // Bilmiyorum -> açıklama gösteriliyor
+  bool _flip = false; // 1.25.99: İngilizce kelime kartı arka yüzde mi
   int _known = 0;
   late final int _total = widget.items.length;
 
@@ -2566,7 +2659,10 @@ class _ReviewPageState extends State<_ReviewPage> {
     final c = _q.removeAt(0);
     store.studyKnow(c.id);
     _known++;
-    setState(() => _shown = false);
+    setState(() {
+      _shown = false;
+      _flip = false;
+    });
   }
 
   /// Konu özeti parçası ve soru-cevap değil: içerik baştan görünür
@@ -2577,7 +2673,10 @@ class _ReviewPageState extends State<_ReviewPage> {
     if (_plain(_q.first)) {
       _next(); // içerik zaten görünüyordu; kart sona gider
     } else {
-      setState(() => _shown = true);
+      setState(() {
+        _shown = true;
+        _flip = true; // kelime kartı: Türkçe karşılık için çevrilir
+      });
     }
   }
 
@@ -2585,7 +2684,10 @@ class _ReviewPageState extends State<_ReviewPage> {
     // Bilinmeyen kart sıranın sonuna gider; oturumda tekrar karşına çıkar
     final c = _q.removeAt(0);
     _q.add(c);
-    setState(() => _shown = false);
+    setState(() {
+      _shown = false;
+      _flip = false;
+    });
   }
 
   @override
@@ -2623,6 +2725,89 @@ class _ReviewPageState extends State<_ReviewPage> {
         ),
       );
 
+  /// 1.25.99: kelime kartı: ortalamanın biraz üstünde, daraltılmış; dokununca 3B çevrilir.
+  /// Ön yüz: İngilizce kelime + İngilizce örnek cümle. Arka yüz: Türkçe karşılık + cümlenin Türkçesi.
+  Widget _flipCard(Pal p, _Item c) => LayoutBuilder(builder: (context, bc) {
+        final h = bc.maxHeight * 0.62;
+        return Align(
+          alignment: const Alignment(0, -0.3),
+          child: GestureDetector(
+            onTap: () => setState(() => _flip = !_flip),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: _flip ? 1 : 0),
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeInOut,
+              builder: (context, v, _) {
+                final back = v > 0.5;
+                return Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(v * pi),
+                  child: Transform(
+                    alignment: Alignment.center,
+                    // arka yüz ayna görüntüsü olmasın diye yarım tur geri çevrilir
+                    transform: Matrix4.identity()..rotateY(back ? pi : 0),
+                    child: _face(p, c, back, h),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      });
+
+  Widget _face(Pal p, _Item c, bool back, double h) {
+    final en = _exEn(c.ex);
+    final tr = _exTr(c.ex);
+    return Container(
+      height: h,
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (!back) ...[
+            Text(c.front,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: p.ink)),
+            if (en.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(en,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 17, fontStyle: FontStyle.italic, color: p.soft, height: 1.4)),
+            ],
+            const SizedBox(height: 22),
+            Icon(Icons.touch_app_outlined, size: 22, color: p.soft.withOpacity(0.4)),
+          ] else ...[
+            Text(c.exp,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.ink)),
+            if (tr.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(tr,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, color: p.ink, height: 1.4)),
+            ],
+            if (en.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(en,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 14, fontStyle: FontStyle.italic, color: p.soft, height: 1.4)),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _card(Pal p) {
     final c = _q.first;
     return Column(
@@ -2635,7 +2820,7 @@ class _ReviewPageState extends State<_ReviewPage> {
         LinearProgressIndicator(value: _total == 0 ? 0 : _known / _total),
         const SizedBox(height: 16),
         Expanded(
-          child: Container(
+          child: _engVocab(c.topic) ? _flipCard(p, c) : Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: p.card,

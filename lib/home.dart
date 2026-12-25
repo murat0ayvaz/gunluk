@@ -349,7 +349,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } else if (res.value != null) {
       store.setEntry(sub.id, dKey(day), res.value!);
     }
-    if (res.goalSet) store.setGoal(sub.id, res.goal);
+    if (res.goalSet) {
+      if (res.check != sub.check) store.setCheck(sub.id, res.check); // 1.25.99: hedef yok
+      if (!res.check) store.setGoal(sub.id, res.goal);
+    }
   }
 
   /// Sola kaydırma (kısa): rutini sadece bu güne özel gizler.
@@ -1542,7 +1545,30 @@ class _DayRowState extends State<DayRow> with SingleTickerProviderStateMixin {
             ),
             ),
           ),
-          if (e != null && !_editing)
+          // 1.25.99: "Hedef yok" rutini: sayı yerine yuvarlak onay düğmesi; dokununca yapıldı / geri al
+          if (sub.check)
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                if (e == null) {
+                  store.setEntry(sub.id, widget.date, 1);
+                  if (mounted) showStreakIfAny(context, sub, widget.date);
+                } else {
+                  store.deleteEntry(e.id);
+                }
+                if (mounted) setState(() {});
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(
+                    e != null
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 32,
+                    color: e != null ? const Color(0xFF2E8B57) : p.soft),
+              ),
+            )
+          else if (e != null && !_editing)
             // Veri varsa: değer + kalan bilgisi. Dokununca yeniden girilebilir.
             InkWell(
               borderRadius: BorderRadius.circular(8),

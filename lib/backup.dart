@@ -16,8 +16,8 @@ import 'ui.dart';
 //  1) Dosya yedeği: tek bir .zip (veriler + ses kayıtları). "Kaydet" ile telefonun dosya
 //     seçicisinden istediğin yere (İndirilenler, Drive...) yazılır.
 //  2) Dosyadan geri yükleme: .zip ya da eski .json yedeği.
-//  3) Otomatik yedek: haftada / günde bir veriler İndirilenler/GunlukYedek klasörüne
-//     .json olarak yazılır (Android 10+). Uygulama kaldırılsa da dosya silinmez.
+//  3) Otomatik yedek: seçilen gün aralığında (1.25.99: 1/3/7/10/15/30) veriler + ses kayıtları İndirilenler/GunlukYedek klasörüne
+//     .zip olarak yazılır (Android 10+). Uygulama kaldırılsa da dosya silinmez.
 //  4) Hatırlatma: son yedekten 7 gün geçtiyse ana ekranda ve telefon bildiriminde uyarı.
 //  Ayarlar anahtarları (store.prof): abk (0 kapalı, 1 haftalık, 2 günlük),
 //  lastbk (son yedek, ms), lastabk (son otomatik yedek, ms), bkbase (ilk açılış, ms).
@@ -162,11 +162,13 @@ Future<void> autoBackupTick() async {
       backupRemSync();
       return;
     }
-    final gap = mode == 2 ? _kDay : 7 * _kDay;
+    // 1.25.99: aralık gün olarak seçilir (abkd); eski ayarlar: 1 = haftalık (7), 2 = günlük (1)
+    final gap = backupIntervalDays() * _kDay;
     if (now - store.pInt('lastabk', 0) >= gap) {
-      final js = Uint8List.fromList(utf8.encode(store.exportBackup()));
+      // 1.25.99: otomatik yedek de artık .zip (veriler + ses kayıtları + ders kayıtları)
+      final zip = await buildBackupZip();
       final ok = await AppsChannel.saveDownload(
-          'DailyRoutine-otomatik-${_stamp()}.json', js);
+          'DailyRoutine-otomatik-${_stamp()}.zip', zip);
       if (ok) {
         store.setProf('lastabk', now);
         store.setProf('lastbk', now);
@@ -174,6 +176,13 @@ Future<void> autoBackupTick() async {
     }
     backupRemSync();
   } catch (_) {}
+}
+
+/// 1.25.99: otomatik yedek aralığı (gün). abkd varsa o; yoksa eski ayardan (2 = 1 gün, 1 = 7 gün)
+int backupIntervalDays() {
+  final d = store.pInt('abkd', 0);
+  if (d > 0) return d;
+  return store.pInt('abk', 1) == 2 ? 1 : 7;
 }
 
 /// Son yedek (ya da ilk açılış) zamanı; yoksa 0
@@ -186,7 +195,7 @@ int _backupBase() {
 bool backupDue() {
   final b = _backupBase();
   if (b == 0) return false;
-  return DateTime.now().millisecondsSinceEpoch - b > 7 * _kDay;
+  return DateTime.now().millisecondsSinceEpoch - b > backupIntervalDays() * _kDay;
 }
 
 int backupDaysAgo() {
@@ -200,7 +209,7 @@ Future<void> backupRemSync() async {
   try {
     final b = _backupBase();
     if (b == 0) return;
-    var when = DateTime.fromMillisecondsSinceEpoch(b + 7 * _kDay);
+    var when = DateTime.fromMillisecondsSinceEpoch(b + backupIntervalDays() * _kDay);
     final now = DateTime.now();
     if (when.isBefore(now)) {
       // süre geçmişse yarın 10:00'da hatırlat
@@ -212,7 +221,7 @@ Future<void> backupRemSync() async {
     }
     await Notifier.cancelOnce(_kRemId);
     await Notifier.scheduleOnce(
-        _kRemId, tx('Bir haftadır yedek almadın. Ayarlar > Yedek\'ten kaydet.'), when);
+        _kRemId, tx('{0} gündür yedek almadın. Ayarlar > Yedek\'ten kaydet.', [backupIntervalDays()]), when);
   } catch (_) {}
 }
 

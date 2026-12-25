@@ -34,8 +34,9 @@ class RowEditResult {
   final double? goal; // yeni hedef (goalSet true ise geçerli)
   final bool goalSet;
   final bool openSub; // "Alt kategoriyi düzenle" istendi
+  final bool check; // 1.25.99: hedef yok (sadece yapıldı)
   const RowEditResult(this.value, this.deleteEntry, this.days, this.rh, this.rm,
-      {this.goal, this.goalSet = false, this.openSub = false});
+      {this.goal, this.goalSet = false, this.openSub = false, this.check = false});
 }
 
 Future<RowEditResult?> showRowEditDialog(BuildContext context,
@@ -63,6 +64,7 @@ class _RowEditDialogState extends State<_RowEditDialog> {
   late int _rm = widget.sub.rm;
   late final TextEditingController _g = TextEditingController(
       text: widget.sub.goal == null ? '' : plain(widget.sub.goal!));
+  late bool _check = widget.sub.check; // 1.25.99: hedef yok
   String? _err;
   String? _gerr;
 
@@ -83,7 +85,7 @@ class _RowEditDialogState extends State<_RowEditDialog> {
       }
     }
     double? g;
-    if (widget.sub.routine) {
+    if (widget.sub.routine && !_check) {
       if (_g.text.trim().isNotEmpty) {
         g = parseNum(_g.text);
         if (g == null || g < 0) {
@@ -95,7 +97,7 @@ class _RowEditDialogState extends State<_RowEditDialog> {
     Navigator.pop(
         context,
         RowEditResult(v, false, _days, _rh, _rm,
-            goal: g, goalSet: widget.sub.routine));
+            goal: g, goalSet: widget.sub.routine, check: _check));
   }
 
   @override
@@ -122,6 +124,14 @@ class _RowEditDialogState extends State<_RowEditDialog> {
               onSubmitted: (_) => _ok(),
             ),
             if (sub.routine) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tx('Hedef yok')),
+                subtitle: Text(tx('Sayı girilmez, sadece “yapıldı” işaretlenir')),
+                value: _check,
+                onChanged: (v) => setState(() => _check = v),
+              ),
+              if (!_check) ...[
               const SizedBox(height: 12),
               TextField(
                 controller: _g,
@@ -133,6 +143,7 @@ class _RowEditDialogState extends State<_RowEditDialog> {
                   errorText: _gerr,
                 ),
               ),
+              ],
               const SizedBox(height: 16),
               Text(tx('Hangi günler?'),
                   style: TextStyle(fontSize: 12.5, color: p.soft)),

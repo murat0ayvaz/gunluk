@@ -13,7 +13,7 @@ import 'voicecmd.dart' show voiceListener;
 // SES KAYDI
 //  - recordVoice(): mikrofonla kayıt penceresi; bitince dosya adını döndürür
 //  - VoicePlayButton / VoiceTile: kaydı çal / durdur
-//  Kayıtlar uygulamanın kendi "voice" klasöründe durur (yedek dosyasına girmez).
+//  Kayıtlar uygulamanın kendi "voice" klasöründe durur (yedek .zip dosyasına girer).
 // ---------------------------------------------------------------
 
 /// Kayıt penceresini açar; "Bitir" ile kaydedilen dosyanın ADINI döndürür
@@ -46,6 +46,7 @@ class _RecorderDialogState extends State<_RecorderDialog> {
   String? _path;
   String? _err;
   bool _busy = false;
+  bool _paused = false; // 1.25.99: duraklatıldı mı (süre sayacı da durur)
 
   @override
   void initState() {
@@ -75,11 +76,26 @@ class _RecorderDialogState extends State<_RecorderDialog> {
       _name = name;
       _path = path;
       _t = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _sec++);
+        if (mounted && !_paused) setState(() => _sec++); // duraklatılınca sayaç ilerlemez
       });
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _err = tx('Kayıt başlatılamadı.'));
+    }
+  }
+
+  /// 1.25.99: duraklat / devam et. "Kaydet"e basılana kadar hepsi TEK dosyada kalır.
+  Future<void> _togglePause() async {
+    if (_busy || _path == null) return;
+    try {
+      if (_paused) {
+        await _rec.resume();
+      } else {
+        await _rec.pause();
+      }
+      if (mounted) setState(() => _paused = !_paused);
+    } catch (_) {
+      if (mounted) setState(() => _err = tx('Kayıt duraklatılamadı.'));
     }
   }
 
@@ -120,9 +136,9 @@ class _RecorderDialogState extends State<_RecorderDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.mic_rounded,
+          Icon(_paused ? Icons.pause_circle_filled_rounded : Icons.mic_rounded,
               size: 56,
-              color: _err == null ? const Color(0xFFD64545) : p.soft),
+              color: _err != null ? p.soft : (_paused ? const Color(0xFFE0A030) : const Color(0xFFD64545))),
           const SizedBox(height: 8),
           if (_err != null)
             Text(_err!, textAlign: TextAlign.center)
@@ -133,7 +149,7 @@ class _RecorderDialogState extends State<_RecorderDialog> {
           if (_err == null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(tx('Kaydediliyor...'),
+              child: Text(_paused ? tx('Duraklatıldı') : tx('Kaydediliyor...'),
                   style: TextStyle(color: p.soft)),
             ),
         ],
@@ -141,10 +157,15 @@ class _RecorderDialogState extends State<_RecorderDialog> {
       actions: [
         TextButton(onPressed: _cancel, child: Text(tx('Vazgeç'))),
         if (_err == null)
+          OutlinedButton.icon(
+              onPressed: _togglePause,
+              icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+              label: Text(_paused ? tx('Devam') : tx('Duraklat'))),
+        if (_err == null)
           FilledButton.icon(
               onPressed: _finish,
-              icon: const Icon(Icons.stop_rounded),
-              label: Text(tx('Bitir'))),
+              icon: const Icon(Icons.check_rounded),
+              label: Text(tx('Kaydet'))),
       ],
     );
   }

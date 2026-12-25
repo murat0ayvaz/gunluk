@@ -115,10 +115,12 @@ class SplashPage extends StatefulWidget {
   State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage> {
-  // 1.25.90: veri okununca 5 sn sonra ekran kendiliğinden geçer; halkaya basınca hemen geçer.
+class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateMixin {
+  // 1.25.98: ekran TAM 5 sn açık kalır (süre ekran açılınca başlar); veri hazırsa 5. sn'de geçer.
   Timer? _auto;
   bool _went = false;
+  bool _due = false; // 5 sn doldu mu
+  late final AnimationController _wave; // su dalgası + baloncuklar için sürekli ilerleyen faz
 
   void _go() {
     if (_went) return; // çift geçişi engelle (hem zamanlayıcı hem dokunuş)
@@ -128,15 +130,17 @@ class _SplashPageState extends State<SplashPage> {
   }
 
   void _arm() {
-    if (widget.ready && _auto == null && !_went) {
-      _auto = Timer(const Duration(seconds: 5), _go);
-    }
+    if (_due && widget.ready && !_went) _go();
   }
 
   @override
   void initState() {
     super.initState();
-    _arm();
+    _wave = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+    _auto = Timer(const Duration(seconds: 5), () {
+      _due = true;
+      _arm();
+    });
   }
 
   @override
@@ -148,13 +152,9 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void dispose() {
     _auto?.cancel();
+    _wave.dispose();
     super.dispose();
   }
-
-  late final String _tip = () {
-    final t = _tips();
-    return t[Random().nextInt(t.length)];
-  }();
 
   // Açılışta gösterilen rastgele motivasyon sözü
   late final int _quoteSeed =
@@ -176,37 +176,40 @@ class _SplashPageState extends State<SplashPage> {
     return tx('Hedeflerinin %{0} kadarına ulaştın. Bitirmene çok az kaldı!', [p]);
   }
 
-  Widget _ring(GoalStat g) {
+  // 1.25.98: halka yerine hareketli SU dairesi (su takibindeki gibi). Seviye = bugünkü hedef yüzdesi.
+  Widget _ring(GoalStat g, double size) {
     return SizedBox(
-      width: 112,
-      height: 112,
+      width: size,
+      height: size,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: g.pct / 100),
-        duration: const Duration(milliseconds: 1000),
+        duration: const Duration(milliseconds: 1800),
         curve: Curves.easeOutCubic,
-        builder: (context, v, _) => Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox(
-              width: 112,
-              height: 112,
-              child: CircularProgressIndicator(
-                value: v,
-                strokeWidth: 10,
-                backgroundColor: const Color(0xFFDEF0F0),
-                color: g.all ? const Color(0xFF2E8B57) : _sAcc,
-              ),
-            ),
-            // 1.25.90: yüzdenin altında "Devam" yazar; halkaya basınca ekran geçer
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('%${(v * 100).round()}',
-                  style: const TextStyle(
-                      fontSize: 28, fontWeight: FontWeight.w800, color: _sInk)),
-              Text(tx('Devam'),
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: _sAcc)),
-            ]),
-          ],
+        builder: (context, v, _) => AnimatedBuilder(
+          animation: _wave,
+          builder: (context, _) {
+            final label = '%${(v * 100).round()}';
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                    size: Size(size, size),
+                    painter: _WaterPainter(level: v, phase: _wave.value, done: g.all)),
+                // yazı: beyaz kenarlıklı, su üstünde de okunur
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w800,
+                        foreground: Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = 5
+                          ..color = Colors.white)),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 38, fontWeight: FontWeight.w800, color: _sInk)),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -214,8 +217,6 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pool = builtInQuotes('motivation', appLang);
-    final q = pool.isEmpty ? null : pool[_quoteSeed % pool.length];
     final g = widget.ready ? store.todayGoals() : const GoalStat(0, 0);
     final showGoal = widget.ready && g.total > 0;
     return Scaffold(
@@ -223,6 +224,7 @@ class _SplashPageState extends State<SplashPage> {
       body: LayoutBuilder(
         builder: (context, c) {
           final imgH = _imageHeight(c.maxWidth, c.maxHeight, 330);
+          final ringS = 150.0; // su dairesi çapı
           final k = c.maxWidth / 1080; // tasarım 1080 px genişliğe göre çizildi
           final solidFrom = imgH * 1150 / 1200 - 1; // görselin altındaki düz renk bandının başı
           return Stack(
@@ -280,57 +282,63 @@ class _SplashPageState extends State<SplashPage> {
                   ),
                 ]),
               ),
-              // Yüzde, açıklama, söz ve ipucu: halka görselin altındaki geçişe oturur
+              // 1.25.98: su dairesi, kapak görseli ile açık zemin sınırının TAM ortasında (büyütüldü)
+              if (showGoal)
+                Positioned(
+                  top: imgH - ringS / 2,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: GestureDetector(
+                        behavior: HitTestBehavior.opaque, onTap: _go, child: _ring(g, ringS)),
+                  ),
+                ),
+              // Mesaj + ince çizgi + hadis + ayet: halkanın altındaki açık alanda tek blok, dikey ortalı
               Positioned(
-                top: imgH - 24,
+                top: imgH + ringS / 2 + 8,
                 left: 24,
                 right: 24,
-                bottom: 78,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: c.maxWidth - 48),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showGoal) ...[
-                          GestureDetector(
-                              behavior: HitTestBehavior.opaque, onTap: _go, child: _ring(g)),
-                          const SizedBox(height: 18),
-                          Text(
-                            _message(g),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: _sInk, fontSize: 16, fontWeight: FontWeight.w700, height: 1.35),
-                          ),
-                          const SizedBox(height: 10),
-                        ] else
-                          const SizedBox(height: 40),
-                        if (q != null)
-                          Text(
-                            q.ref.isEmpty ? '“${q.text}”' : '“${q.text}”\n— ${q.ref}',
+                bottom: 36,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: c.maxWidth - 48),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showGoal) ...[
+                            Text(
+                              _message(g),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: _sInk, fontSize: 16, fontWeight: FontWeight.w700, height: 1.35),
+                            ),
+                            const SizedBox(height: 14),
+                            Container(width: 26, height: 1.5, color: _sAcc),
+                            const SizedBox(height: 14),
+                          ],
+                          // 1.25.96: SABİT hadis ve ayet (anlam + kaynak numarası)
+                          const Text(
+                            '“Allah katında amellerin en sevimlisi, az da olsa devamlı olanıdır.”\n— Buhârî, 6464; Müslim, 783',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                color: _sSoft,
-                                fontSize: showGoal ? 14.5 : 16,
-                                height: 1.4,
-                                fontStyle: FontStyle.italic),
+                                color: _sSoft, fontSize: 14.5, height: 1.4, fontStyle: FontStyle.italic),
                           ),
-                        const SizedBox(height: 16),
-                        Container(width: 26, height: 1.5, color: _sAcc),
-                        const SizedBox(height: 10),
-                        Text(
-                          _tip,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: _sTip, fontSize: 12, height: 1.35),
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                          const Text(
+                            '“Kalıcı salih ameller Rabbinin katında sevapça daha hayırlı ve umut bakımından daha iyidir.”\n— Kehf, 18/46',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: _sSoft, fontSize: 14.5, height: 1.4, fontStyle: FontStyle.italic),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              // 1.25.90: "Geç" düğmesi kaldırıldı. Hedef yoksa ortada sadece "Devam" yuvarlağı; veri okunurken dönen halka
+              // veri okunurken dönen küçük halka
               if (!widget.ready)
                 const Positioned(
                   right: 16,
@@ -339,27 +347,11 @@ class _SplashPageState extends State<SplashPage> {
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2.5, color: _sAcc)),
-                )
-              else if (!showGoal)
-                Positioned(
-                  right: 0,
-                  left: 0,
-                  bottom: 24,
-                  child: Center(
-                    child: GestureDetector(
-                      onTap: _go,
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: _sAcc),
-                        child: Text(tx('Devam'),
-                            style: const TextStyle(
-                                color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                      ),
-                    ),
-                  ),
                 ),
+              // 1.25.98: hedef yoksa "Devam" yazısı yok; ekrana dokununca geçer
+              if (widget.ready && !showGoal)
+                Positioned.fill(
+                    child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _go)),
               if (showGoal && g.all) const Positioned.fill(child: FireworksOverlay()),
             ],
           );
@@ -367,6 +359,67 @@ class _SplashPageState extends State<SplashPage> {
       ),
     );
   }
+}
+
+// 1.25.98: hareketli su dairesi. İki kayan dalga katmanı + yükselen küçük baloncuklar; dış çizgi ince ve silik.
+class _WaterPainter extends CustomPainter {
+  final double level; // 0..1
+  final double phase; // 0..1 (sürekli döner)
+  final bool done;
+  _WaterPainter({required this.level, required this.phase, required this.done});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width / 2;
+    final c = Offset(r, r);
+    final circle = Path()..addOval(Rect.fromCircle(center: c, radius: r - 2));
+    // zemin: yarı saydam açık
+    canvas.drawPath(circle, Paint()..color = const Color(0xCCFFFFFF));
+    canvas.save();
+    canvas.clipPath(circle);
+    final top = size.height - (size.height - 4) * level - 2; // su yüzeyi
+    final amp = level <= 0.02 || level >= 0.99 ? 0.0 : 4.5;
+    Path wave(double ph, double a, double off) {
+      final p = Path()..moveTo(0, size.height);
+      for (double x = 0; x <= size.width; x += 3) {
+        final y = top + sin((x / size.width * 2 * pi) + ph * 2 * pi + off) * a;
+        p.lineTo(x, y);
+      }
+      p.lineTo(size.width, size.height);
+      p.close();
+      return p;
+    }
+    final c1 = done ? const Color(0xFF5CC38B) : const Color(0xFF7DBBE6);
+    final c2 = done ? const Color(0xFF2E8B57) : const Color(0xFF4A9AD0);
+    // arka dalga (açık, ters yönde), ön dalga (koyu)
+    canvas.drawPath(wave(-phase, amp, 1.2), Paint()..color = c1.withOpacity(0.55));
+    canvas.drawPath(wave(phase, amp * 0.8, 0), Paint()..color = c2.withOpacity(0.62));
+    // baloncuklar: faza göre yükselir, sudan çıkınca görünmez
+    if (level > 0.05) {
+      for (var i = 0; i < 6; i++) {
+        final seed = (i * 0.37 + 0.11) % 1.0;
+        final t = (phase * (1 + i % 2) + seed) % 1.0;
+        final bx = r + (sin(seed * 20) * (r * 0.55)) + sin(t * 2 * pi * 2 + i) * 3;
+        final by = size.height - 6 - (size.height - 6 - top) * t;
+        if (by < top + 4) continue;
+        canvas.drawCircle(Offset(bx, by), 1.8 + (i % 3) * 0.9,
+            Paint()..color = Colors.white.withOpacity(0.55 * (1 - t) + 0.15));
+      }
+    }
+    canvas.restore();
+    // ince, silik dış çizgi
+    canvas.drawCircle(
+        c,
+        r - 2,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = const Color(0x66FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaterPainter o) =>
+      o.level != level || o.phase != phase || o.done != done;
 }
 
 // ---------------------------------------------------------------

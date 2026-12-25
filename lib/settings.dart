@@ -594,19 +594,30 @@ class SettingsPage extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w700, color: p.ink)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
-                for (final e in [(0, tx('Kapalı')), (1, tx('Haftalık')), (2, tx('Günlük'))])
+                ChoiceChip(
+                  label: Text(tx('Kapalı')),
+                  selected: store.pInt('abk', 1) == 0,
+                  onSelected: (_) {
+                    store.setProf('abk', 0);
+                    autoBackupTick();
+                  },
+                ),
+                // 1.25.99: yedek aralığı gün olarak seçilir
+                for (final dn in [1, 3, 7, 10, 15, 30])
                   ChoiceChip(
-                    label: Text(e.$2),
-                    selected: store.pInt('abk', 1) == e.$1,
+                    label: Text(tx('{0} gün', [dn])),
+                    selected: store.pInt('abk', 1) != 0 && backupIntervalDays() == dn,
                     onSelected: (_) {
-                      store.setProf('abk', e.$1);
+                      store.setProf('abk', 1);
+                      store.setProf('abkd', dn);
+                      store.setProf('lastabk', 0); // seçimden sonra ilk yedek hemen alınır
                       autoBackupTick();
                     },
                   ),
               ]),
               const SizedBox(height: 6),
               Text(
-                tx('Otomatik yedek, verilerini telefonun İndirilenler/GunlukYedek klasörüne yazar (Android 10 ve üstü). Uygulamayı kaldırsan da dosya silinmez. Yeniden kurunca "Dosyadan geri yükle"yi seçip bu klasördeki en yeni dosyayı göster. Otomatik yedekte ses kayıtları yoktur; onlar için dosyaya kaydet.'),
+                tx('Otomatik yedek, seçtiğin gün aralığında verilerini ve ses/ders kayıtlarını .zip olarak telefonun İndirilenler/GunlukYedek klasörüne yazar (Android 10 ve üstü). Uygulamayı kaldırsan da dosya silinmez. Yeniden kurunca "Dosyadan geri yükle"yi seçip bu klasördeki en yeni dosyayı göster. Eski yedekleri ara sıra bu klasörden silebilirsin.'),
                 style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
               ),
               const SizedBox(height: 6),

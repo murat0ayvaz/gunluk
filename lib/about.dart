@@ -10,6 +10,17 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Rutinlerde “Hedef yok” seçeneği: sayı girmeden daireye dokunarak sadece “yapıldı” işaretlenir (ilaç al, oruç tut...).'),
+      tx('Ses kaydında Duraklat / Devam: Kaydet’e basana kadar tek dosya (tüm kayıtlarda geçerli).'),
+      tx('Otomatik yedek artık .zip (ses ve ders kayıtları dahil); gün aralığı seçilebilir (1/3/7/10/15/30).'),
+      tx('İngilizce kelime ve kalıplar: ilk bakışta sadece İngilizce, anlam göz simgesiyle açılır; her kelimeye örnek cümle ve Türkçesi eklendi.'),
+      tx('Kelime kartı: daraltıldı, dokununca çevrilir (ön yüz İngilizce + örnek cümle, arka yüz Türkçe).'),
+      tx('Borsa: 3 harfle hisse arama, ana bölümler düzenlenebilir (ekle/sil/sırala), sınırsız izleme listesi.'),
+      tx('Ses kaydı uyarı yazısı düzeltildi.'),
+      tx('Açılış ekranı: hareketli su dairesi (yüzde = bugünkü hedef), 5 sn sabit süre, “Devam” yazısı ve ipucu kaldırıldı.'),
+      tx('Açılış ekranında hadis ve ayet yazıları ekranın altına kaydırıldı.'),
+      tx('Açılış ekranına sabit hadis (Buhârî, Müslim) ve ayet (Kehf 18/46) eklendi.'),
+      tx('Namaz geri sayım bildirimi: büyük ve kırmızı geri sayım sayacı (başlık küçük kırmızı, alt satır gri).'),
       tx('Borsa: Medya sayfasında yeni "Borsa" sekmesi (BIST endeksleri, döviz, altın, kendi hisse listen; grafik için satıra dokun).'),
       tx('Ders sayfalarına genel not ve ses kaydı; LGS sayfasında "Not ve kayıtlar" sekmesi (hepsi tek yerde, aramalı).'),
       tx('Namaz geri sayım bildirimi yenilendi: kırmızı büyük başlık, altında büyük geri sayım sayacı.'),

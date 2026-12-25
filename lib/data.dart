@@ -99,6 +99,7 @@ class GoalStat {
 
 /// Hedefe ulaşıldı mı? (toplanan veriler için; en fazla = üst sınır)
 bool goalMet(SubCat s, double v) {
+  if (s.check) return v > 0; // 1.25.99: hedefsiz "yapıldı" rutini: kayıt varsa tamam
   final g = s.goal;
   if (g == null || !s.summable) return false;
   return s.isMax ? v <= g : v >= g;
@@ -166,6 +167,7 @@ class SubCat {
   double? goal; // günlük hedef (toplanmayanlarda: hedef değer)
   bool isMax; // true: hedef üst sınırdır (ör. kalori)
   bool summable; // false: toplam anlamsız (ör. kilo)
+  bool check; // 1.25.99: "Hedef yok": sayı girilmez, satırdaki daireye dokunarak sadece "yapıldı" işaretlenir (ilaç al, oruç tut...)
   Set<int> days; // rutinin görüneceği günler (1 = pazartesi ... 7 = pazar)
   Set<String> skip; // rutinin sadece o gün gizlendiği tarihler (yyyy-MM-dd)
   int rh; // rutin hatırlatma saati (-1 = hatırlatma yok)
@@ -182,6 +184,7 @@ class SubCat {
     this.goal,
     this.isMax = false,
     this.summable = true,
+    this.check = false,
     Set<int>? days,
     Set<String>? skip,
     this.rh = -1,
@@ -204,6 +207,7 @@ class SubCat {
         'goal': goal,
         'isMax': isMax,
         'summable': summable,
+        'check': check,
         'days': days.toList()..sort(),
         'skip': skip.toList()..sort(),
         'rh': rh,
@@ -221,6 +225,7 @@ class SubCat {
         goal: (j['goal'] as num?)?.toDouble(),
         isMax: (j['isMax'] ?? false) as bool,
         summable: (j['summable'] ?? true) as bool,
+        check: (j['check'] ?? false) as bool,
         days: ((j['days'] as List?) ?? [1, 2, 3, 4, 5, 6, 7])
             .map((e) => e as int)
             .toSet(),
@@ -406,7 +411,7 @@ class StudyNote {
       (j['m'] as num?)?.toInt() ?? 0);
 }
 
-/// Konuya ait ses kaydı (dosya, voice klasöründe; yedeğe girmez)
+/// Konuya ait ses kaydı (dosya, voice klasöründe; .zip yedeğe ve 1.25.99'dan itibaren otomatik .zip yedeğe girer)
 class StudyRec {
   final String id;
   final String topic;
@@ -1220,6 +1225,7 @@ class SubDraft {
   double? goal;
   bool isMax;
   bool summable;
+  bool check; // 1.25.99: hedef yok, sadece yapıldı
   Set<int> days;
   SubDraft({
     this.name = '',
@@ -1228,6 +1234,7 @@ class SubDraft {
     this.goal,
     this.isMax = false,
     this.summable = true,
+    this.check = false,
     Set<int>? days,
   }) : days = days ?? {1, 2, 3, 4, 5, 6, 7};
 
@@ -1238,6 +1245,7 @@ class SubDraft {
         goal: s.goal,
         isMax: s.isMax,
         summable: s.summable,
+        check: s.check,
         days: Set<int>.from(s.days),
       );
 }
@@ -3212,7 +3220,7 @@ class AppStore extends ChangeNotifier {
     var total = 0;
     for (final c in cats) {
       for (final s in c.subs) {
-        if (s.goal == null || !s.summable || s.isMax) continue;
+        if (!s.check && (s.goal == null || !s.summable || s.isMax)) continue; // 1.25.99: check rutinleri de sayılır
         if (!s.scheduledOn(day)) continue;
         total++;
         final e = entryFor(s.id, key);
@@ -3300,6 +3308,7 @@ class AppStore extends ChangeNotifier {
       goal: d.goal,
       isMax: d.isMax,
       summable: d.summable,
+      check: d.check,
       days: Set<int>.from(d.days),
     );
     c.subs.add(ns);
@@ -3317,6 +3326,7 @@ class AppStore extends ChangeNotifier {
     s.goal = d.goal;
     s.isMax = d.isMax;
     s.summable = d.summable;
+    s.check = d.check;
     s.days = d.days.isEmpty ? {1, 2, 3, 4, 5, 6, 7} : Set<int>.from(d.days);
     if (!s.routine) s.rh = -1; // rutin kapanınca hatırlatması da kalkar
     _commit();
@@ -3368,6 +3378,15 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
+  /// 1.25.99: "Hedef yok / sadece yapıldı" rutini aç-kapa
+  void setCheck(String subId, bool v) {
+    final s = subById(subId);
+    if (s == null) return;
+    s.check = v;
+    if (v) s.goal = null;
+    _commit();
+  }
+
   void setGoal(String subId, double? goal) {
     final s = subById(subId);
     if (s == null) return;
@@ -3403,6 +3422,7 @@ class AppStore extends ChangeNotifier {
   /// hedefsiz ya da toplanamayan (kilo gibi) rutinde kayıt varsa.
   bool entryDone(SubCat s, Entry? e) {
     if (e == null) return false;
+    if (s.check) return true;
     if (s.goal == null || !s.summable) return true;
     return goalMet(s, e.value);
   }

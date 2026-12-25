@@ -310,6 +310,7 @@ class _AddSheetState extends State<AddSheet> {
                       onChanged: (v) => setState(() => days = v),
                     ),
                     const SizedBox(height: 12),
+                    if (!sub.check) // 1.25.99: hedef yok rutininde hedef alanı yok
                     TextField(
                       controller: _goal,
                       keyboardType: numberKeyboard,

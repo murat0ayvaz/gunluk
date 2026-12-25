@@ -266,7 +266,10 @@ class _RoutinesPageState extends State<RoutinesPage> {
     } else if (res.value != null) {
       store.setEntry(sub.id, dKey(day), res.value!);
     }
-    if (res.goalSet) store.setGoal(sub.id, res.goal);
+    if (res.goalSet) {
+      if (res.check != sub.check) store.setCheck(sub.id, res.check); // 1.25.99: hedef yok
+      if (!res.check) store.setGoal(sub.id, res.goal);
+    }
   }
 
   void _remove(BuildContext context, SubCat sub, String date, bool full) {
