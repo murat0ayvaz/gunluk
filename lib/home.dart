@@ -1839,6 +1839,15 @@ class _ShortcutGrid extends StatelessWidget {
           },
         )),
     ];
+    // 1.25.100: ders / konu / medya sekmesi / borsa kısayolları (raptiyeyle eklenenler); dokununca bağlantıyı açar
+    for (final lp in store.linkPins) {
+      tiles.add(_tile(context, p,
+          label: lp.length > 1 ? lp[1] : linkLabel(lp.first),
+          color: p.tint(const Color(0xFF4C8DF6)),
+          icon: linkIcon(lp.first),
+          badge: null,
+          onTap: () => openLink(context, lp.first)));
+    }
     if (tiles.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 14, 0, 14),

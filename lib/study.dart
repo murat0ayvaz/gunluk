@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:math' show Random, pi; // 1.25.99: pi kart çevirme animasyonu için
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,8 +11,10 @@ import 'reminders.dart' show dtLabel, permissionMessage;
 import 'strings.dart';
 import 'theme.dart' show Pal;
 import 'tools.dart' show ToolPin, ToolScope;
+import 'links.dart' show LinkPin;
 import 'studydata.dart';
 import 'studypatterns.dart';
+import 'studypat_ing.dart';
 import 'studysum.dart';
 import 'ui.dart';
 import 'voice.dart';
@@ -322,6 +325,14 @@ class _StudyPageState extends State<StudyPage> {
           appBar: AppBar(
             title: Text(tx('Ders çalışma')),
             actions: [
+              // 1.25.99: tüm derslerde konu arama
+              if (list.isNotEmpty)
+                IconButton(
+                  tooltip: tx('Konu ara'),
+                  icon: const Icon(Icons.search_rounded),
+                  onPressed: () => Navigator.of(context)
+                      .push(slideFromRight(_StudySearchPage(list, tx('Tüm derslerde ara')))),
+                ),
               PopupMenuButton<String>(
                 onSelected: (v) {
                   if (v == 'del') _deletePackage();
@@ -536,7 +547,15 @@ class _SubjectPage extends StatelessWidget {
         final due = _dueCount(rev);
         return AmbScaffold(kind: 'study', 
           backgroundColor: ambBg(p),
-          appBar: AppBar(title: Text(s.name, maxLines: 1)),
+          appBar: AppBar(title: Text(s.name, maxLines: 1), actions: [
+            LinkPin(link: 'in:study:subj:${s.id}', label: s.name), // 1.25.100: ders kısayolu
+            IconButton(
+              tooltip: tx('Konu ara'),
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => Navigator.of(context)
+                  .push(slideFromRight(_StudySearchPage([s], s.name))),
+            ),
+          ]),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
@@ -557,7 +576,7 @@ class _SubjectPage extends StatelessWidget {
                     Icons.psychology_alt_rounded,
                     tx('Soru kalıpları'),
                     tx('{0} soru tipi ve nasıl çözülür', [
-                      '${studyPatterns[sid]!.length}'
+                      '${sid == 'lgs_ing' ? ingPatterns().length : studyPatterns[sid]!.length}'
                     ]),
                     () => Navigator.of(context)
                         .push(slideFromRight(_PatternPage(sid)))),
@@ -642,7 +661,14 @@ class _TopicListPage extends StatelessWidget {
         final topics = _topicsOf(s);
         return AmbScaffold(kind: 'study', 
           backgroundColor: ambBg(p),
-          appBar: AppBar(title: Text(tx('Ders çalış'), maxLines: 1)),
+          appBar: AppBar(title: Text(tx('Ders çalış'), maxLines: 1), actions: [
+            IconButton(
+              tooltip: tx('Konu ara'),
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => Navigator.of(context)
+                  .push(slideFromRight(_StudySearchPage([s], s.name))),
+            ),
+          ]),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () async {
               final n = await askText(context, tx('Yeni konu'),
@@ -785,16 +811,7 @@ class _TopicPageState extends State<_TopicPage> {
     }
   }
 
-  Future<void> _note(BuildContext context, StudyNote? n) async {
-    final t = await showDialog<String>(
-        context: context, builder: (_) => _NoteDialog(text: n?.text ?? ''));
-    if (t == null || t.trim().isEmpty) return;
-    if (n == null) {
-      store.addStudyNote(topicId, t);
-    } else {
-      store.editStudyNote(n.id, t);
-    }
-  }
+  Future<void> _note(BuildContext context, StudyNote? n) => _editNoteFor(context, topicId, n);
 
   Future<void> _record(BuildContext context) async {
     final f = await recordVoice(context);
@@ -820,6 +837,7 @@ class _TopicPageState extends State<_TopicPage> {
           appBar: AppBar(
             title: Text(name, maxLines: 1),
             actions: [
+              LinkPin(link: 'in:study:topic:$sid:$topicId', label: name), // 1.25.100: konu kısayolu
               if (hasHidden)
                 IconButton(
                   tooltip: tx('Silinen hazır kartları geri getir'),
@@ -887,29 +905,7 @@ class _TopicPageState extends State<_TopicPage> {
                   child: Text(tx('Bu konuya henüz not yazılmadı.'),
                       style: TextStyle(color: p.soft, fontSize: 13)),
                 ),
-              for (final n in notes)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: p.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.line),
-                  ),
-                  child: ListTile(
-                    onTap: () => _note(context, n),
-                    title: Text(n.text, style: TextStyle(color: p.ink)),
-                    subtitle: Text(dtLabel(n.ms),
-                        style: TextStyle(color: p.soft, fontSize: 11.5)),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      onPressed: () async {
-                        final ok = await confirmDialog(
-                            context, tx('Not silinsin mi?'), n.text);
-                        if (ok) store.deleteStudyNote(n.id);
-                      },
-                    ),
-                  ),
-                ),
+              for (final n in notes) _noteCard(context, p, n, topicId),
               const SizedBox(height: 10),
               _header(p, tx('Ses kayıtları'), Icons.mic_none_rounded,
                   () => _record(context)),
@@ -1027,6 +1023,13 @@ class _TopicPageState extends State<_TopicPage> {
                           fontSize: 15)),
                 ),
               ),
+              // 1.25.99: sesli oku (kelime kartında İngilizce kelime + örnek cümle İngilizce okunur)
+              if (vocab)
+                _sayBtn('card_${i.id}', '${i.front}. ${_exEn(i.ex)}', lang: 'en-US')
+              else
+                _sayBtn('card_${i.id}',
+                    '${i.front}. ${i.exp.replaceAll(' || ', '. Cevap: ')}${i.ex.isEmpty ? '' : '. ${i.ex}'}',
+                    en: _enTopic(i.topic)), // 1.25.102: İngilizce derste İngilizce kısımlar İngilizce okunur
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
                 onSelected: (v) async {
@@ -1094,13 +1097,14 @@ class _TopicPageState extends State<_TopicPage> {
 
 /// 1.25.94: not ekle / düzenle (konu ya da ders anahtarı için)
 Future<void> _editNoteFor(BuildContext context, String key, StudyNote? n) async {
-  final t = await showDialog<String>(
-      context: context, builder: (_) => _NoteDialog(text: n?.text ?? ''));
-  if (t == null || t.trim().isEmpty) return;
+  final r = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _NoteDialog(title: n?.title ?? '', text: n?.text ?? ''));
+  if (r == null || r[1].trim().isEmpty) return;
   if (n == null) {
-    store.addStudyNote(key, t);
+    store.addStudyNote(key, r[1], title: r[0]);
   } else {
-    store.editStudyNote(n.id, t);
+    store.editStudyNote(n.id, r[1], title: r[0]);
   }
 }
 
@@ -1119,27 +1123,86 @@ Widget _blockHeader(Pal p, String text, IconData icon, String addLabel, IconData
     );
 
 Widget _noteCard(BuildContext context, Pal p, StudyNote n, String key, {String sub = ''}) =>
-    Container(
+    _NoteTile(n: n, noteKey: key, sub: sub);
+
+/// 1.25.99: Kapalı duran not kartı: başlık + tarih + ok. Oka (karta) dokununca not açılır; açıkken
+/// sesli oku, düzenle ve sil düğmeleri görünür.
+class _NoteTile extends StatefulWidget {
+  final StudyNote n;
+  final String noteKey;
+  final String sub;
+  const _NoteTile({required this.n, required this.noteKey, this.sub = ''});
+
+  @override
+  State<_NoteTile> createState() => _NoteTileState();
+}
+
+class _NoteTileState extends State<_NoteTile> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final n = widget.n;
+    final sub = widget.sub;
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: p.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: p.line),
       ),
-      child: ListTile(
-        onTap: () => _editNoteFor(context, key, n),
-        title: Text(n.text, style: TextStyle(color: p.ink)),
-        subtitle: Text(sub.isEmpty ? dtLabel(n.ms) : '$sub • ${dtLabel(n.ms)}',
-            style: TextStyle(color: p.soft, fontSize: 11.5)),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline_rounded),
-          onPressed: () async {
-            final ok = await confirmDialog(context, tx('Not silinsin mi?'), n.text);
-            if (ok) store.deleteStudyNote(n.id);
-          },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(n.head,
+                      maxLines: _open ? 3 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.ink, fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(height: 2),
+                  Text(sub.isEmpty ? dtLabel(n.ms) : '$sub • ${dtLabel(n.ms)}',
+                      style: TextStyle(color: p.soft, fontSize: 11.5)),
+                ]),
+              ),
+              Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  color: p.soft),
+            ]),
+          ),
         ),
-      ),
+        if (_open) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            child: Text(n.text, style: TextStyle(color: p.ink, fontSize: 15, height: 1.45)),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            _sayBtn('note_${n.id}', '${n.head}. ${n.text}', en: _enTopic(widget.noteKey)),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: tx('Düzenle'),
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _editNoteFor(context, widget.noteKey, n),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: tx('Sil'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () async {
+                final ok = await confirmDialog(context, tx('Not silinsin mi?'), n.head);
+                if (ok) store.deleteStudyNote(n.id);
+              },
+            ),
+          ]),
+        ],
+      ]),
     );
+  }
+}
 
 /// 1.25.94: bir anahtara (konu ya da '@dersId') bağlı Notlar + Ses kayıtları bölümleri
 class _NotesBlock extends StatelessWidget {
@@ -1294,18 +1357,21 @@ class _AllNotesState extends State<_AllNotes> {
 }
 
 class _NoteDialog extends StatefulWidget {
+  final String title;
   final String text;
-  const _NoteDialog({required this.text});
+  const _NoteDialog({this.title = '', required this.text});
 
   @override
   State<_NoteDialog> createState() => _NoteDialogState();
 }
 
 class _NoteDialogState extends State<_NoteDialog> {
+  late final TextEditingController _h = TextEditingController(text: widget.title);
   late final TextEditingController _c = TextEditingController(text: widget.text);
 
   @override
   void dispose() {
+    _h.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -1314,24 +1380,181 @@ class _NoteDialogState extends State<_NoteDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.text.isEmpty ? tx('Yeni not') : tx('Notu düzenle')),
-      content: TextField(
-        controller: _c,
-        autofocus: true,
-        minLines: 3,
-        maxLines: 8,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: tx('Not')),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // 1.25.99: not başlığı (boş bırakılırsa metnin ilk kelimeleri başlık olur)
+          TextField(
+            controller: _h,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: tx('Başlık')),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _c,
+            autofocus: widget.text.isEmpty,
+            minLines: 3,
+            maxLines: 8,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: tx('Not')),
+          ),
+        ]),
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context), child: Text(tx('Vazgeç'))),
         FilledButton(
-            onPressed: () => Navigator.pop(context, _c.text),
+            onPressed: () => Navigator.pop(context, [_h.text, _c.text]),
             child: Text(tx('Kaydet'))),
       ],
     );
   }
 }
+
+/// 1.25.102: İngilizce dersi / konusu mu? (sesli okumada İngilizce kısımlar İngilizce sesle okunur)
+bool _enTopic(String id) => id.startsWith('lgs_ing') || id.startsWith('dil_en');
+
+/// 1.25.102: Metni dil parçalarına böler. Parantez içi, "=" ve "→" sağı, "||" cevabı Türkçe sayılır;
+/// diğer kısımlar Türkçe harf / kelime içeriyorsa Türkçe, içermiyorsa İngilizce okunur.
+bool _isTrChunk(String c) {
+  if (RegExp(r'[çğıİöşüÇĞÖŞÜ]').hasMatch(c)) return true;
+  const w = {
+    've', 'bir', 'bu', 'için', 'ile', 'olur', 'değil', 'de', 'da', 'ama', 'çünkü', 'denir', 'yani',
+    'soru', 'cevap', 'ne', 'nedir', 'hangi', 'kalıbı', 'zaman', 'kullanılır', 'gelir', 'sonra', 'önce',
+  };
+  for (final x in c.toLowerCase().split(RegExp(r'[^a-zçğıöşü]+'))) {
+    if (w.contains(x)) return true;
+  }
+  return false;
+}
+
+List<(String, String)> _segs(String text, String lang, bool en) {
+  final clean = text.replaceAll(' || ', '. Cevap: ').replaceAll('•', ' ').replaceAll('_____', ' boşluk ').replaceAll(RegExp(r'_+'), ' boşluk ');
+  if (lang != 'auto') return [(clean, lang)];
+  if (!en) return [(clean, 'tr-TR')];
+  final out = <(String, String)>[];
+  void add(String t, String l) {
+    t = t.trim();
+    if (t.isEmpty || !RegExp(r'[A-Za-zçğıöşüÇĞÖŞÜİ0-9]').hasMatch(t)) return;
+    if (out.isNotEmpty && out.last.$2 == l) {
+      out[out.length - 1] = ('${out.last.$1} $t', l);
+    } else {
+      out.add((t, l));
+    }
+  }
+
+  // parantez içi = Türkçe çeviri
+  var last = 0;
+  void plain(String t) {
+    for (final line in t.split(RegExp(r'\n|(?<=[.!?])\s+|\s/\s'))) {
+      final eq = RegExp(r'\s(=|→|##)\s').firstMatch(line);
+      if (eq != null) {
+        add(line.substring(0, eq.start), _isTrChunk(line.substring(0, eq.start)) ? 'tr-TR' : 'en-US');
+        add(line.substring(eq.end), 'tr-TR');
+      } else {
+        add(line, _isTrChunk(line) ? 'tr-TR' : 'en-US');
+      }
+    }
+  }
+
+  for (final m in RegExp(r'\(([^)]*)\)').allMatches(clean)) {
+    plain(clean.substring(last, m.start));
+    add(m.group(1)!, 'tr-TR');
+    last = m.end;
+  }
+  plain(clean.substring(last));
+  return out;
+}
+
+/// 1.25.99: Sesli okuma. Aynı anda tek metin okunur; aynı düğmeye tekrar basınca durur.
+/// 1.25.102: İngilizce derslerde metin dil parçalarına bölünür (İngilizce İngilizce, Türkçe Türkçe okunur);
+/// okuma hızı ayarlanabilir (prof 'ttsr', 20-80; düğmeye uzun basınca açılır).
+class _Say {
+  static FlutterTts? _t;
+  static final ValueNotifier<String?> now = ValueNotifier<String?>(null);
+
+  static Future<FlutterTts> _e() async {
+    var t = _t;
+    if (t == null) {
+      t = FlutterTts();
+      await t.awaitSpeakCompletion(true); // parçalar sırayla, biri bitince diğeri
+      await t.setErrorHandler((_) => now.value = null);
+      _t = t;
+    }
+    await t.setSpeechRate(store.pInt('ttsr', 45) / 100.0);
+    return t;
+  }
+
+  static Future<void> toggle(String id, String text, {String lang = 'auto', bool en = false}) async {
+    try {
+      final t = await _e();
+      if (now.value == id) {
+        now.value = null;
+        await t.stop();
+        return;
+      }
+      now.value = id;
+      await t.stop();
+      for (final sg in _segs(text, lang, en)) {
+        if (now.value != id) return; // başka metne geçildi ya da durduruldu
+        await t.setLanguage(sg.$2);
+        await t.speak(sg.$1);
+      }
+      if (now.value == id) now.value = null;
+    } catch (_) {
+      if (now.value == id) now.value = null;
+    }
+  }
+
+  static Future<void> stop() async {
+    now.value = null;
+    try {
+      await (await _e()).stop();
+    } catch (_) {}
+  }
+}
+
+/// Hoparlör düğmesi: okurken durdur simgesine döner; uzun basınca okuma hızı penceresi
+Widget _sayBtn(String id, String text, {String lang = 'auto', bool en = false}) =>
+    ValueListenableBuilder<String?>(
+      valueListenable: _Say.now,
+      builder: (context, cur, _) => GestureDetector(
+        onLongPress: () => _speedDialog(context),
+        child: IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: cur == id ? tx('Durdur') : tx('Sesli oku (uzun bas: hız)'),
+          onPressed: () => _Say.toggle(id, text, lang: lang, en: en),
+          icon: Icon(cur == id ? Icons.stop_circle_outlined : Icons.volume_up_rounded),
+        ),
+      ),
+    );
+
+Future<void> _speedDialog(BuildContext context) => showDialog<void>(
+      context: context,
+      builder: (dc) {
+        var v = store.pInt('ttsr', 45).toDouble();
+        return StatefulBuilder(
+          builder: (dc, set) => AlertDialog(
+            title: Text(tx('Okuma hızı')),
+            content: Row(children: [
+              const Icon(Icons.slow_motion_video_rounded),
+              Expanded(
+                child: Slider(
+                  min: 20,
+                  max: 80,
+                  divisions: 12,
+                  value: v,
+                  label: '${v.round()}',
+                  onChanged: (x) => set(() => v = x),
+                  onChangeEnd: (x) => store.setProf('ttsr', x.round()),
+                ),
+              ),
+              const Icon(Icons.speed_rounded),
+            ]),
+            actions: [TextButton(onPressed: () => Navigator.pop(dc), child: Text(tx('Tamam')))],
+          ),
+        );
+      },
+    );
 
 // ---------------------------------------------------------------
 // Tekrar et: tekrar listesindeki kartlar
@@ -2818,7 +3041,14 @@ class _ReviewPageState extends State<_ReviewPage> {
             style: TextStyle(color: p.soft, fontSize: 12.5)),
         const SizedBox(height: 4),
         LinearProgressIndicator(value: _total == 0 ? 0 : _known / _total),
-        const SizedBox(height: 16),
+        // 1.25.102: kartın sorusunu (kelime ya da ön yüz) sesli oku
+        Align(
+          alignment: Alignment.centerRight,
+          child: _engVocab(c.topic)
+              ? _sayBtn('rev_${c.id}', '${c.front}. ${_exEn(c.ex)}', lang: 'en-US')
+              : _sayBtn('rev_${c.id}', c.front.replaceAll(' || ', '. '), en: _enTopic(c.topic)),
+        ),
+        const SizedBox(height: 4),
         Expanded(
           child: _engVocab(c.topic) ? _flipCard(p, c) : Container(
             padding: const EdgeInsets.all(20),
@@ -2984,6 +3214,8 @@ class _PatternPage extends StatelessWidget {
   const _PatternPage(this.sid);
 
   Widget _sec(Pal p, IconData icon, Color c, String title, String text) {
+    // 1.25.102: her bölümün yanında hoparlör (İngilizce kalıplarda İngilizce kısımlar İngilizce okunur)
+    final sayId = 'pat_${sid}_${title.hashCode}_${text.hashCode}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -2998,6 +3230,7 @@ class _PatternPage extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 15.5, fontWeight: FontWeight.w800, color: c)),
               ),
+              _sayBtn(sayId, text, en: sid == 'lgs_ing'),
             ],
           ),
           const SizedBox(height: 5),
@@ -3008,11 +3241,21 @@ class _PatternPage extends StatelessWidget {
     );
   }
 
+  Widget _secHead(Pal p, IconData icon, Color c, String title) => Padding(
+        padding: const EdgeInsets.only(bottom: 6, top: 4),
+        child: Row(children: [
+          Icon(icon, size: 20, color: c),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: c))),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
     final s = _subj(sid);
-    final list = studyPatterns[sid] ?? const <List<String>>[];
+    // 1.25.100: İngilizce kalıplar örnek soru / ifade / ipucu alanlarıyla ve 5 yeni kalıpla gelir
+    final list = sid == 'lgs_ing' ? ingPatterns() : (studyPatterns[sid] ?? const <List<String>>[]);
     return AmbScaffold(kind: 'study', 
       backgroundColor: ambBg(p),
       appBar: AppBar(
@@ -3079,12 +3322,363 @@ class _PatternPage extends StatelessWidget {
                         list[i][5]),
                     _sec(p, Icons.edit_note_rounded, const Color(0xFFE8883A),
                         tx('Örnek'), list[i][6]),
+                    // 1.25.100: örnek sorular (şıklı, dokununca cevap + Türkçe açıklama), ifade tablosu, ipuçları
+                    if (list[i].length > 7 && list[i][7].isNotEmpty) ...[
+                      _secHead(p, Icons.quiz_rounded, const Color(0xFF3E9FD6), tx('Örnek sorular')),
+                      _PatQuestions(list[i][7]),
+                    ],
+                    if (list[i].length > 8 && list[i][8].isNotEmpty) ...[
+                      _secHead(p, Icons.translate_rounded, const Color(0xFF2E9E6B), tx('Soru kökleri ve kalıplar: Türkçesi')),
+                      _PatPhrases(list[i][8]),
+                    ],
+                    if (list[i].length > 9 && list[i][9].isNotEmpty)
+                      _sec(p, Icons.tips_and_updates_rounded, const Color(0xFFC9A227), tx('Sık hatalar ve ipuçları'), list[i][9]),
                   ],
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------
+// 1.25.99: KONU ARAMA. Konu adlarında arar (ders sayfasında o ders, LGS sayfasında tüm dersler).
+// Türkçe karakterden bağımsız (ışık = ISIK); sonuçlar ders > konu olarak gruplanır; eşleşen yazı vurgulanır;
+// dokununca konu sayfası açılır.
+// ---------------------------------------------------------------
+String _fold(String s) {
+  final b = StringBuffer();
+  for (final r in s.runes) {
+    final c = String.fromCharCode(r);
+    switch (c) {
+      case 'İ':
+      case 'I':
+      case 'ı':
+        b.write('i');
+        break;
+      case 'Ş':
+      case 'ş':
+        b.write('s');
+        break;
+      case 'Ğ':
+      case 'ğ':
+        b.write('g');
+        break;
+      case 'Ü':
+      case 'ü':
+        b.write('u');
+        break;
+      case 'Ö':
+      case 'ö':
+        b.write('o');
+        break;
+      case 'Ç':
+      case 'ç':
+        b.write('c');
+        break;
+      default:
+        b.write(c.toLowerCase());
+    }
+  }
+  return b.toString();
+}
+
+class _StudySearchPage extends StatefulWidget {
+  final List<StudySubjectDef> subjects;
+  final String title;
+  const _StudySearchPage(this.subjects, this.title);
+
+  @override
+  State<_StudySearchPage> createState() => _StudySearchPageState();
+}
+
+class _StudySearchPageState extends State<_StudySearchPage> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _hl(String text, String q, Pal p, TextStyle base) {
+    final i = q.isEmpty ? -1 : _fold(text).indexOf(q);
+    if (i < 0 || _fold(text).length != text.length) return Text(text, style: base);
+    return Text.rich(TextSpan(style: base, children: [
+      TextSpan(text: text.substring(0, i)),
+      TextSpan(
+          text: text.substring(i, i + q.length),
+          style: TextStyle(backgroundColor: p.accent.withOpacity(0.28), fontWeight: FontWeight.w800)),
+      TextSpan(text: text.substring(i + q.length)),
+    ]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final q = _fold(_c.text.trim());
+    final groups = <(StudySubjectDef, List<_TopicRef>)>[];
+    if (q.isNotEmpty) {
+      for (final s in widget.subjects) {
+        final hit = [for (final t in _topicsOf(s)) if (_fold(t.name).contains(q)) t];
+        if (hit.isNotEmpty) groups.add((s, hit));
+      }
+    }
+    return AmbScaffold(
+      kind: 'study',
+      backgroundColor: ambBg(p),
+      appBar: AppBar(
+        title: TextField(
+          controller: _c,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+              hintText: widget.title, border: InputBorder.none, hintStyle: TextStyle(color: p.soft)),
+        ),
+        actions: [
+          if (_c.text.isNotEmpty)
+            IconButton(
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => setState(() => _c.clear())),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          if (q.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(tx('Konu adı yaz. Türkçe karakter fark etmez (ışık = ISIK).'),
+                  textAlign: TextAlign.center, style: TextStyle(color: p.soft)),
+            )
+          else if (groups.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(tx('Sonuç yok.'), textAlign: TextAlign.center, style: TextStyle(color: p.soft)),
+            ),
+          for (final g in groups) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 12, 2, 6),
+              child: Text(g.$1.name,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.ink)),
+            ),
+            for (final t in g.$2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.of(context)
+                        .push(slideFromRight(_TopicPage(g.$1.id, t.id, t.name))),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(children: [
+                        Expanded(
+                            child: _hl(t.name, q, p,
+                                TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink))),
+                        Icon(Icons.chevron_right_rounded, color: p.soft),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 1.25.100: kısayol bağlantıları için ders / konu sayfaları
+Widget? studySubjectPage(String sid) => _subj(sid) == null ? null : _SubjectPage(sid);
+Widget? studyTopicPage(String sid, String topicId) {
+  final s = _subj(sid);
+  if (s == null) return null;
+  for (final t in _topicsOf(s)) {
+    if (t.id == topicId) return _TopicPage(sid, topicId, t.name);
+  }
+  return null;
+}
+
+
+// ---------------------------------------------------------------
+// 1.25.100: Soru kalıbı örnek soruları. Metin biçimi (bloklar boş satırla ayrılır):
+//   Q: soru (birkaç satır olabilir) / A) B) C) D) şıklar / ANS: B / TR: Türkçe açıklama
+// Şıka dokununca doğru/yanlış renklenir; "Cevabı göster" ve "Türkçesi" düğmeleri de var.
+// ---------------------------------------------------------------
+class _PQ {
+  String stem = '';
+  final opts = <String>[];
+  String ans = '';
+  String tr = '';
+}
+
+List<_PQ> _parsePQ(String raw) {
+  final out = <_PQ>[];
+  for (final blk in raw.split('\n\n')) {
+    final q = _PQ();
+    String? cur;
+    for (final line in blk.split('\n')) {
+      if (line.startsWith('Q:')) {
+        cur = 'q';
+        q.stem = line.substring(2).trim();
+      } else if (RegExp(r'^[A-D]\) ').hasMatch(line)) {
+        cur = 'o';
+        q.opts.add(line);
+      } else if (line.startsWith('ANS:')) {
+        cur = 'a';
+        q.ans = line.substring(4).trim();
+      } else if (line.startsWith('TR:')) {
+        cur = 't';
+        q.tr = line.substring(3).trim();
+      } else if (cur == 'q') {
+        q.stem += '\n$line';
+      } else if (cur == 't') {
+        q.tr += '\n$line';
+      }
+    }
+    if (q.stem.isNotEmpty && q.opts.isNotEmpty) out.add(q);
+  }
+  return out;
+}
+
+class _PatQuestions extends StatefulWidget {
+  final String raw;
+  const _PatQuestions(this.raw);
+
+  @override
+  State<_PatQuestions> createState() => _PatQuestionsState();
+}
+
+class _PatQuestionsState extends State<_PatQuestions> {
+  late final List<_PQ> _qs = _parsePQ(widget.raw);
+  final Map<int, String> _pick = {}; // soru no -> seçilen harf ('-' = cevabı göster)
+  final Set<int> _trOn = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var n = 0; n < _qs.length; n++)
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: p.ink.withOpacity(0.04),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Text('${n + 1}. ${_qs[n].stem}',
+                    style: TextStyle(fontSize: 14.5, height: 1.4, fontWeight: FontWeight.w600, color: p.ink)),
+              ),
+              // 1.25.102: soru ve şıklar İngilizce okunur
+              _sayBtn('pq_${widget.raw.hashCode}_$n', '${_qs[n].stem}. ${_qs[n].opts.join('. ')}', lang: 'en-US'),
+            ]),
+            const SizedBox(height: 8),
+            for (final o in _qs[n].opts)
+              Builder(builder: (_) {
+                final letter = o.substring(0, 1);
+                final picked = _pick[n];
+                final show = picked != null;
+                final right = letter == _qs[n].ans;
+                Color? bg;
+                if (show && right) bg = const Color(0xFF2E9E5B).withOpacity(0.22);
+                if (show && picked == letter && !right) bg = const Color(0xFFD64545).withOpacity(0.22);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _pick[n] = letter),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Text(o, style: TextStyle(fontSize: 14, color: p.ink)),
+                    ),
+                  ),
+                );
+              }),
+            Row(children: [
+              TextButton.icon(
+                onPressed: () => setState(() => _pick[n] = _pick[n] ?? '-'),
+                icon: const Icon(Icons.visibility_outlined, size: 18),
+                label: Text(tx('Cevabı göster')),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _pick[n] = _pick[n] ?? '-';
+                  _trOn.contains(n) ? _trOn.remove(n) : _trOn.add(n);
+                }),
+                icon: const Icon(Icons.translate_rounded, size: 18),
+                label: Text(tx('Türkçesi')),
+              ),
+            ]),
+            if (_pick[n] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('${tx('Cevap')}: ${_qs[n].ans}',
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF2E9E5B))),
+              ),
+            if (_trOn.contains(n) && _qs[n].tr.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(_qs[n].tr, style: TextStyle(fontSize: 13.5, height: 1.45, color: p.soft)),
+              ),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// "English = Türkçe" satırlarını iki sütunlu tablo olarak gösterir
+class _PatPhrases extends StatelessWidget {
+  final String raw;
+  const _PatPhrases(this.raw);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final rows = <List<String>>[];
+    for (final l in raw.split('\n')) {
+      final i = l.indexOf(' = ');
+      if (i > 0) rows.add([l.substring(0, i), l.substring(i + 3)]);
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(children: [
+        for (var i = 0; i < rows.length; i++)
+          Container(
+            color: i.isEven ? p.ink.withOpacity(0.04) : null,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  flex: 5,
+                  child: Text(rows[i][0],
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink))),
+              const SizedBox(width: 8),
+              Expanded(
+                  flex: 5,
+                  child: Text(rows[i][1], style: TextStyle(fontSize: 13.5, color: p.soft))),
+              _sayBtn('pp_${raw.hashCode}_$i', rows[i][0], lang: 'en-US'), // 1.25.102: İngilizce ifade
+            ]),
+          ),
+      ]),
     );
   }
 }

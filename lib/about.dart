@@ -10,6 +10,8 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Kayıtlı sesin üzerine devam: kayıt satırındaki mikrofon düğmesiyle yeni kısım eskisinin sonuna eklenir (tek dosya).'),
+      tx('Sesli okuma kendi dilinde: İngilizce kısımlar İngilizce, Türkçe kısımlar Türkçe okunur. Bilgi kartı, soru kalıpları, örnek sorular, ifade tablosu, not ve tekrar kartlarının yanında hoparlör var; uzun basınca okuma hızı ayarlanır.'),
       tx('Namaz geri sayım bildirimi: artık tek bildirim; başlık beyaz (temaya uyar), sayaç büyük kırmızı. Eski sürümlerden kalan çift bildirim temizlenir.'),
       tx('Kısayollar: ders, konu, Borsa ve medya sekmeleri için üst çubukta raptiye; uygulamanın ana ekranına ya da telefonun ana ekranına eklenebilir.'),
       tx('Günlük sayfasında seçilen günün girilen verileri (kayıtlar, yapılacaklar, diğer kayıtlar) görünür; verisi olan günler takvimde işaretlidir.'),

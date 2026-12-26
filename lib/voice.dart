@@ -5,6 +5,7 @@ import 'package:record/record.dart';
 import 'data.dart';
 import 'media.dart';
 import 'reminders.dart';
+import 'shortcuts.dart' show AppsChannel;
 import 'strings.dart';
 import 'ui.dart';
 import 'voicecmd.dart' show voiceListener;
@@ -152,15 +153,37 @@ class _RecorderDialogState extends State<_RecorderDialog> {
               child: Text(_paused ? tx('Duraklatıldı') : tx('Kaydediliyor...'),
                   style: TextStyle(color: p.soft)),
             ),
+          // 1.25.99: ortada büyük yuvarlak Duraklat / Devam düğmesi
+          if (_err == null) ...[
+            const SizedBox(height: 18),
+            Material(
+              color: const Color(0xFF91B8E8),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _togglePause,
+                child: SizedBox(
+                  width: 88,
+                  height: 88,
+                  child: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                      size: 52, color: const Color(0xFF283C5F)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(_paused ? tx('Devam') : tx('Duraklat'),
+                style: TextStyle(color: p.accent, fontWeight: FontWeight.w600)),
+          ],
         ],
       ),
+      // sol altta küçük Vazgeç, sağ altta Kaydet
+      actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
-        TextButton(onPressed: _cancel, child: Text(tx('Vazgeç'))),
-        if (_err == null)
-          OutlinedButton.icon(
-              onPressed: _togglePause,
-              icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-              label: Text(_paused ? tx('Devam') : tx('Duraklat'))),
+        TextButton(
+            onPressed: _cancel,
+            style: TextButton.styleFrom(
+                textStyle: const TextStyle(fontSize: 13), visualDensity: VisualDensity.compact),
+            child: Text(tx('Vazgeç'))),
         if (_err == null)
           FilledButton.icon(
               onPressed: _finish,
@@ -168,6 +191,34 @@ class _RecorderDialogState extends State<_RecorderDialog> {
               label: Text(tx('Kaydet'))),
       ],
     );
+  }
+}
+
+/// 1.25.102: Kayıtlı bir sesin ÜZERİNE devam: yeni parça kaydedilir, eskisiyle birleştirilip aynı dosya adıyla
+/// yerine yazılır (aynı kayıt uzar). Birleştirme olmazsa eski kayıt aynen kalır, yeni parça ayrı kayıt olur.
+/// Dönüş: true = birleşti; false = yeni parça ayrı kaydedilemedi/yok; ayrıca ayrı kalan parçanın adı [sepName]'e yazılır.
+Future<({bool merged, String? separate})> appendVoice(BuildContext context, String name) async {
+  final nn = await recordVoice(context);
+  if (nn == null) return (merged: false, separate: null);
+  try {
+    if (media.isVoice && media.nowId == name) await media.stop();
+    final dir = await store.voiceDir();
+    final a = '${dir.path}/$name', b = '${dir.path}/$nn', tmp = '${dir.path}/tmp_$name';
+    final ok = await AppsChannel.mergeAudio(a, b, tmp);
+    final tf = File(tmp);
+    if (ok && tf.existsSync() && tf.lengthSync() > 0) {
+      await tf.rename(a); // aynı dosya adı: kayda bağlı her yer (not, ders, günlük) olduğu gibi kalır
+      try {
+        await File(b).delete();
+      } catch (_) {}
+      return (merged: true, separate: null);
+    }
+    try {
+      if (tf.existsSync()) await tf.delete();
+    } catch (_) {}
+    return (merged: false, separate: nn);
+  } catch (_) {
+    return (merged: false, separate: nn);
   }
 }
 
@@ -239,6 +290,25 @@ class VoiceTile extends StatelessWidget {
           Expanded(
               child: Text(label,
                   maxLines: 1, overflow: TextOverflow.ellipsis)),
+          // 1.25.102: kaydın üzerine devam et (yeni kısım eskisinin sonuna eklenir)
+          IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: tx('Kayda devam et'),
+              onPressed: () async {
+                final r = await appendVoice(context, name);
+                if (!context.mounted) return;
+                if (r.merged) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(tx('Kayıt uzatıldı.'))));
+                } else if (r.separate != null) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(
+                        content: Text(tx('Birleştirilemedi; yeni parça ayrı dosya olarak saklandı.'))));
+                }
+              },
+              icon: Icon(Icons.mic_none_rounded, color: p.soft)),
           if (onDelete != null)
             IconButton(
                 visualDensity: VisualDensity.compact,

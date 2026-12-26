@@ -24,6 +24,7 @@ class _AddSheetState extends State<AddSheet> {
   String? catId;
   String? subId;
   bool routine = false;
+  bool check = false; // 1.25.99: "Hedef yok" (sadece yapıldı işaretlenir)
   Set<int> days = {1, 2, 3, 4, 5, 6, 7}; // rutinin görüneceği günler
   final _value = TextEditingController();
   final _goal = TextEditingController();
@@ -40,6 +41,7 @@ class _AddSheetState extends State<AddSheet> {
     setState(() {
       subId = s.id;
       routine = s.routine;
+      check = s.check;
       days = Set<int>.from(s.days);
       _goal.text = s.goal == null ? '' : plain(s.goal!);
     });
@@ -68,6 +70,7 @@ class _AddSheetState extends State<AddSheet> {
       catId = c.id;
       subId = null;
       routine = false;
+      check = false;
       _goal.clear();
     });
   }
@@ -89,11 +92,12 @@ class _AddSheetState extends State<AddSheet> {
 
     // 1) Rutin ayarı değiştiyse alt kategoriyi güncelle
     final daysChanged = routine && !(days.length == sub.days.length && days.containsAll(sub.days));
-    if (routine != sub.routine || (routine && goal != sub.goal) || daysChanged) {
+    if (routine != sub.routine || (routine && check != sub.check) || (routine && !check && goal != sub.goal) || daysChanged) {
       final d = SubDraft.from(sub);
       d.routine = routine;
+      d.check = routine && check;
       if (routine) {
-        d.goal = goal;
+        d.goal = check ? null : goal;
         d.days = Set<int>.from(days);
       }
       store.updateSub(sub.id, d);
@@ -309,8 +313,15 @@ class _AddSheetState extends State<AddSheet> {
                       selected: days,
                       onChanged: (v) => setState(() => days = v),
                     ),
-                    const SizedBox(height: 12),
-                    if (!sub.check) // 1.25.99: hedef yok rutininde hedef alanı yok
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tx('Hedef yok')),
+                      subtitle: Text(tx('Sayı girilmez, sadece “yapıldı” işaretlenir (ilaç al, oruç tut...)')),
+                      value: check,
+                      onChanged: (v) => setState(() => check = v),
+                    ),
+                    const SizedBox(height: 4),
+                    if (!check) // 1.25.99: hedef yok rutininde hedef alanı yok
                     TextField(
                       controller: _goal,
                       keyboardType: numberKeyboard,

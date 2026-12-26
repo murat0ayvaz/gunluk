@@ -4,6 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data.dart';
 import 'home.dart';
 import 'intro.dart';
+import 'links.dart' show openLink;
+import 'shortcuts.dart' show AppsChannel;
 import 'onboarding.dart';
 import 'lock.dart';
 import 'media.dart';
@@ -167,6 +169,7 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
     Notifier.init().then((_) => Notifier.rescheduleAll()).catchError((_) {});
     if (mounted) setState(() => _ready = true);
     widgetSvc.init(); // ana ekran aracına bilgi gönder
+    Future<void>.delayed(const Duration(milliseconds: 1200), _takeLink); // 1.25.100: telefon ana ekran kısayolu
     Future<void>.delayed(const Duration(milliseconds: 900), widgetSvc.takeAction);
     // Bildirime dokunarak açıldıysa (uygulama kapalıydı) başlatıcıyı çalıştır
     final cold = await Notifier.coldStartPayload();
@@ -180,6 +183,15 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
     }
   }
 
+  /// 1.25.100: Telefonun ana ekranındaki kısayoldan gelen bağlantıyı açar
+  Future<void> _takeLink() async {
+    final l = await AppsChannel.takeLink();
+    final nav = navKey.currentState;
+    if (l == null || nav == null || store.locked) return;
+    final ctx = nav.context;
+    if (ctx.mounted) openLink(ctx, l);
+  }
+
   // Arka plana gidip 5 saniyeden uzun kalınca dönüşte kilitle
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -187,6 +199,7 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
       _pausedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       widgetSvc.takeAction(); // araçtan gelen radyo / TV isteği
+      _takeLink(); // 1.25.100
       final t = _pausedAt;
       _pausedAt = null;
       if (t != null &&

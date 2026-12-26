@@ -39,6 +39,88 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
     if (mounted) setState(() {}); // dönünce işaretler güncellensin
   }
 
+  /// 1.25.100: Seçili günün girilen verileri: alt kategori toplamları, yapılacaklar, serbest satırlar
+  Widget _dayData(Pal p, String key) {
+    final lines = <Widget>[];
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w700, color: p.soft)),
+        );
+    Widget row(IconData ic, String l, String r, {Color? c}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Icon(ic, size: 18, color: c ?? p.soft),
+            const SizedBox(width: 10),
+            Expanded(child: Text(l, style: TextStyle(color: p.ink))),
+            if (r.isNotEmpty)
+              Text(r,
+                  style: TextStyle(
+                      color: p.ink, fontWeight: FontWeight.w700)),
+          ]),
+        );
+    // kayıtlar: alt kategori başına gün toplamı
+    final recs = <Widget>[];
+    for (final c in store.cats) {
+      for (final s in c.subs) {
+        final es = store.entries.where((e) => e.date == key && e.sub == s.id).toList();
+        if (es.isEmpty) continue;
+        if (s.check) {
+          recs.add(row(Icons.check_circle_rounded, s.name, '',
+              c: const Color(0xFF2E9E5B)));
+          continue;
+        }
+        final v = s.summable
+            ? es.fold<double>(0, (a, e) => a + e.value)
+            : es.last.value; // toplanmayanlarda (ör. kilo) o günün son değeri
+        recs.add(row(Icons.edit_note_rounded, s.name,
+            '${fmt(v)}${s.unit.isEmpty ? '' : ' ${s.unit}'}'));
+      }
+    }
+    if (recs.isNotEmpty) {
+      lines.add(head(tx('Kayıtlar')));
+      lines.addAll(recs);
+    }
+    final todos = store.todosFor(key);
+    if (todos.isNotEmpty) {
+      lines.add(head(tx('Yapılacaklar')));
+      for (final t in todos) {
+        lines.add(row(
+            t.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            t.text,
+            '',
+            c: t.done ? const Color(0xFF2E9E5B) : null));
+      }
+    }
+    final frees = store.freeRows.where((f) => f.date == key).toList();
+    if (frees.isNotEmpty) {
+      lines.add(head(tx('Diğer kayıtlar')));
+      for (final f in frees) {
+        lines.add(row(Icons.notes_rounded,
+            f.title.isEmpty ? f.text : f.title, f.title.isEmpty ? '' : f.text));
+      }
+    }
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tx('O gün girilen veriler'),
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w700, color: p.ink)),
+            ...lines,
+          ]),
+    );
+  }
+
   // Takvimdeki tek gün hücresi
   Widget _cell(Pal p, DateTime d, bool hasNote, bool isSel, bool isToday) {
     return InkWell(
@@ -123,7 +205,9 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
               return _cell(
                   p,
                   date,
-                  store.noteOf(k).isNotEmpty || store.voicesOf(k).isNotEmpty,
+                  store.noteOf(k).isNotEmpty ||
+                      store.voicesOf(k).isNotEmpty ||
+                      store.entries.any((e) => e.date == k), // 1.25.100: verisi olan günler de işaretli
                   k == selKey,
                   k == today);
             }(),
@@ -209,6 +293,8 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
                   ]),
                 ),
               const SizedBox(height: 16),
+              // 1.25.100: seçili günde girilen veriler (kayıtlar, yapılacaklar, serbest satırlar)
+              _dayData(p, selKey),
               // Seçili günün notu
               Container(
                 padding: const EdgeInsets.all(16),

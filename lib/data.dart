@@ -400,15 +400,25 @@ class StudyNote {
   final String topic;
   String text;
   int ms;
-  StudyNote(this.id, this.topic, this.text, this.ms);
+  String title; // 1.25.99: not başlığı (boşsa metnin ilk kelimeleri gösterilir)
+  StudyNote(this.id, this.topic, this.text, this.ms, [this.title = '']);
 
-  Map<String, dynamic> toJson() => {'id': id, 't': topic, 'x': text, 'm': ms};
+  /// Kapalı kartta görünen başlık
+  String get head {
+    if (title.trim().isNotEmpty) return title.trim();
+    final w = text.trim().split(RegExp(r'\s+'));
+    final h = w.take(5).join(' ');
+    return w.length > 5 ? '$h…' : h;
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 't': topic, 'x': text, 'm': ms, 'h': title};
 
   factory StudyNote.fromJson(Map<String, dynamic> j) => StudyNote(
       (j['id'] ?? '').toString(),
       (j['t'] ?? '').toString(),
       (j['x'] ?? '').toString(),
-      (j['m'] as num?)?.toInt() ?? 0);
+      (j['m'] as num?)?.toInt() ?? 0,
+      (j['h'] ?? '').toString());
 }
 
 /// Konuya ait ses kaydı (dosya, voice klasöründe; .zip yedeğe ve 1.25.99'dan itibaren otomatik .zip yedeğe girer)
@@ -1527,17 +1537,20 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
-  StudyNote addStudyNote(String topic, String text) {
+  StudyNote addStudyNote(String topic, String text, {String title = ''}) {
     final n = StudyNote(newId(), topic, text.trim(),
-        DateTime.now().millisecondsSinceEpoch);
+        DateTime.now().millisecondsSinceEpoch, title.trim());
     studyNotes.add(n);
     _commit();
     return n;
   }
 
-  void editStudyNote(String id, String text) {
+  void editStudyNote(String id, String text, {String? title}) {
     for (final n in studyNotes) {
-      if (n.id == id) n.text = text.trim();
+      if (n.id == id) {
+        n.text = text.trim();
+        if (title != null) n.title = title.trim();
+      }
     }
     _commit();
   }
@@ -4003,6 +4016,28 @@ class AppStore extends ChangeNotifier {
     return s.isEmpty ? <String>[] : s.split(',');
   }
   bool shortcutOn(String id) => homeShortcuts.contains(id);
+  // 1.25.100: Bağlantı kısayolları (ders / konu / borsa / medya sekmesi...). prof 'hlp' = JSON [[link, ad], ...].
+  // Simge kaydedilmez, linkIcon(link)'ten bulunur (simge ağaç-budama hatası olmasın diye).
+  List<List<String>> get linkPins {
+    try {
+      final l = jsonDecode(pStr('hlp', '[]')) as List;
+      return [for (final e in l) [for (final x in (e as List)) x.toString()]];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  bool linkPinOn(String link) => linkPins.any((e) => e.first == link);
+  void toggleLinkPin(String link, String label) {
+    final l = linkPins;
+    if (l.any((e) => e.first == link)) {
+      l.removeWhere((e) => e.first == link);
+    } else {
+      l.add([link, label]);
+    }
+    setProf('hlp', jsonEncode(l));
+  }
+
   void setShortcut(String id, bool on) {
     final l = homeShortcuts..remove(id);
     if (on) l.add(id);

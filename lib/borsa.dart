@@ -24,6 +24,9 @@ class _Q {
   double? prev; // bir önceki kapanış (günlük değişim için)
   String cur = '';
   List<double> spark = [];
+  // 1.25.99: büyük grafik için zaman damgaları (sn) ve açılış / yüksek / düşük serileri (spark ile aynı uzunlukta)
+  List<int> ts = [];
+  List<double> op = [], hi = [], lo = [];
   String? err;
   _Q(this.sym, this.name);
 
@@ -55,10 +58,23 @@ Future<_Q> _fetch(String sym, String name, {String range = '1mo', String interva
     final r = ((j['chart']['result']) as List).first as Map;
     final meta = r['meta'] as Map;
     q.cur = (meta['currency'] ?? '').toString();
-    final cl = (((r['indicators']['quote']) as List).first['close'] as List)
-        .whereType<num>()
-        .map((e) => e.toDouble())
-        .toList();
+    final qd = ((r['indicators']['quote']) as List).first as Map;
+    final tsRaw = (r['timestamp'] as List?) ?? const [];
+    List nums(String k) => (qd[k] as List?) ?? const [];
+    final cRaw = nums('close'), oRaw = nums('open'), hRaw = nums('high'), lRaw = nums('low');
+    // 1.25.99: boş (null) ya da sıfır/negatif noktalar atılır (seyrek işlem gören fonlarda sivri hatalı tepe yapıyordu)
+    final cl = <double>[];
+    for (var i = 0; i < cRaw.length; i++) {
+      final c = cRaw[i];
+      if (c is! num || c <= 0) continue;
+      final cv = c.toDouble();
+      cl.add(cv);
+      q.ts.add(i < tsRaw.length && tsRaw[i] is num ? (tsRaw[i] as num).toInt() : 0);
+      double pick(List l) => (i < l.length && l[i] is num && (l[i] as num) > 0) ? (l[i] as num).toDouble() : cv;
+      q.op.add(pick(oRaw));
+      q.hi.add(pick(hRaw));
+      q.lo.add(pick(lRaw));
+    }
     q.spark = cl;
     q.price = (meta['regularMarketPrice'] as num?)?.toDouble() ?? (cl.isNotEmpty ? cl.last : null);
     // Günlük değişim: serideki son iki kapanış (son çubuk, seans açıkken canlı fiyattır)
@@ -707,7 +723,8 @@ class _SparkPainter extends CustomPainter {
   bool shouldRepaint(covariant _SparkPainter o) => o.v != v || o.c != c;
 }
 
-/// Satıra dokununca açılan büyük grafik: 5 gün / 1 ay / 6 ay / 1 yıl
+/// Satıra dokununca açılan büyük grafik (1.25.99): gün içi (5 dk), 5 gün (saatlik), 1 ay / 6 ay / 1 yıl (günlük), tümü (aylık).
+/// Çizgi (dolgulu alan) ya da mum; fiyat/tarih eksenleri; parmakla dokununca çapraz çizgi ve o noktanın değeri.
 class _ChartSheet extends StatefulWidget {
   final String sym;
   final String name;
@@ -720,14 +737,18 @@ class _ChartSheet extends StatefulWidget {
 
 class _ChartSheetState extends State<_ChartSheet> {
   static const _ranges = [
-    ('5d', '1d', '5G'),
+    ('1d', '5m', '1G'),
+    ('5d', '60m', '5G'),
     ('1mo', '1d', '1A'),
     ('6mo', '1d', '6A'),
-    ('1y', '1wk', '1Y'),
+    ('1y', '1d', '1Y'),
+    ('max', '1mo', 'Tümü'),
   ];
   String _r = '1mo';
+  bool _candle = false;
   _Q? _d;
   bool _busy = true;
+  int? _sel; // dokunulan nokta
 
   @override
   void initState() {
@@ -736,10 +757,19 @@ class _ChartSheetState extends State<_ChartSheet> {
   }
 
   Future<void> _go() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _sel = null;
+    });
     final r = _ranges.firstWhere((e) => e.$1 == _r);
     final q = await _fetch(widget.sym, widget.name, range: r.$1, interval: r.$2);
-    if (widget.gramK != 1) q.spark = [for (final v in q.spark) v * widget.gramK];
+    final k = widget.gramK;
+    if (k != 1) {
+      q.spark = [for (final v in q.spark) v * k];
+      q.op = [for (final v in q.op) v * k];
+      q.hi = [for (final v in q.hi) v * k];
+      q.lo = [for (final v in q.lo) v * k];
+    }
     if (!mounted) return;
     setState(() {
       _d = q;
@@ -747,39 +777,119 @@ class _ChartSheetState extends State<_ChartSheet> {
     });
   }
 
+  bool get _intraday => _r == '1d' || _r == '5d';
+
+  String _when(int ts) {
+    if (ts <= 0) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+    String t(int v) => v.toString().padLeft(2, '0');
+    if (_intraday) return '${t(d.day)}.${t(d.month)} ${t(d.hour)}:${t(d.minute)}';
+    if (_r == 'max') return '${t(d.month)}.${d.year}';
+    return '${t(d.day)}.${t(d.month)}.${d.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
     final d = _d;
     final sp = d?.spark ?? const <double>[];
-    final up = sp.length < 2 || sp.last >= sp.first;
+    final has = sp.length >= 2;
+    final i = (_sel ?? (sp.length - 1)).clamp(0, sp.isEmpty ? 0 : sp.length - 1);
+    final up = !has || sp.last >= sp.first;
     final col = up ? const Color(0xFF2E9E5B) : const Color(0xFFD64545);
-    final chg = sp.length < 2 || sp.first == 0 ? null : (sp.last - sp.first) / sp.first * 100;
+    final cur = has ? sp[i] : null;
+    final chg = (!has || sp.first == 0 || cur == null) ? null : (cur - sp.first) / sp.first * 100;
+    double hiV = 0, loV = 0;
+    if (has) {
+      hiV = (d!.hi.isEmpty ? sp : d.hi).reduce((a, b) => a > b ? a : b);
+      loV = (d.lo.isEmpty ? sp : d.lo).reduce((a, b) => a < b ? a : b);
+    }
+    Widget stat(String k, double? v) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k, style: TextStyle(fontSize: 11.5, color: p.soft)),
+            Text(v == null ? '—' : _fmt(v, v >= 10 ? 2 : 4),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.ink)),
+          ]),
+        );
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.name,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
+          Row(children: [
+            Expanded(
+                child: Text(widget.name,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink))),
+            // Çizgi / Mum
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: [
+                ButtonSegment(value: false, label: Text(tx('Çizgi'))),
+                ButtonSegment(value: true, label: Text(tx('Mum'))),
+              ],
+              selected: {_candle},
+              onSelectionChanged: (v) => setState(() => _candle = v.first),
+            ),
+          ]),
           const SizedBox(height: 4),
           Text(
-              chg == null ? '' : '${up ? '+' : ''}${_fmt(chg, 2)}%  •  ${_fmt(sp.first, 2)} → ${_fmt(sp.last, 2)}',
+              cur == null
+                  ? ''
+                  : '${_fmt(cur, cur >= 10 ? 2 : 4)}   ${chg == null ? '' : '${chg >= 0 ? '+' : ''}${_fmt(chg, 2)}%'}   •   ${_when(d!.ts.length > i ? d.ts[i] : 0)}',
               style: TextStyle(color: col, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 180,
+            height: 260,
             width: double.infinity,
             child: _busy
                 ? const Center(child: CircularProgressIndicator())
-                : (sp.length < 2
+                : (!has
                     ? Center(child: Text(tx('Veri yok'), style: TextStyle(color: p.soft)))
-                    : CustomPaint(painter: _SparkPainter(sp, col))),
+                    : LayoutBuilder(builder: (context, bc) {
+                        void touch(double dx) {
+                          const padL = 6.0, padR = 58.0;
+                          final w = bc.maxWidth - padL - padR;
+                          final f = ((dx - padL) / w).clamp(0.0, 1.0);
+                          setState(() => _sel = (f * (sp.length - 1)).round());
+                        }
+
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (e) => touch(e.localPosition.dx),
+                          onHorizontalDragStart: (e) => touch(e.localPosition.dx),
+                          onHorizontalDragUpdate: (e) => touch(e.localPosition.dx),
+                          onTapUp: (_) {},
+                          child: CustomPaint(
+                            size: Size(bc.maxWidth, 260),
+                            painter: _BigChartPainter(
+                              d: d!,
+                              candle: _candle,
+                              sel: _sel,
+                              col: col,
+                              ink: p.ink,
+                              soft: p.soft,
+                              grid: p.line,
+                              label: _when,
+                              short: !_intraday,
+                              maxRange: _r == 'max',
+                            ),
+                          ),
+                        );
+                      })),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          if (has)
+            Row(children: [
+              stat(tx('Açılış'), d!.op.isEmpty ? sp.first : d.op.first),
+              stat(tx('Yüksek'), hiV),
+              stat(tx('Düşük'), loV),
+              stat(tx('Son'), sp.last),
+            ]),
+          const SizedBox(height: 10),
           Wrap(spacing: 8, children: [
             for (final r in _ranges)
               ChoiceChip(
-                label: Text(r.$3),
+                label: Text(r.$3 == 'Tümü' ? tx('Tümü') : r.$3),
                 selected: _r == r.$1,
                 onSelected: (_) {
                   _r = r.$1;
@@ -791,4 +901,135 @@ class _ChartSheetState extends State<_ChartSheet> {
       ),
     );
   }
+}
+
+class _BigChartPainter extends CustomPainter {
+  final _Q d;
+  final bool candle;
+  final int? sel;
+  final Color col, ink, soft, grid;
+  final String Function(int) label;
+  final bool short;
+  final bool maxRange;
+  _BigChartPainter({
+    required this.d,
+    required this.candle,
+    required this.sel,
+    required this.col,
+    required this.ink,
+    required this.soft,
+    required this.grid,
+    required this.label,
+    required this.short,
+    required this.maxRange,
+  });
+
+  void _text(Canvas c, String t, Offset o, {Color? color, double size = 10.5, bool right = false, bool center = false}) {
+    final tp = TextPainter(
+        text: TextSpan(text: t, style: TextStyle(fontSize: size, color: color ?? soft)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    var dx = o.dx;
+    if (right) dx -= tp.width;
+    if (center) dx -= tp.width / 2;
+    tp.paint(c, Offset(dx, o.dy - tp.height / 2));
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final v = d.spark;
+    final n = v.length;
+    if (n < 2) return;
+    const padL = 6.0, padR = 58.0, padT = 8.0, padB = 22.0;
+    final w = s.width - padL - padR, h = s.height - padT - padB;
+    var lo = (candle && d.lo.length == n) ? d.lo.reduce((a, b) => a < b ? a : b) : v.reduce((a, b) => a < b ? a : b);
+    var hi = (candle && d.hi.length == n) ? d.hi.reduce((a, b) => a > b ? a : b) : v.reduce((a, b) => a > b ? a : b);
+    if (hi == lo) {
+      hi += 1;
+      lo -= 1;
+    }
+    final pad = (hi - lo) * 0.06;
+    lo -= pad;
+    hi += pad;
+    double X(int i) => padL + w * i / (n - 1);
+    double Y(double x) => padT + h * (1 - (x - lo) / (hi - lo));
+    // ızgara + fiyat etiketleri (sağda)
+    final gp = Paint()
+      ..color = grid.withOpacity(0.6)
+      ..strokeWidth = 1;
+    for (var k = 0; k <= 4; k++) {
+      final val = lo + (hi - lo) * k / 4;
+      final y = Y(val);
+      canvas.drawLine(Offset(padL, y), Offset(padL + w, y), gp);
+      _text(canvas, _fmt(val, val >= 10 ? 2 : 4), Offset(s.width - 2, y), right: true);
+    }
+    // zaman etiketleri (altta, 4 adet)
+    if (d.ts.length == n) {
+      for (var k = 0; k < 4; k++) {
+        final i = ((n - 1) * k / 3).round();
+        final t = label(d.ts[i]);
+        final parts = t.split(' ');
+        _text(canvas, short ? t : parts.length > 1 ? parts[0] : t, Offset(X(i).clamp(padL + 18, padL + w - 18), s.height - 10), center: true);
+      }
+    }
+    if (candle && d.op.length == n && d.hi.length == n && d.lo.length == n) {
+      final bw = (w / n * 0.62).clamp(1.2, 14.0);
+      for (var i = 0; i < n; i++) {
+        final upc = v[i] >= d.op[i];
+        final c = upc ? const Color(0xFF2E9E5B) : const Color(0xFFD64545);
+        final pt = Paint()
+          ..color = c
+          ..strokeWidth = 1.2;
+        canvas.drawLine(Offset(X(i), Y(d.hi[i])), Offset(X(i), Y(d.lo[i])), pt);
+        final top = Y(upc ? v[i] : d.op[i]), bot = Y(upc ? d.op[i] : v[i]);
+        canvas.drawRect(Rect.fromLTRB(X(i) - bw / 2, top, X(i) + bw / 2, bot < top + 1 ? top + 1 : bot), pt..style = PaintingStyle.fill);
+      }
+    } else {
+      final path = Path();
+      for (var i = 0; i < n; i++) {
+        if (i == 0) {
+          path.moveTo(X(i), Y(v[i]));
+        } else {
+          path.lineTo(X(i), Y(v[i]));
+        }
+      }
+      final fill = Path.from(path)
+        ..lineTo(X(n - 1), padT + h)
+        ..lineTo(X(0), padT + h)
+        ..close();
+      canvas.drawPath(
+          fill,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [col.withOpacity(0.28), col.withOpacity(0.0)],
+            ).createShader(Rect.fromLTWH(padL, padT, w, h)));
+      canvas.drawPath(
+          path,
+          Paint()
+            ..color = col
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8
+            ..strokeJoin = StrokeJoin.round);
+    }
+    // seçili nokta: dikey + yatay çizgi ve nokta
+    if (sel != null && sel! >= 0 && sel! < n) {
+      final x = X(sel!), y = Y(v[sel!]);
+      final cp = Paint()
+        ..color = ink.withOpacity(0.45)
+        ..strokeWidth = 1;
+      canvas.drawLine(Offset(x, padT), Offset(x, padT + h), cp);
+      canvas.drawLine(Offset(padL, y), Offset(padL + w, y), cp);
+      canvas.drawCircle(Offset(x, y), 4.5, Paint()..color = col);
+      canvas.drawCircle(Offset(x, y), 4.5, Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BigChartPainter o) =>
+      o.d != d || o.candle != candle || o.sel != sel || o.col != col;
 }

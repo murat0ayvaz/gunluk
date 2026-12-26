@@ -47,6 +47,8 @@ List<LinkTarget> inAppTargets() => [
           Icons.podcasts_rounded),
       LinkTarget('in:media:news', '${tx('Medya')}: ${tx('Haber')}',
           Icons.newspaper_rounded),
+      LinkTarget('in:media:borsa', '${tx('Medya')}: ${tx('Borsa')}',
+          Icons.show_chart_rounded),
       LinkTarget('in:media:online', '${tx('Medya')}: ${tx('Online')}',
           Icons.cloud_queue_rounded),
       LinkTarget('in:diary', tx('Günlük'), Icons.menu_book_rounded),
@@ -69,6 +71,9 @@ String linkLabel(String link) {
 }
 
 IconData linkIcon(String link) {
+  if (link.startsWith('in:study:subj:') || link.startsWith('in:study:topic:')) {
+    return Icons.menu_book_rounded; // 1.25.100: ders / konu kısayolu
+  }
   if (link.startsWith('app:')) return Icons.open_in_new_rounded;
   if (link.startsWith('url:')) return Icons.link_rounded;
   for (final t in inAppTargets()) {
@@ -112,6 +117,19 @@ Future<void> openLink(BuildContext context, String link) async {
   switch (parts[1]) {
     case 'study':
       if (store.appHidden('study')) return warn(tx('Bu bölüm kapalı.'));
+      // 1.25.100: doğrudan ders (in:study:subj:<ders>) ya da konu (in:study:topic:<ders>:<konu>)
+      if (parts.length > 3 && parts[2] == 'subj') {
+        final pg = studySubjectPage(parts[3]);
+        if (pg == null) return warn(tx('Bu bölüm bulunamadı.'));
+        nav.push(slideFromRight(pg));
+        return;
+      }
+      if (parts.length > 4 && parts[2] == 'topic') {
+        final pg = studyTopicPage(parts[3], parts[4]);
+        if (pg == null) return warn(tx('Bu bölüm bulunamadı.'));
+        nav.push(slideFromRight(pg));
+        return;
+      }
       if (parts.length > 2) {
         if (store.appHidden('study_${parts[2]}')) {
           return warn(tx('Bu bölüm kapalı.'));
@@ -363,4 +381,58 @@ Future<String?> pickLink(BuildContext context, {String hint = ''}) {
       );
     },
   );
+}
+
+/// 1.25.100: Sayfanın üst çubuğundaki raptiye. Dokununca: uygulamanın ana ekranına ekle/kaldır
+/// ve telefonun ana ekranına kısayol ekle seçenekleri çıkar.
+class LinkPin extends StatelessWidget {
+  final String link; // in:... bağlantısı
+  final String label;
+  const LinkPin({super.key, required this.link, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (ctx, _) {
+        final on = store.linkPinOn(link);
+        return IconButton(
+          tooltip: tx('Ana ekrana kısayol'),
+          icon: Icon(on ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+              color: on ? const Color(0xFF2FB38A) : null),
+          onPressed: () => showModalBottomSheet<void>(
+            context: ctx,
+            builder: (sc) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListTile(
+                  leading: Icon(on ? Icons.push_pin_rounded : Icons.push_pin_outlined),
+                  title: Text(on ? tx('Uygulamanın ana ekranından kaldır') : tx('Uygulamanın ana ekranına ekle')),
+                  onTap: () {
+                    Navigator.pop(sc);
+                    store.toggleLinkPin(link, label);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.add_to_home_screen_rounded),
+                  title: Text(tx('Telefonun ana ekranına ekle')),
+                  subtitle: Text(label),
+                  onTap: () async {
+                    Navigator.pop(sc);
+                    final ok = await AppsChannel.pinShortcut(label, link);
+                    if (!ctx.mounted) return;
+                    ScaffoldMessenger.of(ctx)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
+                          content: Text(ok
+                              ? tx('Telefon ana ekranına eklemek için onay penceresini kabul et.')
+                              : tx('Bu telefon ana ekran kısayolunu desteklemiyor.'))));
+                  },
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

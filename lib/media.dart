@@ -11,6 +11,7 @@ import 'data.dart';
 import 'borsa.dart' show BorsaTab;
 import 'dock.dart' show DockHomeButton;
 import 'icy.dart';
+import 'links.dart' show LinkPin;
 import 'music.dart';
 import 'news.dart';
 import 'online.dart';
@@ -865,19 +866,19 @@ class MediaPage extends StatelessWidget {
         Tab tab(String id) {
           switch (id) {
             case 'music':
-              return Tab(icon: const Icon(Icons.music_note_rounded), text: tx('Müzik'));
+              return _medTab(Icons.music_note_rounded, tx('Müzik'));
             case 'radio':
-              return Tab(icon: const Icon(Icons.radio_rounded), text: tx('Radyo'));
+              return _medTab(Icons.radio_rounded, tx('Radyo'));
             case 'tv':
-              return Tab(icon: const Icon(Icons.live_tv_rounded), text: tx('TV'));
+              return _medTab(Icons.live_tv_rounded, tx('TV'));
             case 'podcast':
-              return Tab(icon: const Icon(Icons.podcasts_rounded), text: tx('Podcast'));
+              return _medTab(Icons.podcasts_rounded, tx('Podcast'));
             case 'news':
-              return Tab(icon: const Icon(Icons.newspaper_rounded), text: tx('Haber'));
+              return _medTab(Icons.newspaper_rounded, tx('Haber'));
             case 'borsa':
-              return Tab(icon: const Icon(Icons.show_chart_rounded), text: tx('Borsa'));
+              return _medTab(Icons.show_chart_rounded, tx('Borsa'));
             default:
-              return Tab(icon: const Icon(Icons.cloud_queue_rounded), text: tx('Online'));
+              return _medTab(Icons.cloud_queue_rounded, tx('Online'));
           }
         }
 
@@ -908,8 +909,11 @@ class MediaPage extends StatelessWidget {
             backgroundColor: ambBg(p),
             appBar: AppBar(
               title: Text(tx('Medya')),
-              actions: [DockHomeButton(ids: ids)],
-              bottom: TabBar(isScrollable: ids.length > 5, tabs: [for (final id in ids) tab(id)]),
+              actions: [_MediaTabPin(ids), DockHomeButton(ids: ids)], // 1.25.100: açık sekme için kısayol raptiyesi
+              bottom: TabBar(
+                  isScrollable: false, // 1.25.99: tüm sekmeler ekran genişliğine sığar, kaydırma yok
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  tabs: [for (final id in ids) tab(id)]),
             ),
             body: Column(
               children: [
@@ -1412,6 +1416,57 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
             ),
           ),
         );
+      },
+    );
+  }
+}
+
+
+/// 1.25.99: Medya sekmesi: simge + küçük yazı; yazı sığmazsa küçülür (6 sekme tek satıra sığsın diye)
+Tab _medTab(IconData icon, String text) => Tab(
+      height: 60,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 22),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, maxLines: 1, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+
+/// 1.25.100: Medya sayfasında şu an açık olan sekme (Müzik, Radyo, Borsa...) için kısayol raptiyesi
+class _MediaTabPin extends StatelessWidget {
+  final List<String> ids;
+  const _MediaTabPin(this.ids);
+
+  static String _name(String id) {
+    switch (id) {
+      case 'music':
+        return tx('Müzik');
+      case 'radio':
+        return tx('Radyo');
+      case 'tv':
+        return tx('TV');
+      case 'podcast':
+        return tx('Podcast');
+      case 'news':
+        return tx('Haber');
+      case 'borsa':
+        return tx('Borsa');
+      default:
+        return tx('Online');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = DefaultTabController.of(context);
+    return AnimatedBuilder(
+      animation: c,
+      builder: (ctx, _) {
+        final id = ids[c.index.clamp(0, ids.length - 1)];
+        return LinkPin(link: 'in:media:$id', label: _name(id));
       },
     );
   }

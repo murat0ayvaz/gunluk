@@ -57,6 +57,34 @@ class AppsChannel {
     }
   }
 
+  /// 1.25.100: Telefonun ana ekranına bu uygulamanın içindeki bir yere kısayol ekler (Android 8+; onay penceresi çıkar).
+  static Future<bool> pinShortcut(String label, String link) async {
+    try {
+      return (await _c.invokeMethod<bool>('pinShortcut', {'label': label, 'link': link})) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 1.25.102: iki .m4a ses dosyasını (a sonra b) yeniden sıkıştırmadan [out] dosyasında birleştirir
+  static Future<bool> mergeAudio(String a, String b, String out) async {
+    try {
+      return (await _c.invokeMethod<bool>('mergeAudio', {'a': a, 'b': b, 'out': out})) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Telefon ana ekranındaki kısayolla gelen bağlantı (bir kez okunur); yoksa null
+  static Future<String?> takeLink() async {
+    try {
+      final r = await _c.invokeMethod<String>('takeLink');
+      return (r == null || r.isEmpty) ? null : r;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<bool> launch(String pkg) async {
     try {
       return (await _c.invokeMethod<bool>('launch', {'pkg': pkg})) ?? false;

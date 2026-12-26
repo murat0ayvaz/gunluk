@@ -590,31 +590,76 @@ class SettingsPage extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 14),
-              Text(tx('Otomatik yedek'),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: p.ink)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 8, children: [
-                ChoiceChip(
-                  label: Text(tx('Kapalı')),
-                  selected: store.pInt('abk', 1) == 0,
-                  onSelected: (_) {
-                    store.setProf('abk', 0);
+              // 1.25.99: Otomatik yedek: aç/kapa anahtarı + sol ◀ / sağ ▶ düğmeleriyle tek yerden gün ayarı
+              Row(children: [
+                Expanded(
+                  child: Text(tx('Otomatik yedek'),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.ink)),
+                ),
+                Switch(
+                  value: store.pInt('abk', 1) != 0,
+                  onChanged: (v) {
+                    store.setProf('abk', v ? 1 : 0);
+                    if (v) store.setProf('lastabk', 0); // açılınca ilk yedek hemen alınır
                     autoBackupTick();
                   },
                 ),
-                // 1.25.99: yedek aralığı gün olarak seçilir
-                for (final dn in [1, 3, 7, 10, 15, 30])
-                  ChoiceChip(
-                    label: Text(tx('{0} gün', [dn])),
-                    selected: store.pInt('abk', 1) != 0 && backupIntervalDays() == dn,
-                    onSelected: (_) {
-                      store.setProf('abk', 1);
-                      store.setProf('abkd', dn);
-                      store.setProf('lastabk', 0); // seçimden sonra ilk yedek hemen alınır
-                      autoBackupTick();
-                    },
-                  ),
               ]),
+              const SizedBox(height: 6),
+              Opacity(
+                opacity: store.pInt('abk', 1) != 0 ? 1 : 0.4,
+                child: IgnorePointer(
+                  ignoring: store.pInt('abk', 1) == 0,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tx('Kaç günde bir yedek alınsın?'),
+                        style: TextStyle(fontSize: 13, color: p.soft)),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: p.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Row(children: [
+                        IconButton.filledTonal(
+                          iconSize: 28,
+                          onPressed: backupIntervalDays() <= 1
+                              ? null
+                              : () {
+                                  store.setProf('abkd', backupIntervalDays() - 1);
+                                  backupRemSync();
+                                },
+                          icon: const Icon(Icons.chevron_left_rounded),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: Text.rich(TextSpan(children: [
+                              TextSpan(
+                                  text: '${backupIntervalDays()}',
+                                  style: TextStyle(
+                                      fontSize: 34, fontWeight: FontWeight.w800, color: p.ink)),
+                              TextSpan(
+                                  text: ' ${tx('gün')}',
+                                  style: TextStyle(fontSize: 18, color: p.ink)),
+                            ])),
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          iconSize: 28,
+                          onPressed: backupIntervalDays() >= 90
+                              ? null
+                              : () {
+                                  store.setProf('abkd', backupIntervalDays() + 1);
+                                  backupRemSync();
+                                },
+                          icon: const Icon(Icons.chevron_right_rounded),
+                        ),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
               const SizedBox(height: 6),
               Text(
                 tx('Otomatik yedek, seçtiğin gün aralığında verilerini ve ses/ders kayıtlarını .zip olarak telefonun İndirilenler/GunlukYedek klasörüne yazar (Android 10 ve üstü). Uygulamayı kaldırsan da dosya silinmez. Yeniden kurunca "Dosyadan geri yükle"yi seçip bu klasördeki en yeni dosyayı göster. Eski yedekleri ara sıra bu klasörden silebilirsin.'),
