@@ -1477,7 +1477,7 @@ class _Say {
     if (t == null) {
       t = FlutterTts();
       await t.awaitSpeakCompletion(true); // parçalar sırayla, biri bitince diğeri
-      await t.setErrorHandler((_) => now.value = null);
+      t.setErrorHandler((_) => now.value = null); // 1.25.103: void döndürür, await edilmez
       _t = t;
     }
     await t.setSpeechRate(store.pInt('ttsr', 45) / 100.0);
