@@ -1,4 +1,4 @@
-DAILY ROUTINE v1.25.102
+DAILY ROUTINE v1.25.103
 
 GitHub'da DEĞİŞİKLİK: .github/workflows/build.yml DEĞİŞTİ (telefon ana ekranı kısayolu için MainActivity'ye pinShortcut/takeLink eklendi).
 zipteki dosyaları aynı yerlere yükle (build.yml dahil).
