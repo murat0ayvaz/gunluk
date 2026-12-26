@@ -39,6 +39,8 @@ class GwNotif : BroadcastReceiver() {
             val pk = ctx.packageName
             val rv = RemoteViews(pk, ctx.resources.getIdentifier("gwl_pn", "layout", pk))
             fun rid(n: String) = ctx.resources.getIdentifier(n, "id", pk)
+            // 1.25.95: büyük ve KIRMIZI olan SAYAÇ (48sp); başlık küçük kırmızı, alt satır orta gri (her temada okunur).
+            // Zemin rengi verilmez: kırmızı sayaç koyu ve açık kartta da görünür.
             rv.setTextViewText(rid("gw_pn_title"), title)
             rv.setTextViewText(rid("gw_pn_line"), line)
             val remain = endMs - System.currentTimeMillis()
