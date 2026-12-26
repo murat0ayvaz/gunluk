@@ -10,6 +10,17 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Namaz geri sayım bildirimi: artık tek bildirim; başlık beyaz (temaya uyar), sayaç büyük kırmızı. Eski sürümlerden kalan çift bildirim temizlenir.'),
+      tx('Kısayollar: ders, konu, Borsa ve medya sekmeleri için üst çubukta raptiye; uygulamanın ana ekranına ya da telefonun ana ekranına eklenebilir.'),
+      tx('Günlük sayfasında seçilen günün girilen verileri (kayıtlar, yapılacaklar, diğer kayıtlar) görünür; verisi olan günler takvimde işaretlidir.'),
+      tx('İngilizce soru kalıpları: şıklı örnek sorular (dokununca cevap ve Türkçe açıklama), soru kökü / kalıp tablosu, ipuçları ve 5 yeni kalıp.'),
+      tx('İngilizce bilgi kartları: her ünite ve gramer konusuna yeni parçalar; 4 yeni gramer konusu.'),
+      tx('Borsa grafiği yenilendi: 1G (5 dk), 5G (saatlik), 1A, 6A, 1Y, Tümü; dolgulu alan veya mum; fiyat/tarih eksenleri, dokunup kaydırınca çapraz çizgi ve değer; hatalı sıfır noktalar elenir.'),
+      tx('Notlara başlık, kapalı kart (oka basınca açılır) ve sesli okuma; bilgi kartlarında da sesli okuma.'),
+      tx('Ders içeriklerinde arama (konu adına göre); Türkçe, Fen, İnkılap, Din bilgi kartları çok genişletildi.'),
+      tx('Ses kaydı penceresi: ortada büyük Duraklat, solda Vazgeç, sağda Kaydet.'),
+      tx('Ekle ekranında rutinler için “Hedef yok” anahtarı.'),
+      tx('Yedek: açma/kapama anahtarı ve ◀ ▶ ile gün sayısı; medya sekmeleri tek ekrana sığar.'),
       tx('Rutinlerde “Hedef yok” seçeneği: sayı girmeden daireye dokunarak sadece “yapıldı” işaretlenir (ilaç al, oruç tut...).'),
       tx('Ses kaydında Duraklat / Devam: Kaydet’e basana kadar tek dosya (tüm kayıtlarda geçerli).'),
       tx('Otomatik yedek artık .zip (ses ve ders kayıtları dahil); gün aralığı seçilebilir (1/3/7/10/15/30).'),

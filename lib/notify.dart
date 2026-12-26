@@ -409,6 +409,19 @@ class Notifier {
       for (var k = 0; k < 36; k++) {
         await _p.cancel(_prayBase + k);
       }
+      // 1.25.102: eski sürümlerin kurduğu ve başka numarada bekleyen "Kalan süre" bildirimleri de iptal edilir
+      // (ekranda iki bildirim çıkıyordu: eski standart + yeni özel). Yalnızca özel (native) bildirim kalır.
+      try {
+        final pend = await _p.pendingNotificationRequests();
+        for (final r in pend) {
+          final t = r.title ?? '';
+          if ((r.id >= _prayBase && r.id < _prayBase + 100) ||
+              t == tx('Kalan süre') ||
+              t.contains('namazını kıldın mı')) {
+            await _p.cancel(r.id);
+          }
+        }
+      } catch (_) {}
       final useNative = await _nativeSet(const []); // eskileri iptal eder + native destek var mı yoklar
       final nat = <Map<String, Object>>[];
       if (times == null || times.length != 6 || !store.prayOn) return;

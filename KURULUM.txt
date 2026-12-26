@@ -1,7 +1,7 @@
-DAILY ROUTINE v1.25.99
+DAILY ROUTINE v1.25.102
 
-GitHub'da DEĞİŞİKLİK: .github/workflows/build.yml AYNI (değişmedi). Ama widget_src klasörü (apply.py, GwWidgets.kt, gwl_media.xml)
-değişti: zipteki TÜM klasörleri (widget_src DAHİL) tek commit ile yükle.
+GitHub'da DEĞİŞİKLİK: .github/workflows/build.yml DEĞİŞTİ (telefon ana ekranı kısayolu için MainActivity'ye pinShortcut/takeLink eklendi).
+zipteki dosyaları aynı yerlere yükle (build.yml dahil).
 
 v1.25.85: bayram kartı sola kaydırınca gizlenir; yapılacak yazarken çok satır; geri sayan namaz bildirimi; pomodoro özel süre;
 istatistikte tıklanabilir günler + menü geri dönüşü; meditasyon+nefes birleşti, ekran kapalıyken titreşim; haftalık program tablo / gün gün /
