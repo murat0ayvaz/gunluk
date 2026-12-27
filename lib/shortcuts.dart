@@ -66,6 +66,15 @@ class AppsChannel {
     }
   }
 
+  /// 1.25.105: ses dosyasının süresi (milisaniye); okunamazsa 0
+  static Future<int> audioMs(String path) async {
+    try {
+      return (await _c.invokeMethod<int>('audioMs', {'path': path})) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// 1.25.102: iki .m4a ses dosyasını (a sonra b) yeniden sıkıştırmadan [out] dosyasında birleştirir
   static Future<bool> mergeAudio(String a, String b, String out) async {
     try {

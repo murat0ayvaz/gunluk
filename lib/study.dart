@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:math' show Random, pi; // 1.25.99: pi kart çevirme animasyonu için
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -65,6 +67,31 @@ StudySubjectDef? _subj(String id) {
     if (s.id == id) return s;
   }
   return null;
+}
+
+/// 1.25.105: ders sayfasındaki konu gruplarının açık/kapalı durumu (prof 'grpOpen' = {"ders|grup": true})
+bool _grpOpen(String sid, String grp) {
+  try {
+    final m = jsonDecode(store.pStr('grpOpen', '{}')) as Map;
+    return m['$sid|$grp'] == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+void _grpSet(String sid, String grp, bool v) {
+  Map m;
+  try {
+    m = Map.from(jsonDecode(store.pStr('grpOpen', '{}')) as Map);
+  } catch (_) {
+    m = {};
+  }
+  if (v) {
+    m['$sid|$grp'] = true;
+  } else {
+    m.remove('$sid|$grp');
+  }
+  store.setProf('grpOpen', jsonEncode(m));
 }
 
 class _TopicRef {
@@ -683,23 +710,64 @@ class _TopicListPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
             children: [
+              // 1.25.105: başlıklı konular (Anlam bilgisi, Dil bilgisi...) kapalı grup kartı; sağdaki okla açılır
               for (var i = 0; i < topics.length; i++) ...[
-                if (topics[i].grp.isNotEmpty &&
-                    (i == 0 || topics[i - 1].grp != topics[i].grp))
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(2, i == 0 ? 2 : 14, 2, 8),
-                    child: Text(tx(topics[i].grp),
-                        style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: p.ink)),
-                  ),
-                _topicTile(context, p, topics[i]),
+                if (topics[i].grp.isEmpty)
+                  _topicTile(context, p, topics[i])
+                else if (i == 0 || topics[i - 1].grp != topics[i].grp)
+                  _groupBlock(context, p, [
+                    for (var j = i; j < topics.length && topics[j].grp == topics[i].grp; j++) topics[j]
+                  ]),
               ],
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Grup kartı: başlık + konu / bilgi sayısı + ok; açıkken konular içeride listelenir
+  Widget _groupBlock(BuildContext context, Pal p, List<_TopicRef> ts) {
+    final grp = ts.first.grp;
+    final open = _grpOpen(sid, grp);
+    final bilgi = ts.fold<int>(0, (a, t) => a + _itemsOf(t.id).length);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(children: [
+        Material(
+          color: p.card,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _grpSet(sid, grp, !open),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: p.line),
+              ),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tx(grp),
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: p.ink)),
+                    const SizedBox(height: 2),
+                    Text(tx('{0} konu • {1} bilgi', ['${ts.length}', '$bilgi']),
+                        style: TextStyle(fontSize: 13, color: p.soft)),
+                  ]),
+                ),
+                Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                    size: 30, color: p.ink),
+              ]),
+            ),
+          ),
+        ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.only(left: 18, top: 8),
+            child: Column(children: [for (final t in ts) _topicTile(context, p, t)]),
+          ),
+      ]),
     );
   }
 
@@ -795,6 +863,8 @@ class _TopicPageState extends State<_TopicPage> {
   String get name => widget.name;
   bool _all = false; // 1.25.99: "Anlamları göster" (hepsi açık)
   final Set<String> _open = {}; // tek tek açılan kartlar
+  final Set<int> _gOpen = {0}; // 1.25.105: açık kelime grupları (ilk grup açık başlar)
+  final Set<String> _gramOpen = {}; // 1.25.105: açık gramer kartları
 
   Future<void> _edit(BuildContext context, _Item? it) async {
     final r = await showDialog<List<String>>(
@@ -895,7 +965,7 @@ class _TopicPageState extends State<_TopicPage> {
                     ),
                   ]),
                 ),
-              for (final i in items) _piece(context, p, i),
+              ..._itemWidgets(context, p, items),
               const SizedBox(height: 14),
               _header(p, tx('Notlar'), Icons.sticky_note_2_outlined,
                   () => _note(context, null)),
@@ -935,6 +1005,200 @@ class _TopicPageState extends State<_TopicPage> {
           ),
         );
       },
+    );
+  }
+
+  /// 1.25.105: gramer / kalıp kartı mı? (İngilizce konuda çok satırlı "English — Türkçe" örnekli kart)
+  bool _isGram(_Item i) => _engVocab(i.topic) && (i.ex.contains('\n') || i.front.contains(' + '));
+
+  /// 1.25.105: kart listesi. İngilizce ünitede kelimeler 10'arlı kapalı gruplara, gramer/kalıplar ayrı bölüme girer.
+  List<Widget> _itemWidgets(BuildContext context, Pal p, List<_Item> items) {
+    if (items.isEmpty || !_engVocab(topicId)) return [for (final i in items) _piece(context, p, i)];
+    final grams = items.where(_isGram).toList();
+    final words = items.where((i) => !_isGram(i)).toList();
+    final out = <Widget>[];
+    if (words.length <= 10) {
+      out.addAll([for (final w in words) _piece(context, p, w)]);
+    } else {
+      final nG = (words.length + 9) ~/ 10;
+      for (var g = 0; g < nG; g++) {
+        final part = words.sublist(g * 10, math.min(words.length, g * 10 + 10));
+        final open = _gOpen.contains(g);
+        final inRev = part.where(_inRev).length;
+        out.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: p.card,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => setState(() {
+                if (!_gOpen.remove(g)) _gOpen.add(g);
+              }),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: p.line),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${tx('Kelimeler')} ${g * 10 + 1}–${g * 10 + part.length}',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.ink)),
+                      Text(tx('{0} kelime • {1} tekrarda', ['${part.length}', '$inRev']),
+                          style: TextStyle(fontSize: 12.5, color: p.soft)),
+                    ]),
+                  ),
+                  // grubu sırayla sesli oku
+                  _sayBtn('grp_${topicId}_$g', part.map((w) => '${w.front}. ${_exEn(w.ex)}').join('. '), lang: 'en-US'),
+                  Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                      size: 28, color: p.ink),
+                ]),
+              ),
+            ),
+          ),
+        ));
+        if (open) {
+          out.add(Padding(
+            padding: const EdgeInsets.only(left: 14),
+            child: Column(children: [for (final w in part) _piece(context, p, w)]),
+          ));
+        }
+      }
+    }
+    if (grams.isNotEmpty) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 8),
+        child: Row(children: [
+          Icon(Icons.rule_rounded, size: 20, color: p.accent),
+          const SizedBox(width: 8),
+          Text(tx('Kalıplar ve gramer'),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
+        ]),
+      ));
+      for (final g in grams) {
+        out.add(_gramCard(context, p, g));
+      }
+    }
+    return out;
+  }
+
+  /// 1.25.105: gramer kartı: kapalı başlık + ok; açılınca her satır = rozet (Olumlu/Olumsuz/Soru...) + İngilizce cümle,
+  /// altında küçük gri Türkçe (göz simgesiyle ya da "Anlamları göster" ile açılır)
+  Widget _gramCard(BuildContext context, Pal p, _Item i) {
+    final open = _gramOpen.contains(i.id);
+    final showTr = _all || _open.contains(i.id);
+    final lines = i.ex.split('\n').where((l) => l.trim().isNotEmpty).toList();
+    Color tagColor(String t) {
+      final x = t.toLowerCase();
+      if (x.startsWith('olumsuz')) return const Color(0xFFD64545);
+      if (x.startsWith('soru')) return const Color(0xFF3E9FD6);
+      if (x.startsWith('olumlu')) return const Color(0xFF2E9E5B);
+      return const Color(0xFFC9A227);
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() {
+            if (!_gramOpen.remove(i.id)) _gramOpen.add(i.id);
+          }),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(i.front,
+                      style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: p.ink)),
+                  Text(tx('{0} satır', ['${lines.length}']),
+                      style: TextStyle(fontSize: 12.5, color: p.soft)),
+                ]),
+              ),
+              _sayBtn('card_${i.id}', i.ex.replaceAll(' — ', ' = '), en: true),
+              PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                onSelected: (v) async {
+                  if (v == 'edit') {
+                    _edit(context, i);
+                  } else {
+                    final ok = await confirmDialog(context, tx('Kart silinsin mi?'), i.front);
+                    if (ok) store.deleteStudyCard(i.id);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'edit', child: Text(tx('Düzenle'))),
+                  PopupMenuItem(value: 'del', child: Text(tx('Sil'))),
+                ],
+              ),
+              Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  size: 28, color: p.ink),
+              const SizedBox(width: 6),
+            ]),
+          ),
+        ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final l in lines)
+                Builder(builder: (_) {
+                  final m = RegExp(r'^(Olumlu|Olumsuz|Soru|Kısa cevap|Cevap|Kural|Not|Örnek):\s*').firstMatch(l);
+                  final tag = m?.group(1);
+                  final body = m == null ? l : l.substring(m.end);
+                  final parts = body.split(' — ');
+                  final en = parts.first.trim();
+                  final tr = parts.length > 1 ? parts.sublist(1).join(' — ').trim() : '';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (tag != null)
+                        Container(
+                          margin: const EdgeInsets.only(right: 8, top: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: tagColor(tag).withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(tag,
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tagColor(tag))),
+                        ),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(en, style: TextStyle(fontSize: 14.5, height: 1.35, color: p.ink)),
+                          if (showTr && tr.isNotEmpty)
+                            Text(tr, style: TextStyle(fontSize: 12.5, height: 1.35, color: p.soft)),
+                        ]),
+                      ),
+                    ]),
+                  );
+                }),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: tx('Türkçesini göster / gizle'),
+                  onPressed: () => setState(() {
+                    if (!_open.remove(i.id)) _open.add(i.id);
+                  }),
+                  icon: Icon(showTr ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: p.soft),
+                ),
+                if (i.builtin)
+                  TextButton.icon(
+                    onPressed: () => store.studyToggleRev(i.id),
+                    icon: Icon(_inRev(i) ? Icons.check_circle_rounded : Icons.replay_rounded, size: 18),
+                    label: Text(_inRev(i) ? tx('Tekrar listesinde') : tx('Tekrar et')),
+                  ),
+              ]),
+            ]),
+          ),
+      ]),
     );
   }
 
@@ -3473,8 +3737,11 @@ class _StudySearchPageState extends State<_StudySearchPage> {
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: () => Navigator.of(context)
-                        .push(slideFromRight(_TopicPage(g.$1.id, t.id, t.name))),
+                    onTap: () {
+                      if (t.grp.isNotEmpty) _grpSet(g.$1.id, t.grp, true); // 1.25.105: bulunan konunun grubu açılır
+                      Navigator.of(context)
+                          .push(slideFromRight(_TopicPage(g.$1.id, t.id, t.name)));
+                    },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: Row(children: [

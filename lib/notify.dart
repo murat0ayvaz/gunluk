@@ -406,6 +406,12 @@ class Notifier {
   static Future<void> syncPrayer(List<String>? times) async {
     try {
       await init();
+      // 1.25.105: bir defalık temizlik: eski sürümlerden kalan tüm eklenti bildirimleri/alarmları silinip
+      // hatırlatıcılar yeniden kurulur (çift "Kalan süre" bildirimi için)
+      if (store.pStr('pnmig', '') != '105') {
+        store.setProf('pnmig', '105');
+        await rescheduleAll();
+      }
       for (var k = 0; k < 36; k++) {
         await _p.cancel(_prayBase + k);
       }
@@ -526,7 +532,7 @@ class Notifier {
               'at': at.millisecondsSinceEpoch,
               'end': at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
               'title': title,
-              'line': tx('{0} vaktinin çıkmasına 1 saat kaldı.', [tx(names[a])]),
+              'line': title, // 1.25.105: tek satır: "İkindi namazını kıldın mı?" + sayaç
               'timeout': 5 * 60 * 1000,
             });
             continue;

@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Namaz bildirimi tek satır: "X vaktine kalan süre" + büyük kırmızı sayaç; vakit girince kesin kalkar (eksi sayaç yok); çift bildirim temizlenir.'),
+      tx('Ses kayıtlarına ad verilir (kayıt penceresinde ya da kalem düğmesiyle); satırda ad, tarih ve toplam süre görünür; kayda devam edince sayaç eski süreden başlar.'),
+      tx('Kayıt penceresinde tek simge: dalgalanan mikrofon (dokununca duraklat / devam).'),
+      tx('Ders konu başlıkları (Anlam bilgisi, Dil bilgisi...) açılır grup kartı oldu.'),
+      tx('İngilizce ünite: kelimeler 10\'arlı gruplar ("Grubu oku" ile sesli), kalıplar ve gramer ayrı bölümde rozetli satırlarla.'),
       tx('Kayıtlı sesin üzerine devam: kayıt satırındaki mikrofon düğmesiyle yeni kısım eskisinin sonuna eklenir (tek dosya).'),
       tx('Sesli okuma kendi dilinde: İngilizce kısımlar İngilizce, Türkçe kısımlar Türkçe okunur. Bilgi kartı, soru kalıpları, örnek sorular, ifade tablosu, not ve tekrar kartlarının yanında hoparlör var; uzun basınca okuma hızı ayarlanır.'),
       tx('Namaz geri sayım bildirimi: artık tek bildirim; başlık beyaz (temaya uyar), sayaç büyük kırmızı. Eski sürümlerden kalan çift bildirim temizlenir.'),
