@@ -17,6 +17,13 @@ import android.widget.RemoteViews
 // Dart (notify.dart syncPrayer) "pnSet" ile liste yollar; her biri kendi alarmıyla vaktinde bu alıcıya düşer.
 class GwNotif : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == "gw.pn.x") { // vakit girdi: bildirimi kaldır
+            try {
+                (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(intent.getIntExtra("id", 0))
+            } catch (e: Throwable) {
+            }
+            return
+        }
         if (intent.action != "gw.pn") return
         try {
             show(
@@ -24,6 +31,18 @@ class GwNotif : BroadcastReceiver() {
                 intent.getStringExtra("line") ?: "", intent.getLongExtra("end", 0L),
                 intent.getLongExtra("timeout", 0L)
             )
+            // 3 sn sonra çift bildirim temizliği (başka bir yoldan gelen eski bildirim aynı anda düşmüş olabilir)
+            val pr = goAsync()
+            val myId = intent.getIntExtra("id", 0)
+            val ln = intent.getStringExtra("line") ?: ""
+            Thread {
+                try {
+                    Thread.sleep(3000)
+                    dedupe(ctx, myId, ln)
+                } catch (e: Throwable) {
+                }
+                pr.finish()
+            }.start()
         } catch (e: Throwable) {
         }
     }
@@ -41,9 +60,10 @@ class GwNotif : BroadcastReceiver() {
             fun rid(n: String) = ctx.resources.getIdentifier(n, "id", pk)
             // 1.25.95: büyük ve KIRMIZI olan SAYAÇ (48sp); başlık küçük kırmızı, alt satır orta gri (her temada okunur).
             // Zemin rengi verilmez: kırmızı sayaç koyu ve açık kartta da görünür.
-            rv.setTextViewText(rid("gw_pn_title"), title)
+            // 1.25.105: tek satır: yalnızca "X vaktine kalan süre" metni + sayaç (başlık yok)
             rv.setTextViewText(rid("gw_pn_line"), line)
             val remain = endMs - System.currentTimeMillis()
+            if (remain <= 1000) return // vakit geçmişse hiç gösterme (eksi sayaç çıkmasın)
             // geri sayım: Android'in Chronometer'ı; uygulama kapalıyken de kendiliğinden ilerler
             rv.setChronometer(rid("gw_pn_cd"), SystemClock.elapsedRealtime() + remain, null, true)
             if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(rid("gw_pn_cd"), true)
@@ -52,6 +72,7 @@ class GwNotif : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else Notification.Builder(ctx)
             b.setSmallIcon(ctx.applicationInfo.icon)
+                .setContentTitle(line) // kilit ekranı gibi özel görünümü sadeleştiren yerlerde yedek metin
                 .setCustomContentView(rv)
                 .setCustomBigContentView(rv)
                 .setStyle(Notification.DecoratedCustomViewStyle())
@@ -61,6 +82,39 @@ class GwNotif : BroadcastReceiver() {
             if (pi != null) b.setContentIntent(pi)
             if (Build.VERSION.SDK_INT >= 26 && timeoutMs > 0) b.setTimeoutAfter(timeoutMs)
             nm.notify(id, b.build())
+            // 1.25.105: vakit girince bildirimi kesin kaldır (MIUI timeoutAfter'ı yok sayıp eksi sayaç gösteriyordu)
+            try {
+                val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val xi = Intent(ctx, GwNotif::class.java).setAction("gw.pn.x")
+                xi.putExtra("id", id)
+                val xp = PendingIntent.getBroadcast(ctx, 890000 + id, xi,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endMs, xp)
+                } catch (e: SecurityException) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endMs, xp)
+                }
+            } catch (e: Throwable) {
+            }
+        }
+
+        /// 1.25.105: aynı uygulamadan gelen, kimliği farklı başka "Kalan süre" bildirimlerini (eski sürümlerden kalan
+        /// çift bildirimler) kaldırır
+        fun dedupe(ctx: Context, keepId: Int, line: String) {
+            try {
+                if (Build.VERSION.SDK_INT < 23) return
+                val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                for (sbn in nm.activeNotifications) {
+                    if (sbn.id == keepId || sbn.packageName != ctx.packageName) continue
+                    val ex = sbn.notification.extras
+                    val t = ex?.getCharSequence("android.title")?.toString() ?: ""
+                    val x = ex?.getCharSequence("android.text")?.toString() ?: ""
+                    val bt = ex?.getCharSequence("android.bigText")?.toString() ?: ""
+                    if (t.contains("Kalan s") || x.contains("vaktine kalan") || bt.contains("vaktine kalan") ||
+                        t == line || x == line) nm.cancel(sbn.tag, sbn.id)
+                }
+            } catch (e: Throwable) {
+            }
         }
 
         /// Eski kurulan alarmları iptal eder, listeyi yeniden kurar. items: [{id, at, end, title, line, timeout}]
@@ -75,6 +129,12 @@ class GwNotif : BroadcastReceiver() {
                 if (old != null) {
                     am.cancel(old)
                     old.cancel()
+                }
+                val oldx = PendingIntent.getBroadcast(ctx, 890000 + c, Intent(ctx, GwNotif::class.java).setAction("gw.pn.x"),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                if (oldx != null) {
+                    am.cancel(oldx)
+                    oldx.cancel()
                 }
             }
             val arr = org.json.JSONArray(if (json.isEmpty()) "[]" else json)
