@@ -1,6 +1,6 @@
-DAILY ROUTINE v1.25.105
+DAILY ROUTINE v1.25.106
 
-GitHub'da DEĞİŞİKLİK: .github/workflows/build.yml DEĞİŞTİ (telefon ana ekranı kısayolu için MainActivity'ye pinShortcut/takeLink eklendi).
+GitHub'da DEĞİŞİKLİK: YOK. build.yml / .github / widget_src bu sürümde aynı; yalnızca lib/ klasörü ve pubspec.yaml değişti.
 zipteki dosyaları aynı yerlere yükle (build.yml dahil).
 
 v1.25.85: bayram kartı sola kaydırınca gizlenir; yapılacak yazarken çok satır; geri sayan namaz bildirimi; pomodoro özel süre;
