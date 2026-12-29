@@ -8,6 +8,7 @@ import 'manage.dart';
 import 'notify.dart';
 import 'reminders.dart' show permissionMessage;
 import 'rowedit.dart';
+import 'stats.dart' show StatsHubPage; // 1.25.106: rutin istatistik
 import 'strings.dart';
 import 'theme.dart';
 import 'todos.dart';
@@ -433,8 +434,17 @@ class _RoutinesPageState extends State<RoutinesPage> {
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
-            leadingWidth: 104,
-            leading: const ToolsLeading(),
+            leadingWidth: 152,
+            // 1.25.106: sol üstte geri + araçlar + istatistik simgesi (rutin istatistik sayfası)
+            leading: Row(mainAxisSize: MainAxisSize.min, children: [
+              const ToolsLeading(),
+              IconButton(
+                tooltip: tx('Rutin istatistik'),
+                icon: const Icon(Icons.insights_rounded),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const StatsHubPage())),
+              ),
+            ]),
             title: Text('${tx('Rutinler')} $met/$total'),
             actions: [
               const ToolPin(),

@@ -424,3 +424,76 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 }
+
+
+// ---------------------------------------------------------------
+// 1.25.106: Rutin istatistik: kategori > alt kategori listesi. Rutinler sayfasının üstündeki
+// istatistik simgesinden açılır (sol menüdeki İstatistik > Rutinler ile aynı ağaç). Alt kategoriye
+// dokununca o alt kategorinin istatistik ekranı açılır.
+// ---------------------------------------------------------------
+class StatsHubPage extends StatelessWidget {
+  const StatsHubPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final p = palOf(context);
+        return AmbScaffold(
+          kind: 'settings',
+          backgroundColor: ambBg(p),
+          appBar: AppBar(
+            backgroundColor: ambBg(p),
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: Text(tx('Rutin istatistik')),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+            children: [
+              if (store.cats.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(tx('Henüz kategori yok. Ekle ile veya Araçlar > Rutinler > Rutinleri düzenle ile oluşturabilirsin.'),
+                      style: TextStyle(color: p.soft)),
+                ),
+              for (final c in store.cats)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    color: p.card,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Theme(
+                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      shape: const Border(),
+                      collapsedShape: const Border(),
+                      title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      children: [
+                        if (c.subs.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: Text(tx('Alt kategori yok'), style: TextStyle(color: p.soft)),
+                          ),
+                        for (final s in c.subs)
+                          ListTile(
+                            contentPadding: const EdgeInsets.only(left: 16, right: 16),
+                            title: Text(s.name),
+                            trailing: Text(s.unit, style: TextStyle(color: p.soft)),
+                            onTap: () => Navigator.of(context)
+                                .push(MaterialPageRoute<void>(builder: (_) => StatsPage(subId: s.id))),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

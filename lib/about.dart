@@ -10,6 +10,13 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Örnek cümleler: derslerde her bilginin sol altında "Örnek cümleler" bağlantısı. Önce cevapsız sorular, "Cevabı göster" ve "Hepsinin cevabını göster", her örnekte sesli okuma. Bu sürümde Türkçe, Matematik ve Fen konuları var; İnkılap, Din ve İngilizce sonraki sürümde.'),
+      tx('Kayıt penceresi artık kendiliğinden başlamaz: mikrofona dokununca kayıt başlar, tekrar dokununca duraklar.'),
+      tx('Okuma ayarları: hoparlöre uzun bas ya da Ayarlar > Sesli okuma. Hız, okuma motoru, Türkçe ve İngilizce ses seçilir; "Dinle" ile denenir.'),
+      tx('İngilizce ünite sayfaları Konular, Gramer ve Kelimeler açılır bölümlerine ayrıldı; kelimeler 10\'arlı gruplar.'),
+      tx('İngilizce (LGS) "Genel tekrar" grubu (Ünite özetleri, Kelime) kaldırıldı.'),
+      tx('Sol menü: "Kategoriler" yerine "İstatistik" (Günlük ve Rutinler). Rutinler sayfasında sol üstte istatistik simgesi.'),
+      tx('Ajanda > Günlük sadece yazma yeri oldu: metin, ses ve fotoğraf eklenir; üstteki simgeden günlük istatistiği açılır. O gün girilen veriler istatistik sayfasına taşındı.'),
       tx('Namaz bildirimi tek satır: "X vaktine kalan süre" + büyük kırmızı sayaç; vakit girince kesin kalkar (eksi sayaç yok); çift bildirim temizlenir.'),
       tx('Ses kayıtlarına ad verilir (kayıt penceresinde ya da kalem düğmesiyle); satırda ad, tarih ve toplam süre görünür; kayda devam edince sayaç eski süreden başlar.'),
       tx('Kayıt penceresinde tek simge: dalgalanan mikrofon (dokununca duraklat / devam).'),

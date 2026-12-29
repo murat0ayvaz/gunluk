@@ -1271,6 +1271,7 @@ class AppStore extends ChangeNotifier {
   int nextNid = 1000; // bildirim numarası sayacı
   Map<String, String> notes = {}; // tarih -> günün notu
   Map<String, List<String>> voices = {}; // tarih -> ses kaydı dosya adları
+  Map<String, List<String>> photos = {}; // 1.25.106: tarih -> günlük fotoğraf dosya adları (voice/ klasöründe, yedeğe girer)
   ThemeMode themeMode = ThemeMode.system;
   int accent = 0;
   String lang = 'tr'; // 'tr' veya 'en'
@@ -2598,6 +2599,8 @@ class AppStore extends ChangeNotifier {
         .map((k, v) => MapEntry(k as String, v as String));
     voices = ((j['voices'] as Map?) ?? {}).map((k, v) => MapEntry(
         k as String, [for (final x in (v as List)) x as String]));
+    photos = ((j['photos'] as Map?) ?? {}).map((k, v) => MapEntry(
+        k as String, [for (final x in (v as List)) x as String])); // 1.25.106
     reminders = ((j['reminders'] as List?) ?? [])
         .map((e) => Reminder.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2936,6 +2939,7 @@ class AppStore extends ChangeNotifier {
         freeRows = [];
         notes = {};
         voices = {};
+        photos = {};
         storageError = tx(
             'Kayıt dosyası okunamadı; eski dosya yedeklendi ve yeni liste açıldı. ({0})',
             [_short(e)]);
@@ -3137,6 +3141,7 @@ class AppStore extends ChangeNotifier {
         },
         'notes': notes,
         'voices': voices,
+        'photos': photos, // 1.25.106
         'order': homeOrder,
         'lock': lockHash == null
             ? null
@@ -4347,6 +4352,27 @@ class AppStore extends ChangeNotifier {
   void addVoice(String date, String name) {
     (voices[date] ??= []).add(name);
     _commit();
+  }
+
+  // 1.25.106: günlük fotoğrafları (dosyalar voice/ klasöründe durur, böylece yedek zip'ine de girer)
+  List<String> photosOf(String date) => photos[date] ?? const [];
+
+  void addPhoto(String date, String name) {
+    (photos[date] ??= []).add(name);
+    _commit();
+  }
+
+  void removePhoto(String date, String name) {
+    photos[date]?.remove(name);
+    if (photos[date]?.isEmpty ?? false) photos.remove(date);
+    _commit();
+    () async {
+      try {
+        final d = await voiceDir();
+        final f = File('${d.path}/$name');
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }();
   }
 
   void removeVoice(String date, String name) {

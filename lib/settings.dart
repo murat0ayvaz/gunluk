@@ -14,6 +14,7 @@ import 'tools.dart' show toolList;
 import 'layoutpage.dart';
 import 'profile.dart' show ProfilePage;
 import 'media.dart' show slideFromRight;
+import 'study.dart' show showTtsSettings; // 1.25.106: okuma ayarları
 import 'strings.dart';
 import 'theme.dart';
 import 'tips.dart' show tipsOn, quotesOn;
@@ -500,6 +501,15 @@ class SettingsPage extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context)
                       .push(slideFromRight(const VoiceCommandsPage())),
+                ),
+                // 1.25.106: sesli okuma (ders ve notlardaki hoparlör): hız, motor, Türkçe/İngilizce ses
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.record_voice_over_rounded),
+                  title: Text(tx('Sesli okuma')),
+                  subtitle: Text(tx('Okuyucu sesini, motorunu ve hızını seç.')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showTtsSettings(context),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

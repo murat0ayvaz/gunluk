@@ -15,6 +15,8 @@ import 'theme.dart' show Pal;
 import 'tools.dart' show ToolPin, ToolScope;
 import 'links.dart' show LinkPin;
 import 'studydata.dart';
+import 'studyex.dart'; // 1.25.106: örnek cümleler / alıştırmalar
+import 'studyex_b.dart';
 import 'studypatterns.dart';
 import 'studypat_ing.dart';
 import 'studysum.dart';
@@ -148,6 +150,13 @@ bool _isSum(String topicId) {
   return i > 0 && topicId.startsWith('s', i + 1);
 }
 
+/// 1.25.106: İngilizce (LGS) "Genel tekrar" grubu kaldırıldı ("Ünite özetleri (8. sınıf)" ve "Kelime").
+/// Veriler silinmez; yalnızca listelerde, aramada, tekrar ve sayılarda görünmez.
+const _hiddenTopics = {'lgs_ing.s0', 'lgs_ing.0'};
+
+/// 1.25.106: konunun örnek cümleleri / alıştırmaları ([soru, cevap])
+List<List<String>> _exOf(String topicId) => studyEx[topicId] ?? studyExB[topicId] ?? const <List<String>>[];
+
 List<_TopicRef> _topicsOf(StudySubjectDef s) {
   final raw = <_TopicRef>[
     for (final t in studySummaries)
@@ -156,9 +165,9 @@ List<_TopicRef> _topicsOf(StudySubjectDef s) {
               t.subj == 'lgs_ing' &&
               (t.grp == 'Gramer ve kalıplar' ||
                   t.grp.startsWith('Okuma'))))
-        _TopicRef(t.id, t.name, false, t.grp),
+        if (!_hiddenTopics.contains(t.id)) _TopicRef(t.id, t.name, false, t.grp),
     for (final t in s.topics)
-      if (!_under.containsKey(t.id))
+      if (!_under.containsKey(t.id) && !_hiddenTopics.contains(t.id))
         _TopicRef(t.id, t.name, false, _cardGrp[t.id] ?? 'Diğer'),
   ];
   // gruplar ilk görüldükleri sırayla; grup içinde özgün sıra korunur
@@ -865,6 +874,7 @@ class _TopicPageState extends State<_TopicPage> {
   final Set<String> _open = {}; // tek tek açılan kartlar
   final Set<int> _gOpen = {0}; // 1.25.105: açık kelime grupları (ilk grup açık başlar)
   final Set<String> _gramOpen = {}; // 1.25.105: açık gramer kartları
+  final Set<String> _secOpen = {'k'}; // 1.25.106: ünite sayfasında açık bölümler (k=Konular, g=Gramer, w=Kelimeler)
 
   Future<void> _edit(BuildContext context, _Item? it) async {
     final r = await showDialog<List<String>>(
@@ -1011,11 +1021,130 @@ class _TopicPageState extends State<_TopicPage> {
   /// 1.25.105: gramer / kalıp kartı mı? (İngilizce konuda çok satırlı "English — Türkçe" örnekli kart)
   bool _isGram(_Item i) => _engVocab(i.topic) && (i.ex.contains('\n') || i.front.contains(' + '));
 
-  /// 1.25.105: kart listesi. İngilizce ünitede kelimeler 10'arlı kapalı gruplara, gramer/kalıplar ayrı bölüme girer.
+  /// 1.25.106: ünite sayfası mı? (Ünite 1-10: Konular / Gramer / Kelimeler açılır bölümleri)
+  bool _isUnit(String id) => id.startsWith('lgs_ing.s') && _underOf(id).isNotEmpty;
+
+  String _topicNameOf(String id) {
+    final sj = _subj(id.split('.').first);
+    if (sj == null) return '';
+    for (final t in sj.topics) {
+      if (t.id == id) return t.name;
+    }
+    return '';
+  }
+
+  /// 1.25.106: bölüm sınıflandırması. Gramer: "Gramer ..." / "Sık yapılan hata" özet parçaları,
+  /// kalıp kartları ve çok satırlı gramer kartları. Kelimeler: eski "kelimeler" kart setleri. Kalanı Konular.
+  String _secOf(_Item i) {
+    if (i.topic == topicId) {
+      final f = i.front.toLowerCase();
+      if (f.startsWith('gramer') || f.startsWith('sık yapılan hata')) return 'g';
+      return 'k';
+    }
+    final tn = _topicNameOf(i.topic);
+    if (tn.contains('alıp') || _isGram(i)) return 'g';
+    if (tn.contains('elime')) return 'w';
+    return 'k';
+  }
+
+  /// 1.25.106: açılır bölüm başlığı (Konular / Gramer / Kelimeler)
+  Widget _secBlock(Pal p, String key, String title, IconData ic, int n, List<Widget> kids) {
+    final open = _secOpen.contains(key);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8, top: 2),
+        child: Material(
+          color: p.card,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => setState(() {
+              if (!_secOpen.remove(key)) _secOpen.add(key);
+            }),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line)),
+              child: Row(children: [
+                Icon(ic, size: 24, color: p.accent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
+                    Text(tx('{0} bilgi', ['$n']), style: TextStyle(fontSize: 13, color: p.soft)),
+                  ]),
+                ),
+                Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 30, color: p.ink),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      if (open) Padding(padding: const EdgeInsets.only(left: 8), child: Column(children: kids)),
+    ]);
+  }
+
+  /// 1.25.106: ünite sayfası düzeni: Konular, Gramer, Kelimeler (10'arlı alt gruplar)
+  List<Widget> _unitWidgets(BuildContext context, Pal p, List<_Item> items) {
+    final ks = items.where((i) => _secOf(i) == 'k').toList();
+    final gs = items.where((i) => _secOf(i) == 'g').toList();
+    final ws = items.where((i) => _secOf(i) == 'w').toList();
+    final out = <Widget>[];
+    if (ks.isNotEmpty) {
+      out.add(_secBlock(p, 'k', tx('Konular'), Icons.menu_book_rounded, ks.length,
+          [for (final i in ks) _piece(context, p, i)]));
+    }
+    if (gs.isNotEmpty) {
+      out.add(_secBlock(p, 'g', tx('Gramer'), Icons.rule_rounded, gs.length,
+          [for (final i in gs) _isGram(i) ? _gramCard(context, p, i) : _piece(context, p, i)]));
+    }
+    if (ws.isNotEmpty) {
+      out.add(_secBlock(p, 'w', tx('Kelimeler'), Icons.translate_rounded, ws.length, [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => setState(() {
+              _all = !_all;
+              _open.clear();
+            }),
+            icon: Icon(_all ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+            label: Text(_all ? tx('Anlamları gizle') : tx('Anlamları göster')),
+          ),
+        ),
+        ..._wordGroups(context, p, ws),
+      ]));
+    }
+    // kullanıcının eklediği kartlar da Konular içinde görünsün (ks'e zaten girer: i.topic == topicId)
+    return out;
+  }
+
+  /// 1.25.105: kart listesi. 1.25.106: ünite sayfalarında Konular / Gramer / Kelimeler bölümleri.
   List<Widget> _itemWidgets(BuildContext context, Pal p, List<_Item> items) {
-    if (items.isEmpty || !_engVocab(topicId)) return [for (final i in items) _piece(context, p, i)];
+    if (items.isEmpty) return [];
+    if (_isUnit(topicId)) return _unitWidgets(context, p, items);
+    if (!_engVocab(topicId)) return [for (final i in items) _piece(context, p, i)];
     final grams = items.where(_isGram).toList();
     final words = items.where((i) => !_isGram(i)).toList();
+    final out = <Widget>[];
+    out.addAll(_wordGroups(context, p, words));
+    if (grams.isNotEmpty) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 8),
+        child: Row(children: [
+          Icon(Icons.rule_rounded, size: 20, color: p.accent),
+          const SizedBox(width: 8),
+          Text(tx('Kalıplar ve gramer'),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
+        ]),
+      ));
+      for (final g in grams) {
+        out.add(_gramCard(context, p, g));
+      }
+    }
+    return out;
+  }
+
+  /// 1.25.105: kelimeler 10'arlı kapalı gruplara bölünür (en fazla 10 kelime varsa düz liste)
+  List<Widget> _wordGroups(BuildContext context, Pal p, List<_Item> words) {
     final out = <Widget>[];
     if (words.length <= 10) {
       out.addAll([for (final w in words) _piece(context, p, w)]);
@@ -1065,20 +1194,6 @@ class _TopicPageState extends State<_TopicPage> {
             child: Column(children: [for (final w in part) _piece(context, p, w)]),
           ));
         }
-      }
-    }
-    if (grams.isNotEmpty) {
-      out.add(Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 8),
-        child: Row(children: [
-          Icon(Icons.rule_rounded, size: 20, color: p.accent),
-          const SizedBox(width: 8),
-          Text(tx('Kalıplar ve gramer'),
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
-        ]),
-      ));
-      for (final g in grams) {
-        out.add(_gramCard(context, p, g));
       }
     }
     return out;
@@ -1180,7 +1295,9 @@ class _TopicPageState extends State<_TopicPage> {
                     ]),
                   );
                 }),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              Row(children: [
+                if (_exOf(topicId).isNotEmpty) _exLink(context), // 1.25.106
+                const Spacer(),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: tx('Türkçesini göster / gizle'),
@@ -1251,6 +1368,19 @@ class _TopicPageState extends State<_TopicPage> {
       ]),
     );
   }
+
+  /// 1.25.106: "Örnek cümleler" bağlantısı: konunun örnek / alıştırma sayfasını açar
+  Widget _exLink(BuildContext context) => TextButton.icon(
+        onPressed: () => Navigator.of(context).push(slideFromRight(_ExamplesPage(topicId, name))),
+        icon: const Icon(Icons.edit_note_rounded, size: 20),
+        label: Text(tx('Örnek cümleler')),
+      );
+
+  Widget _exRow(BuildContext context, {required Widget child}) => Row(children: [
+        if (_exOf(topicId).isNotEmpty) _exLink(context),
+        const Spacer(),
+        child,
+      ]);
 
   Widget _piece(BuildContext context, Pal p, _Item i) {
     final inRev = _inRev(i);
@@ -1334,8 +1464,9 @@ class _TopicPageState extends State<_TopicPage> {
                       fontStyle: FontStyle.italic,
                       height: 1.4)),
             ),
-          Align(
-            alignment: Alignment.centerRight,
+          // 1.25.106: sol altta "Örnek cümleler" bağlantısı (konunun örnekleri varsa), sağda Tekrar et
+          _exRow(
+            context,
             child: i.builtin
                 ? TextButton.icon(
                     onPressed: () => store.studyToggleRev(i.id),
@@ -1742,6 +1873,13 @@ class _Say {
       t = FlutterTts();
       await t.awaitSpeakCompletion(true); // parçalar sırayla, biri bitince diğeri
       t.setErrorHandler((_) => now.value = null); // 1.25.103: void döndürür, await edilmez
+      // 1.25.106: seçilen okuma motoru (ayarlardan); yoksa telefonun varsayılanı
+      final eng = store.pStr('ttsEng', '');
+      if (eng.isNotEmpty) {
+        try {
+          await t.setEngine(eng);
+        } catch (_) {}
+      }
       _t = t;
     }
     await t.setSpeechRate(store.pInt('ttsr', 45) / 100.0);
@@ -1761,12 +1899,24 @@ class _Say {
       for (final sg in _segs(text, lang, en)) {
         if (now.value != id) return; // başka metne geçildi ya da durduruldu
         await t.setLanguage(sg.$2);
+        await _applyVoice(t, sg.$2);
         await t.speak(sg.$1);
       }
       if (now.value == id) now.value = null;
     } catch (_) {
       if (now.value == id) now.value = null;
     }
+  }
+
+  /// 1.25.106: seçilen sesi uygula ("ad|yerel" biçiminde saklanır). Ses silinmişse sessizce
+  /// telefonun varsayılan sesine döner (hata yutulur).
+  static Future<void> _applyVoice(FlutterTts t, String lang) async {
+    final v = store.pStr(lang.startsWith('tr') ? 'ttsVtr' : 'ttsVen', '');
+    if (v.isEmpty || !v.contains('|')) return;
+    final i = v.indexOf('|');
+    try {
+      await t.setVoice({'name': v.substring(0, i), 'locale': v.substring(i + 1)});
+    } catch (_) {}
   }
 
   static Future<void> stop() async {
@@ -1792,33 +1942,284 @@ Widget _sayBtn(String id, String text, {String lang = 'auto', bool en = false}) 
       ),
     );
 
-Future<void> _speedDialog(BuildContext context) => showDialog<void>(
-      context: context,
-      builder: (dc) {
-        var v = store.pInt('ttsr', 45).toDouble();
-        return StatefulBuilder(
-          builder: (dc, set) => AlertDialog(
-            title: Text(tx('Okuma hızı')),
-            content: Row(children: [
-              const Icon(Icons.slow_motion_video_rounded),
-              Expanded(
-                child: Slider(
-                  min: 20,
-                  max: 80,
-                  divisions: 12,
-                  value: v,
-                  label: '${v.round()}',
-                  onChanged: (x) => set(() => v = x),
-                  onChangeEnd: (x) => store.setProf('ttsr', x.round()),
-                ),
-              ),
-              const Icon(Icons.speed_rounded),
-            ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(dc), child: Text(tx('Tamam')))],
+Future<void> _speedDialog(BuildContext context) => showTtsSettings(context);
+
+/// 1.25.106: Okuma ayarları (hız, motor, Türkçe ve İngilizce ses). Ayarlar > Sesli okuma ve
+/// hoparlör düğmesine uzun basınca açılır. Yalnızca telefonda kurulu sesler listelenir.
+Future<void> showTtsSettings(BuildContext context) =>
+    showDialog<void>(context: context, builder: (_) => const _TtsDialog());
+
+class _TtsDialog extends StatefulWidget {
+  const _TtsDialog();
+
+  @override
+  State<_TtsDialog> createState() => _TtsDialogState();
+}
+
+class _TtsDialogState extends State<_TtsDialog> {
+  double _v = store.pInt('ttsr', 45).toDouble();
+  List<String> _engines = [];
+  List<(String, String)> _tr = []; // (ad, yerel)
+  List<(String, String)> _en = [];
+  String _eng = store.pStr('ttsEng', '');
+  bool _busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(first: true);
+  }
+
+  Future<void> _load({bool first = false}) async {
+    setState(() => _busy = true);
+    try {
+      final t = await _Say._e();
+      if (first) {
+        final e = await t.getEngines;
+        if (e is List) _engines = [for (final x in e) '$x'];
+      }
+      final vs = await t.getVoices;
+      final tr = <(String, String)>[];
+      final en = <(String, String)>[];
+      if (vs is List) {
+        for (final x in vs) {
+          if (x is! Map) continue;
+          final n = '${x['name']}';
+          final l = '${x['locale']}';
+          if (l.toLowerCase().startsWith('tr')) tr.add((n, l));
+          if (l.toLowerCase().startsWith('en')) en.add((n, l));
+        }
+      }
+      tr.sort((a, b) => a.$1.compareTo(b.$1));
+      en.sort((a, b) => a.$1.compareTo(b.$1));
+      _tr = tr;
+      _en = en;
+    } catch (_) {}
+    if (mounted) setState(() => _busy = false);
+  }
+
+  // kayıtlı ses hâlâ listede mi? (silinmişse "Varsayılan" görünür)
+  String _cur(String key, List<(String, String)> list) {
+    final v = store.pStr(key, '');
+    for (final x in list) {
+      if ('${x.$1}|${x.$2}' == v) return v;
+    }
+    return '';
+  }
+
+  Widget _voiceRow(String label, String key, List<(String, String)> list, String sample, String lang) {
+    final cur = _cur(key, list);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      if (list.isEmpty)
+        Text(tx('Bu dilde kurulu ses bulunamadı. Telefonun metin okuma ayarından ses indirebilirsin.'),
+            style: const TextStyle(fontSize: 12.5))
+      else
+        Row(children: [
+          Expanded(
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: cur,
+              items: [
+                DropdownMenuItem(value: '', child: Text(tx('Varsayılan'))),
+                for (final x in list)
+                  DropdownMenuItem(value: '${x.$1}|${x.$2}', child: Text('${x.$1} (${x.$2})', overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (v) => setState(() => store.setProf(key, v ?? '')),
+            ),
           ),
-        );
-      },
+          TextButton(
+            onPressed: () => _Say.toggle('tts_test_$key', sample, lang: lang),
+            child: Text(tx('Dinle')),
+          ),
+        ]),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tx('Okuma ayarları')),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: _busy
+            ? const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()))
+            : SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tx('Okuma hızı'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Row(children: [
+                    const Icon(Icons.slow_motion_video_rounded),
+                    Expanded(
+                      child: Slider(
+                        min: 20,
+                        max: 80,
+                        divisions: 12,
+                        value: _v,
+                        label: '${_v.round()}',
+                        onChanged: (x) => setState(() => _v = x),
+                        onChangeEnd: (x) => store.setProf('ttsr', x.round()),
+                      ),
+                    ),
+                    const Icon(Icons.speed_rounded),
+                  ]),
+                  if (_engines.length > 1) ...[
+                    Text(tx('Okuma motoru'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    DropdownButton<String>(
+                      isExpanded: true,
+                      value: _engines.contains(_eng) ? _eng : '',
+                      items: [
+                        DropdownMenuItem(value: '', child: Text(tx('Varsayılan'))),
+                        for (final e in _engines) DropdownMenuItem(value: e, child: Text(e, overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (v) async {
+                        _eng = v ?? '';
+                        store.setProf('ttsEng', _eng);
+                        // motor değişince seslerin listesi de değişir; seçili sesler sıfırlanır
+                        store.setProf('ttsVtr', '');
+                        store.setProf('ttsVen', '');
+                        try {
+                          final t = await _Say._e();
+                          if (_eng.isNotEmpty) await t.setEngine(_eng);
+                        } catch (_) {}
+                        await _load();
+                      },
+                    ),
+                  ],
+                  _voiceRow(tx('Türkçe ses'), 'ttsVtr', _tr, 'Merhaba, ben okuma sesinim. Bu cümle deneme içindir.', 'tr-TR'),
+                  _voiceRow(tx('İngilizce ses'), 'ttsVen', _en, 'Hello, this is a test sentence for the reading voice.', 'en-US'),
+                ]),
+              ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () {
+              _Say.stop();
+              Navigator.pop(context);
+            },
+            child: Text(tx('Tamam'))),
+      ],
     );
+  }
+}
+
+// ---------------------------------------------------------------
+// 1.25.106: Örnek cümleler / alıştırmalar: önce cevapsız görünür, "Cevabı göster" ile açılır.
+// Üstte "Hepsinin cevabını göster/gizle". Her örnekte sesli okuma (İngilizce derste İngilizce okunur).
+// ---------------------------------------------------------------
+class _ExamplesPage extends StatefulWidget {
+  final String topicId;
+  final String name;
+  const _ExamplesPage(this.topicId, this.name);
+
+  @override
+  State<_ExamplesPage> createState() => _ExamplesPageState();
+}
+
+class _ExamplesPageState extends State<_ExamplesPage> {
+  final Set<int> _shown = {};
+  bool _allShown = false;
+
+  @override
+  void dispose() {
+    _Say.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final list = _exOf(widget.topicId);
+    final en = _enTopic(widget.topicId);
+    return AmbScaffold(
+      kind: 'study',
+      backgroundColor: ambBg(p),
+      appBar: AppBar(title: Text(tx('Örnek cümleler'), maxLines: 1)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          Text(widget.name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.ink)),
+          const SizedBox(height: 2),
+          Text(tx('{0} örnek • önce kendin çöz, sonra cevabı göster', ['${list.length}']),
+              style: TextStyle(fontSize: 13, color: p.soft)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                _allShown = !_allShown;
+                _shown.clear();
+              }),
+              icon: Icon(_allShown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+              label: Text(_allShown ? tx('Hepsinin cevabını gizle') : tx('Hepsinin cevabını göster')),
+            ),
+          ),
+          for (var k = 0; k < list.length; k++) _card(p, k, list[k], en),
+          const SizedBox(height: 8),
+          Text(
+              tx('Bu örnekler yapay zekâ ile üretilmiştir ve kaynaklarla doğrulanmamıştır. Şüphe ettiğin cevabı ders kitabından kontrol et.'),
+              style: TextStyle(fontSize: 12, color: p.soft, height: 1.4)),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(Pal p, int k, List<String> e, bool en) {
+    final open = _allShown || _shown.contains(k);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 30,
+            height: 30,
+            margin: const EdgeInsets.only(top: 2, right: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: p.accent.withOpacity(0.15), shape: BoxShape.circle),
+            child: Text('${k + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: p.ink)),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4, right: 4),
+              child: Text(e[0], style: TextStyle(color: p.ink, fontSize: 15, height: 1.4, fontWeight: FontWeight.w600)),
+            ),
+          ),
+          _sayBtn('ex_${widget.topicId}_$k', open ? '${e[0]}. Cevap: ${e[1]}' : e[0], en: en),
+        ]),
+        if (open)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(right: 8, top: 4, bottom: 6),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: p.accent.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+            child: Text(e[1], style: TextStyle(color: p.ink, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600)),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _shown.add(k)),
+              child: Text(tx('Cevabı göster')),
+            ),
+          ),
+        if (open && !_allShown)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () => setState(() => _shown.remove(k)),
+              child: Text(tx('Cevabı gizle')),
+            ),
+          ),
+      ]),
+    );
+  }
+}
 
 // ---------------------------------------------------------------
 // Tekrar et: tekrar listesindeki kartlar

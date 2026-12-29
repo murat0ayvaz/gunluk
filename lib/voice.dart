@@ -87,12 +87,12 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
   String? _err;
   bool _busy = false;
   bool _paused = false; // 1.25.99: duraklatıldı mı (süre sayacı da durur)
+  bool _started = false; // 1.25.106: pencere "hazır" açılır; mikrofona dokunulunca kayıt başlar
 
   @override
   void initState() {
     super.initState();
-    _anim.repeat();
-    _start();
+    // 1.25.106: kayıt kendiliğinden BAŞLAMAZ (eskiden burada _start() çağrılıyordu)
   }
 
   @override
@@ -118,12 +118,24 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
           path: path);
       _name = name;
       _path = path;
+      _started = true; // 1.25.106: kayıt fiilen başladı
+      _anim.repeat();
       _t = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && !_paused) setState(() => _sec++); // duraklatılınca sayaç ilerlemez
       });
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _err = tx('Kayıt başlatılamadı.'));
+    }
+  }
+
+  /// 1.25.106: hazır durumda dokunma kaydı başlatır; sonra duraklat / devam et.
+  Future<void> _onMic() async {
+    if (_busy) return;
+    if (!_started) {
+      await _start();
+    } else {
+      await _togglePause();
     }
   }
 
@@ -193,7 +205,7 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
           if (_err == null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(_paused ? tx('Duraklatıldı') : tx('Kaydediliyor...'),
+              child: Text(!_started ? tx('Hazır') : (_paused ? tx('Duraklatıldı') : tx('Kaydediliyor...')),
                   style: TextStyle(color: p.soft)),
             ),
           // 1.25.105: TEK simge: dalgalanan mikrofon. Kayıtta halka dalgalar yayılır ve mikrofon nefes alır;
@@ -201,19 +213,19 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
           if (_err == null) ...[
             const SizedBox(height: 14),
             GestureDetector(
-              onTap: _togglePause,
+              onTap: _onMic,
               child: SizedBox(
                 width: 150,
                 height: 150,
                 child: AnimatedBuilder(
                   animation: _anim,
                   builder: (_, __) {
-                    final t = _paused ? 0.0 : _anim.value;
+                    final t = (_paused || !_started) ? 0.0 : _anim.value;
                     return CustomPaint(
-                      painter: _WavePainter(t, _paused),
+                      painter: _WavePainter(t, _paused || !_started),
                       child: Center(
                         child: Transform.scale(
-                          scale: _paused ? 1.0 : 1.0 + 0.07 * math.sin(t * 2 * math.pi),
+                          scale: (_paused || !_started) ? 1.0 : 1.0 + 0.07 * math.sin(t * 2 * math.pi),
                           child: Container(
                             width: 84,
                             height: 84,
@@ -223,7 +235,7 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
                             ),
                             child: Stack(alignment: Alignment.center, children: [
                               Icon(Icons.mic_rounded, size: 46, color: _paused ? const Color(0xFF283C5F) : Colors.white),
-                              if (_paused)
+                              if (_started && _paused)
                                 const Positioned(
                                     right: 6,
                                     bottom: 6,
@@ -238,7 +250,7 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
               ),
             ),
             const SizedBox(height: 4),
-            Text(_paused ? tx('Devam') : tx('Duraklat'),
+            Text(!_started ? tx('Kayda başla') : (_paused ? tx('Devam') : tx('Duraklat')),
                 style: TextStyle(color: p.accent, fontWeight: FontWeight.w600)),
             // 1.25.105: kayıt adı (isteğe bağlı)
             if (widget.askName)
@@ -268,7 +280,7 @@ class _RecorderDialogState extends State<_RecorderDialog> with SingleTickerProvi
             child: Text(tx('Vazgeç'))),
         if (_err == null)
           FilledButton.icon(
-              onPressed: _finish,
+              onPressed: _started ? _finish : null, // 1.25.106: kayıt başlamadan Kaydet pasif
               icon: const Icon(Icons.check_rounded),
               label: Text(tx('Kaydet'))),
       ],

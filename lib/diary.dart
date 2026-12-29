@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'tools.dart' show HomeRowButton, ToolsButton, ToolsDrawer;
 import 'ambient.dart';
@@ -14,8 +16,14 @@ import 'voice.dart';
 // Bir tarihe dokununca takvimin altında o günün notu görünür;
 // "Düzenle" / "Not yaz" ile not yazılır ya da değiştirilir.
 // ---------------------------------------------------------------
+// 1.25.106: Günlük artık iki ayrı sayfa gibi çalışır:
+//  - stats=false (Ajanda > Günlük): SADECE günlük yazma. Seçili güne metin, ses ve fotoğraf eklenir.
+//    Üstteki istatistik simgesi günlük istatistiğini açar.
+//  - stats=true (Sol menü > İstatistik > Günlük): verileri görme. Özet sayılar, takvim işaretleri,
+//    o gün girilen veriler (kayıtlar, yapılacaklar) ve günlük yazısı (salt okunur).
 class DiaryCalendarPage extends StatefulWidget {
-  const DiaryCalendarPage({super.key});
+  final bool stats;
+  const DiaryCalendarPage({super.key, this.stats = false});
 
   @override
   State<DiaryCalendarPage> createState() => _DiaryCalendarPageState();
@@ -25,6 +33,126 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
   late DateTime _month =
       DateTime(DateTime.now().year, DateTime.now().month, 1); // gösterilen ay
   DateTime _sel = dayOnly(DateTime.now()); // seçili gün
+  String _dir = ''; // 1.25.106: fotoğrafların klasörü
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      try {
+        final d = await store.voiceDir();
+        if (mounted) setState(() => _dir = d.path);
+      } catch (_) {}
+    }();
+  }
+
+  /// 1.25.106: seçili güne ses kaydı ekle (kayıt penceresi hazır açılır; mikrofona dokununca başlar)
+  Future<void> _addVoice() async {
+    final f = await recordVoice(context);
+    if (f != null) store.addVoice(dKey(_sel), f);
+  }
+
+  /// 1.25.106: seçili güne fotoğraf ekle (galeriden; birden çok seçilebilir)
+  Future<void> _addPhoto() async {
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, withData: true);
+      if (r == null) return;
+      for (final f in r.files) {
+        final b = f.bytes;
+        if (b == null) continue;
+        final n = await store.memoSaveImage(b, f.extension ?? 'jpg');
+        if (n != null) store.addPhoto(dKey(_sel), n);
+      }
+    } catch (_) {}
+  }
+
+  void _viewPhoto(String key, String name, {required bool canDelete}) {
+    showDialog<void>(
+      context: context,
+      builder: (dc) => Dialog(
+        insetPadding: const EdgeInsets.all(12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+            child: InteractiveViewer(
+              child: Image.file(File('$_dir/$name'),
+                  fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 120)),
+            ),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            if (canDelete)
+              TextButton.icon(
+                onPressed: () async {
+                  final ok = await confirmDialog(dc, tx('Fotoğraf silinsin mi?'), tx('Fotoğraf kalıcı olarak silinir.'));
+                  if (ok) {
+                    store.removePhoto(key, name);
+                    if (dc.mounted) Navigator.pop(dc);
+                  }
+                },
+                icon: const Icon(Icons.delete_outline_rounded),
+                label: Text(tx('Sil')),
+              )
+            else
+              const SizedBox(),
+            TextButton(onPressed: () => Navigator.pop(dc), child: Text(tx('Kapat'))),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  /// 1.25.106: fotoğraf şeridi (küçük resimler; dokununca büyür)
+  Widget _photoStrip(String key, {required bool canDelete}) {
+    final ps = store.photosOf(key);
+    if (ps.isEmpty || _dir.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final n in ps)
+          GestureDetector(
+            onTap: () => _viewPhoto(key, n, canDelete: canDelete),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.file(File('$_dir/$n'),
+                  width: 92,
+                  height: 92,
+                  fit: BoxFit.cover,
+                  cacheWidth: 300,
+                  errorBuilder: (_, __, ___) => const SizedBox(width: 92, height: 92)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// 1.25.106: günlük istatistik özeti (yalnızca istatistik sayfasında)
+  Widget _summary(Pal p) {
+    final noteDays = store.notes.entries.where((e) => e.value.trim().isNotEmpty).length;
+    final voices = store.voices.values.fold<int>(0, (a, v) => a + v.length);
+    final photos = store.photos.values.fold<int>(0, (a, v) => a + v.length);
+    final mk = '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
+    final monthDays = store.notes.entries
+        .where((e) => e.key.startsWith(mk) && e.value.trim().isNotEmpty)
+        .length;
+    Widget cell(IconData ic, String v, String l) => Expanded(
+          child: Column(children: [
+            Icon(ic, size: 22, color: p.accent),
+            const SizedBox(height: 4),
+            Text(v, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
+            Text(l, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: p.soft)),
+          ]),
+        );
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line)),
+      child: Row(children: [
+        cell(Icons.edit_calendar_rounded, '$noteDays', tx('yazılan gün')),
+        cell(Icons.event_note_rounded, '$monthDays', tx('bu ay')),
+        cell(Icons.mic_rounded, '$voices', tx('ses kaydı')),
+        cell(Icons.photo_library_outlined, '$photos', tx('fotoğraf')),
+      ]),
+    );
+  }
 
   void _moveMonth(int n) =>
       setState(() => _month = DateTime(_month.year, _month.month + n, 1));
@@ -207,7 +335,8 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
                   date,
                   store.noteOf(k).isNotEmpty ||
                       store.voicesOf(k).isNotEmpty ||
-                      store.entries.any((e) => e.date == k), // 1.25.100: verisi olan günler de işaretli
+                      store.photosOf(k).isNotEmpty ||
+                      (widget.stats && store.entries.any((e) => e.date == k)), // 1.25.100: istatistikte verisi olan günler de işaretli
                   k == selKey,
                   k == today);
             }(),
@@ -226,18 +355,31 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
         ];
 
         return AmbScaffold(kind: 'diary', 
-          endDrawer: const ToolsDrawer(replace: true),
+          endDrawer: widget.stats ? null : const ToolsDrawer(replace: true),
           appBar: AppBar(
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
-            title: Text(tx('Günlük')),
+            title: Text(widget.stats ? tx('Günlük istatistik') : tx('Günlük')),
             // 1.25.86: "Ana ekrana ekle" artık Rutinler'deki gibi üst çubukta ev düğmesi
-            actions: const [HomeRowButton(id: 'note'), ToolsButton()],
+            // 1.25.106: yazma sayfasında istatistik simgesi; istatistik sayfasında üst düğme yok
+            actions: widget.stats
+                ? const []
+                : [
+                    IconButton(
+                      tooltip: tx('Günlük istatistik'),
+                      icon: const Icon(Icons.insights_rounded),
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => const DiaryCalendarPage(stats: true))),
+                    ),
+                    const HomeRowButton(id: 'note'),
+                    const ToolsButton(),
+                  ],
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
             children: [
+              if (widget.stats) _summary(p),
               // Ay başlığı ve önceki / sonraki ay
               Row(
                 children: [
@@ -294,7 +436,8 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
                 ),
               const SizedBox(height: 16),
               // 1.25.100: seçili günde girilen veriler (kayıtlar, yapılacaklar, serbest satırlar)
-              _dayData(p, selKey),
+              // 1.25.106: yalnızca istatistik sayfasında; yazma sayfası sadece günlüktür
+              if (widget.stats) _dayData(p, selKey),
               // Seçili günün notu
               Container(
                 padding: const EdgeInsets.all(16),
@@ -312,7 +455,7 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
                             fontWeight: FontWeight.w700,
                             color: p.ink)),
                     const SizedBox(height: 10),
-                    if (note.isEmpty && store.voicesOf(selKey).isEmpty)
+                    if (note.isEmpty && store.voicesOf(selKey).isEmpty && store.photosOf(selKey).isEmpty)
                       Text(tx('Bu gün için not yok'),
                           style: TextStyle(color: p.soft))
                     else if (note.isNotEmpty)
@@ -328,19 +471,38 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
                           ],
                         ),
                       ),
+                    // 1.25.106: günün fotoğrafları (yazma sayfasında silinebilir)
+                    _photoStrip(selKey, canDelete: !widget.stats),
                     const SizedBox(height: 14),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.icon(
-                        onPressed: _edit,
-                        icon: Icon(note.isEmpty
-                            ? Icons.add_rounded
-                            : Icons.edit_rounded),
-                        label: Text(note.isEmpty && store.voicesOf(selKey).isEmpty
-                            ? tx('Not yaz')
-                            : tx('Düzenle')),
+                    // 1.25.106: yazma sayfasında metin / ses / fotoğraf ekleme düğmeleri
+                    if (!widget.stats)
+                      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: [
+                        OutlinedButton.icon(
+                          onPressed: _addPhoto,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: Text(tx('Fotoğraf')),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _addVoice,
+                          icon: const Icon(Icons.mic_rounded),
+                          label: Text(tx('Ses')),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _edit,
+                          icon: Icon(note.isEmpty ? Icons.add_rounded : Icons.edit_rounded),
+                          label: Text(note.isEmpty ? tx('Not yaz') : tx('Düzenle')),
+                        ),
+                      ])
+                    else
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => const DiaryCalendarPage())),
+                          icon: const Icon(Icons.edit_note_rounded),
+                          label: Text(tx('Günlüğe git')),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

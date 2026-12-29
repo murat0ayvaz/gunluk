@@ -10,14 +10,15 @@ import 'wallet.dart';
 
 // ---------------------------------------------------------------
 // SOLDAKİ MENÜ (Your Book): verileri topluca görmek için
-//  - Günlük: notu olan günlerin işaretli olduğu takvim
-//  - Kategoriler -> alt kategoriye dokununca istatistik ekranı
+//  - 1.25.106: İstatistik (açılır): Günlük (günlük istatistiği) ve Rutinler (kategori > alt kategori istatistiği)
+//    Günlük yazma yeri artık sadece Ajanda > Günlük'tür; menüdeki ayrı "Günlük" satırı kalktı.
 //  - Ayarlar (tonlu gradyan kartlar)
 //  - En altta sürüm bilgisi
 // ---------------------------------------------------------------
 // 1.25.85: İstatistik sayfasından geri gelince menü aynı yerde (Kategoriler açık, aynı kategori
 // açık) yeniden açılır; böylece ana sayfaya dönüp menüyü baştan açmak gerekmez.
-bool _katOpen = false; // "Kategoriler" bölümü açık mı
+bool _katOpen = false; // "İstatistik" bölümü açık mı
+bool _rutOpen = false; // 1.25.106: İstatistik içinde "Rutinler" açık mı
 String _openCatId = ''; // açık olan kategori
 
 class AppDrawer extends StatelessWidget {
@@ -31,7 +32,6 @@ class AppDrawer extends StatelessWidget {
         final p = palOf(context);
         final nav = Navigator.of(context);
 
-        const tGun = Color(0xFF8E6BD8);
         const tCuz = Color(0xFF4CAF7A);
         const tKat = Color(0xFF4A90D9);
         const tAyr = Color(0xFF7F8FA6);
@@ -65,12 +65,6 @@ class AppDrawer extends StatelessWidget {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      if (!store.appHidden('diary'))
-                        card(tGun, Icons.menu_book_rounded, tx('Günlük'), () {
-                          nav.pop();
-                          nav.push(MaterialPageRoute<void>(
-                              builder: (_) => const DiaryCalendarPage()));
-                        }),
                       if (!store.appHidden('wallet'))
                         card(tCuz, Icons.account_balance_wallet_rounded,
                             tx('Cüzdan'), () {
@@ -89,13 +83,48 @@ class AppDrawer extends StatelessWidget {
                             collapsedShape: const Border(),
                             initiallyExpanded: _katOpen,
                             onExpansionChanged: (v) => _katOpen = v,
-                            leading: toneIcon(p, tKat, Icons.category_outlined),
-                            title: Text(tx('Kategoriler'),
+                            leading: toneIcon(p, tKat, Icons.insights_rounded),
+                            title: Text(tx('İstatistik'),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700)),
                             childrenPadding:
                                 const EdgeInsets.fromLTRB(8, 0, 8, 8),
                             children: [
+                              // 1.25.106: Günlük istatistiği
+                              if (!store.appHidden('diary'))
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 6),
+                                  decoration: toneCardDeco(p, tKat, radius: 12, light: true),
+                                  child: ListTile(
+                                    leading: Icon(Icons.menu_book_rounded, color: p.soft),
+                                    title: Text(tx('Günlük'),
+                                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                                    trailing: Icon(Icons.chevron_right_rounded, color: p.soft),
+                                    onTap: () async {
+                                      final sc = Scaffold.maybeOf(context);
+                                      nav.pop();
+                                      await nav.push(MaterialPageRoute<void>(
+                                          builder: (_) => const DiaryCalendarPage(stats: true)));
+                                      if (sc != null && sc.mounted) sc.openDrawer();
+                                    },
+                                  ),
+                                ),
+                              // 1.25.106: Rutinler istatistiği = eski "Kategoriler" ağacı
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                decoration: toneCardDeco(p, tKat, radius: 12, light: true),
+                                child: Theme(
+                                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                                  child: ExpansionTile(
+                                    shape: const Border(),
+                                    collapsedShape: const Border(),
+                                    initiallyExpanded: _rutOpen,
+                                    onExpansionChanged: (v) => _rutOpen = v,
+                                    leading: Icon(Icons.checklist_rounded, color: p.soft),
+                                    title: Text(tx('Rutinler'),
+                                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                                    childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                                    children: [
                               for (final c in store.cats)
                                 Container(
                                   margin: const EdgeInsets.only(bottom: 6),
@@ -156,6 +185,10 @@ class AppDrawer extends StatelessWidget {
                                       tx('Henüz kategori yok. Ekle ile veya Araçlar > Rutinler > Rutinleri düzenle ile oluşturabilirsin.'),
                                       style: TextStyle(color: p.soft)),
                                 ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
