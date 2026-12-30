@@ -10,6 +10,7 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Din Kültürü konularına örnek cümleler / sorular eklendi (9 konu, cevaplı). İngilizce örnekleri sonraki sürümde.'),
       tx('Türkçe: yeni konular "Vurgu, tonlama ve durak" ve "Arasöz ve ara cümle" (bilgi kartları ve örnek sorular).'),
       tx('İnkılap Tarihi konularına örnek cümleler / sorular eklendi (cevaplı, "Cevabı göster" ile).'),
       tx('Fen konularında bazı örneklerin iki kez görünmesi düzeltildi.'),

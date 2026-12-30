@@ -1,4 +1,4 @@
-DAILY ROUTINE v1.25.107
+DAILY ROUTINE v1.25.108
 
 GitHub'da DEĞİŞİKLİK: YOK. build.yml / .github / widget_src aynı; yalnızca lib/ klasörü ve pubspec.yaml değişti.
 zipteki dosyaları aynı yerlere yükle (build.yml dahil).
