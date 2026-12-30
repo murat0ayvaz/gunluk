@@ -10,6 +10,9 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Türkçe: yeni konular "Vurgu, tonlama ve durak" ve "Arasöz ve ara cümle" (bilgi kartları ve örnek sorular).'),
+      tx('İnkılap Tarihi konularına örnek cümleler / sorular eklendi (cevaplı, "Cevabı göster" ile).'),
+      tx('Fen konularında bazı örneklerin iki kez görünmesi düzeltildi.'),
       tx('Örnek cümleler: derslerde her bilginin sol altında "Örnek cümleler" bağlantısı. Önce cevapsız sorular, "Cevabı göster" ve "Hepsinin cevabını göster", her örnekte sesli okuma. Bu sürümde Türkçe, Matematik ve Fen konuları var; İnkılap, Din ve İngilizce sonraki sürümde.'),
       tx('Kayıt penceresi artık kendiliğinden başlamaz: mikrofona dokununca kayıt başlar, tekrar dokununca duraklar.'),
       tx('Okuma ayarları: hoparlöre uzun bas ya da Ayarlar > Sesli okuma. Hız, okuma motoru, Türkçe ve İngilizce ses seçilir; "Dinle" ile denenir.'),

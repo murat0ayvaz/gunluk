@@ -1710,4 +1710,28 @@ const studySummaries = <StudySumTopic>[
     ['Mini test', 'He was ill, ___ he went to school. (so/but) || but'],
     ['Mini test 2', 'We missed the bus ___ the traffic. (because/because of) || because of'],
   ], grp: 'Gramer ve kalıplar'),
+  // 1.25.107: yeni konu
+  StudySumTopic('lgs_tr.s34', 'lgs_tr', 'Vurgu, tonlama ve durak', [
+    ['Vurgu', 'Vurgu, bir sözcüğü ya da hecesini diğerlerinden daha güçlü söyleyerek öne çıkarmaktır. Vurgulanan sözcük cümlede anlamca önem kazanır. Örnek: "Ben BUGÜN okula gideceğim." cümlesinde "bugün" vurgulanırsa gidilecek zamanın önemli olduğu anlaşılır.'],
+    ['Tonlama', 'Tonlama, konuşurken sesin yükselip alçalması, cümlenin duygusuna ve türüne göre ses tonunun değişmesidir. Aynı cümle farklı tonlamayla haber, soru ya da şaşkınlık anlatabilir. Örnek: "Geldin." (haber) ile "Geldin?" (soru) tonlamayla ayrılır.'],
+    ['Durak', 'Durak, konuşurken sesin kısa süre kesilmesidir. Okurken ve konuşurken nefes almayı ve anlamın doğru anlaşılmasını sağlar. Yazıda noktalama işaretleriyle (virgül, nokta, üç nokta) gösterilir.'],
+    ['Üçünün farkı', 'Vurgu: hangi sözcüğün öne çıktığıdır. Tonlama: sesin yükselip alçalması ve duygudur. Durak: sesin kısa süre kesilmesidir. Kısa yol: Vurgu sözcükle, tonlama sesle, durak kesintiyle ilgilidir.'],
+    ['Vurgunun anlamı değiştirmesi', 'Aynı cümlede vurgulanan sözcük değişince vurgulanan anlam öne çıkar. "ALİ dün kitabı aldı." (başkası değil, Ali.) "Ali DÜN kitabı aldı." (bugün değil, dün.) "Ali dün KİTABI aldı." (başka bir şey değil, kitap.)'],
+    ['Tonlama ve cümle türü', 'Soru cümlesinde ses genellikle yükselir, haber cümlesinde sonda alçalır, ünlem cümlesinde güçlü ve yüksek olur, emir cümlesinde kararlı söylenir. Örnek: "Gelecek misin?" (soru) ile "Gelecek!" (ünlem) farklı tonlanır.'],
+    ['Yazıda gösterilişi', 'Vurgu yazıda koyu, eğik ya da büyük harfle gösterilebilir. Tonlama soru ve ünlem işaretleriyle belli edilir. Durak virgül, nokta, noktalı virgül ve üç nokta ile gösterilir. Örnek: "Bu işi SEN yaptın!"'],
+    ['Soru tipi', '"Hangi sözcüğe vurgu yapılırsa ... anlamı çıkar?" sorularında önce cümlenin anlamı okunur, sonra o anlamı taşıyan sözcük bulunur. Vurgulanan sözcük, başka seçeneğe göre öne çıkar: "başkası değil, bu."'],
+    ['Sınav ipuçları', 'Seçenekte "sesin yükselip alçalması" varsa tonlama, "sesin kısa süre kesilmesi" varsa durak, "bir sözcüğün güçlü söylenmesi" varsa vurgudur. Soru cümlesi, ünlem ve duygu anlatan ifadeler tonlama sorusuna ipucudur.'],
+  ], grp: 'Dil bilgisi'),
+  // 1.25.107: yeni konu
+  StudySumTopic('lgs_tr.s35', 'lgs_tr', 'Arasöz ve ara cümle', [
+    ['Arasöz nedir', 'Arasöz, cümlenin anlamına katkı sağlayan ve cümleden çıkarılınca cümlenin yapısını ve anlamını bozmayan sözcük ya da söz grubudur. Genellikle virgül, kısa çizgi ya da parantezle ayrılır. Örnek: "Kitaplar, bildiğiniz gibi, en iyi dosttur."'],
+    ['Ara cümle', 'Ara cümle, asıl cümlenin içinde yer alan ve onu açıklayan, tamamlayan yüklemli ayrı bir cümledir. Örnek: "Ali, hepimiz biliyoruz, çok çalışkandır." Ara cümlede kendi yüklemi bulunur; arasözde genellikle bulunmaz.'],
+    ['Nasıl bulunur', 'Çıkarma testi yapılır. Virgülle ayrılmış bölümü cümleden çıkar. Cümle hâlâ tam ve anlamlıysa o bölüm arasözdür. Örnek: "Annem, bu arada, akşam geç geldi." cümlesinde "bu arada" çıkarılınca "Annem akşam geç geldi." anlamlı kalır.'],
+    ['Noktalama', 'Arasöz ve ara cümle iki yanından virgülle, kısa çizgiyle ya da parantezle ayrılır. Örnek: "Bu sabah, hava çok soğuktu, erken kalktım." Örnek: "Okulumuz (kuruluşu çok eskidir) şehrin merkezindedir."'],
+    ['Sık kullanılan arasözler', 'Bilindiği gibi, açıkçası, kısacası, bir bakıma, kuşkusuz, bu arada gibi söz grupları cümleye görüş, açıklama ya da vurgu katar. Örnek: "Bu iş, açıkçası, kolay değil."'],
+    ['Hitap ile farkı', 'Hitap, birine seslenme sözüdür ve virgülle ayrılır. Örnek: "Ali, buraya gel." Hitap arasöz sayılmaz; çünkü seslenilen kişiyi gösterir, cümleye görüş ya da açıklama katmaz.'],
+    ['Sık yapılan hata', 'Arasözün yalnızca bir yanına virgül konur. Yanlış: "Annem bu arada, akşam geç geldi." Doğru: "Annem, bu arada, akşam geç geldi." Arasöz iki yandan ayrılır.'],
+    ['Anlama katkısı', 'Arasöz cümleye görüş, açıklama, kesinlik ya da dikkat çekme anlamı katar. Örnek: "Bu işi, bence, bu hafta bitirmeliyiz." cümlesinde "bence" kişisel görüş bildirir.'],
+    ['Sınav ipuçları', 'Virgüllerin arasında kalan ve çıkarılınca cümle anlamlı kalıyorsa arasöz ya da ara cümledir. Yüklemi varsa ara cümle, yoksa arasözdür. Çıkarılınca cümle bozuluyorsa o bölüm arasöz değildir.'],
+  ], grp: 'Yazım ve noktalama'),
 ];
