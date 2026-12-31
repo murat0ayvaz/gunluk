@@ -524,29 +524,8 @@ open class GwWx : AppWidgetProvider() {
             val white = 0xFFFFFFFF.toInt()
             val wet = 0xFFFFFFFF.toInt()
             // Arka plan: ANLIK hava durumuna göre sahne (yağmur, güneş, gece, kar...)
-            var wsc = d.optString("wxs", "cloud")
-            // 1.25.94: gece/gündüz, kayıtlı sahneye değil güneş doğuş ("sr") ve batış ("ss") saatine göre YERİNDE hesaplanır.
-            // Böylece hava verisi yenilenmese bile akşam olunca gece sahnesine geçer.
-            try {
-                val sr = d.optString("sr", "")
-                val ss = d.optString("ss", "")
-                if (sr.length >= 4 && ss.length >= 4) {
-                    fun mn(x: String): Int {
-                        val p = x.split(":")
-                        return p[0].trim().toInt() * 60 + p[1].trim().toInt()
-                    }
-                    val cal = Calendar.getInstance()
-                    cal.timeInMillis = System.currentTimeMillis()
-                    val cur = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-                    val night = cur < mn(sr) || cur >= mn(ss)
-                    val base = if (wsc.endsWith("_n")) wsc.substring(0, wsc.length - 2) else wsc
-                    if (night && g.rdraw(ctx, "gw_sc_" + base + "_n") != 0) wsc = base + "_n"
-                    else if (!night) wsc = base
-                }
-            } catch (e: Exception) {
-            }
-            var sc = "gw_sc_" + wsc
-            if (g.rdraw(ctx, sc) == 0) sc = "gw_sc_cloud"
+            // 1.25.109: sahne seçimi (gece/gündüz + ay evresi) GunlukWidget.wxScene içinde
+            val sc = g.wxScene(ctx, d)
             g.setBg(ctx, rv, "gw_root", sc)
             // Bulutlar ayrı katman (1.25.78): büyük bulutlar boş yerlerde, yazıların arkasında küçük ve soluk.
             // Her widget türünün (hava+imsak / yalnız hava / yalnız imsakiye) kendi yerleşimi var: gw_cm0..2

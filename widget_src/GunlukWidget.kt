@@ -9,6 +9,7 @@ import android.content.Intent
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
+import java.util.Calendar
 import org.json.JSONObject
 
 // Ana ekran aracı: hava, radyo (doğrudan denetim), TV ve rutinler.
@@ -60,6 +61,45 @@ class GunlukWidget : AppWidgetProvider() {
         fun ink(dark: Boolean): Int = if (dark) 0xFFE8E6E1.toInt() else 0xFF2E3238.toInt()
         fun soft(dark: Boolean): Int = if (dark) 0xFFA7ABB3.toInt() else 0xFF7A7F88.toInt()
 
+        // 1.25.109: ay evresi (0=yeni ay, 4=dolunay); sinodik ay 29.530588853 gün, referans yeni ay 2000-01-06 18:14 UTC
+        fun moonAge(): Double {
+            val days = (System.currentTimeMillis() - 947182440000L) / 86400000.0
+            val a = days % 29.530588853
+            return if (a < 0) a + 29.530588853 else a
+        }
+
+        fun moonPhase(): Int = ((moonAge() / 29.530588853 * 8.0) + 0.5).toInt() % 8
+
+        // 1.25.109: hava sahnesi adı (gw_sc_...) — hava widget'ı ve ana widget'ın "hava durumu sahnesi" arka planı ortak kullanır
+        fun wxScene(ctx: Context, d: JSONObject): String {
+            var wsc = d.optString("wxs", "cloud")
+            try {
+                val sr = d.optString("sr", "")
+                val ss = d.optString("ss", "")
+                if (sr.length >= 4 && ss.length >= 4) {
+                    fun mn(x: String): Int {
+                        val p = x.split(":")
+                        return p[0].trim().toInt() * 60 + p[1].trim().toInt()
+                    }
+                    val cal = Calendar.getInstance()
+                    cal.timeInMillis = System.currentTimeMillis()
+                    val cur = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                    val night = cur < mn(sr) || cur >= mn(ss)
+                    val base = if (wsc.endsWith("_n")) wsc.substring(0, wsc.length - 2) else wsc
+                    if (night && rdraw(ctx, "gw_sc_" + base + "_n") != 0) wsc = base + "_n"
+                    else if (!night) wsc = base
+                }
+            } catch (e: Exception) {
+            }
+            var sc = "gw_sc_" + wsc
+            if (rdraw(ctx, sc) == 0) sc = "gw_sc_cloud"
+            if (sc == "gw_sc_clear_n") {
+                val mv = "gw_sc_clear_n" + moonPhase()
+                if (rdraw(ctx, mv) != 0) sc = mv
+            }
+            return sc
+        }
+
         fun rid(ctx: Context, name: String): Int {
             return ctx.resources.getIdentifier(name, "id", ctx.packageName)
         }
@@ -110,12 +150,14 @@ class GunlukWidget : AppWidgetProvider() {
                 if (raw != null) d = JSONObject(raw)
             } catch (e: Exception) {
             }
-            val dark = d.optBoolean("dark", false)
+            // 1.25.109: arka plan seçimi — "wx" ise hava durumu sahnesi (koyu yazı paleti)
+            val wxBg = d.optString("wbg", "") == "wx" && d.optString("wxs", "").isNotEmpty()
+            val dark = d.optBoolean("dark", false) || wxBg
             val sfx = if (dark) "_d" else "_l"
             val ink = if (dark) 0xFFE8E6E1.toInt() else 0xFF2E3238.toInt()
             val soft = if (dark) 0xFFA7ABB3.toInt() else 0xFF7A7F88.toInt()
 
-            setBg(ctx, rv, "gw_root", "gw_bg" + sfx)
+            if (wxBg) setBg(ctx, rv, "gw_root", wxScene(ctx, d)) else setBg(ctx, rv, "gw_root", "gw_bg" + sfx)
             for (id in arrayOf("gw_radio", "gw_tvrow", "gw_pray", "gw_wxl")) setBg(ctx, rv, id, "gw_card" + sfx)
             setBg(ctx, rv, "gw_rt", "gw_t_blue" + sfx)
             setBg(ctx, rv, "gw_todo", "gw_t_green" + sfx)
