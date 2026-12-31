@@ -17,6 +17,7 @@ import 'links.dart' show LinkPin;
 import 'studydata.dart';
 import 'studyex.dart'; // 1.25.106: örnek cümleler / alıştırmalar
 import 'studyex_b.dart';
+import 'studyex_c.dart'; // 1.25.109: karta özel setler
 import 'studypatterns.dart';
 import 'studypat_ing.dart';
 import 'studysum.dart';
@@ -156,6 +157,65 @@ const _hiddenTopics = {'lgs_ing.s0', 'lgs_ing.0'};
 
 /// 1.25.106: konunun örnek cümleleri / alıştırmaları ([soru, cevap])
 List<List<String>> _exOf(String topicId) => studyEx[topicId] ?? studyExB[topicId] ?? const <List<String>>[];
+
+/// 1.25.109: derse göre ad. Türkçe ve İngilizce "Örnek cümleler", diğer dersler "Örnekler".
+String _exName(String topicId) {
+  final sid = topicId.split('.').first;
+  return (sid == 'lgs_tr' || sid == 'lgs_ing' || sid == 'dil_en') ? tx('Örnek cümleler') : tx('Örnekler');
+}
+
+/// 1.25.109: konu adı (kimlikten)
+String _tnameOf(String id) {
+  final sj = _subj(id.split('.').first);
+  if (sj == null) return '';
+  for (final t in sj.topics) {
+    if (t.id == id) return t.name;
+  }
+  return '';
+}
+
+/// 1.25.109: çalışma kartı (ön yüz, arka yüz, isteğe bağlı örnek cümle ve çevirisi)
+class _SC {
+  final String front, back, extra, extraBack, tag, itemId;
+  final bool open; // arka yüz baştan açık mı (Örnekler sekmesi)
+  const _SC(this.front, this.back,
+      {this.extra = '', this.extraBack = '', this.tag = '', this.itemId = '', this.open = false});
+}
+
+/// 1.25.109: çalışma kartı sekmeleri. İngilizce konularda Kelimeler ve Kalıplar (her kalıp cümlesi tek kart),
+/// ayrıca Örnekler (çözümü açık; kolay ilk yarı) ve Sorular (cevap gizli; kalan yarı).
+/// cardKey doluysa yalnızca o karta özel set gösterilir.
+List<(String, List<_SC>)> _cardTabs(String topicId, String? cardKey) {
+  final tabs = <(String, List<_SC>)>[];
+  if (cardKey == null) {
+    final words = <_SC>[];
+    final phr = <_SC>[];
+    for (final i in _itemsOf(topicId)) {
+      if (i.topic == topicId && _isSum(topicId)) continue;
+      final tn = _tnameOf(i.topic);
+      if (tn.contains('alıp')) {
+        for (final ln in i.ex.split('\n')) {
+          final k = ln.indexOf(' — ');
+          if (k <= 0) continue;
+          phr.add(_SC(ln.substring(0, k).trim(), ln.substring(k + 3).trim(), tag: i.exp));
+        }
+      } else if (tn.contains('elime')) {
+        final parts = i.ex.split('##');
+        words.add(_SC(i.front, i.exp,
+            extra: parts[0].trim(), extraBack: parts.length > 1 ? parts[1].trim() : '', itemId: i.id));
+      }
+    }
+    if (words.isNotEmpty) tabs.add((tx('Kelimeler'), words));
+    if (phr.isNotEmpty) tabs.add((tx('Kalıplar'), phr));
+  }
+  final list = cardKey == null ? _exOf(topicId) : (studyExCard[cardKey] ?? const <List<String>>[]);
+  if (list.isNotEmpty) {
+    final h = list.length >= 4 ? list.length ~/ 2 : 0;
+    if (h > 0) tabs.add((_exName(topicId), [for (final e in list.sublist(0, h)) _SC(e[0], e[1], open: true)]));
+    tabs.add((tx('Sorular'), [for (final e in list.sublist(h)) _SC(e[0], e[1])]));
+  }
+  return tabs;
+}
 
 List<_TopicRef> _topicsOf(StudySubjectDef s) {
   final raw = <_TopicRef>[
@@ -938,16 +998,18 @@ class _TopicPageState extends State<_TopicPage> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
             children: [
-              if (notInRev.length > 1)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () =>
-                        store.studyAddRev(notInRev.map((i) => i.id)),
-                    icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                    label: Text(tx('Hepsini tekrar listesine ekle')),
-                  ),
-                ),
+              // 1.25.109: sol üstte "Çalışma kartları" (kelime, kalıp, örnek, soru kartları), sağda tekrar listesine ekle
+              if (_cardTabs(topicId, null).isNotEmpty || notInRev.length > 1)
+                Row(children: [
+                  if (_cardTabs(topicId, null).isNotEmpty) _exLink(context),
+                  const Spacer(),
+                  if (notInRev.length > 1)
+                    TextButton.icon(
+                      onPressed: () => store.studyAddRev(notInRev.map((i) => i.id)),
+                      icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                      label: Text(tx('Hepsini tekrar listesine ekle')),
+                    ),
+                ]),
               if (items.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
@@ -1296,7 +1358,7 @@ class _TopicPageState extends State<_TopicPage> {
                   );
                 }),
               Row(children: [
-                if (_exOf(topicId).isNotEmpty) _exLink(context), // 1.25.106
+                if (studyExCard.containsKey('${i.topic}|${i.front}')) _exLink(context, cardKey: '${i.topic}|${i.front}'),
                 const Spacer(),
                 IconButton(
                   visualDensity: VisualDensity.compact,
@@ -1370,17 +1432,21 @@ class _TopicPageState extends State<_TopicPage> {
   }
 
   /// 1.25.106: "Örnek cümleler" bağlantısı: konunun örnek / alıştırma sayfasını açar
-  Widget _exLink(BuildContext context) => TextButton.icon(
-        onPressed: () => Navigator.of(context).push(slideFromRight(_ExamplesPage(topicId, name))),
-        icon: const Icon(Icons.edit_note_rounded, size: 20),
-        label: Text(tx('Örnek cümleler')),
+  Widget _exLink(BuildContext context, {String? cardKey}) => TextButton.icon(
+        onPressed: () => Navigator.of(context).push(slideFromRight(_StudyCardsPage(topicId, name, cardKey: cardKey))),
+        icon: Icon(cardKey == null ? Icons.style_rounded : Icons.edit_note_rounded, size: 20),
+        label: Text(cardKey == null ? tx('Çalışma kartları') : _exName(topicId)),
       );
 
-  Widget _exRow(BuildContext context, {required Widget child}) => Row(children: [
-        if (_exOf(topicId).isNotEmpty) _exLink(context),
-        const Spacer(),
-        child,
-      ]);
+  /// 1.25.109: karta özel örnek seti varsa sol altta bağlantı; yoksa yalnızca sağda Tekrar et
+  Widget _exRow(BuildContext context, _Item i, {required Widget child}) {
+    final key = '${i.topic}|${i.front}';
+    return Row(children: [
+      if (studyExCard.containsKey(key)) _exLink(context, cardKey: key),
+      const Spacer(),
+      child,
+    ]);
+  }
 
   Widget _piece(BuildContext context, Pal p, _Item i) {
     final inRev = _inRev(i);
@@ -1467,6 +1533,7 @@ class _TopicPageState extends State<_TopicPage> {
           // 1.25.106: sol altta "Örnek cümleler" bağlantısı (konunun örnekleri varsa), sağda Tekrar et
           _exRow(
             context,
+            i,
             child: i.builtin
                 ? TextButton.icon(
                     onPressed: () => store.studyToggleRev(i.id),
@@ -2104,119 +2171,201 @@ class _TtsDialogState extends State<_TtsDialog> {
 }
 
 // ---------------------------------------------------------------
-// 1.25.106: Örnek cümleler / alıştırmalar: önce cevapsız görünür, "Cevabı göster" ile açılır.
-// Üstte "Hepsinin cevabını göster/gizle". Her örnekte sesli okuma (İngilizce derste İngilizce okunur).
+// 1.25.109: Çalışma kartları. Sekmeler: Kelimeler, Kalıplar (İngilizce), Örnekler / Örnek cümleler
+// (çözümü açık), Sorular (cevap gizli). Her sekmede tam ekran kartlar; yukarı kaydırınca sonraki karta geçilir,
+// karta dokununca anlam / cevap açılır. Her kartta sesli okuma, karıştırma ve (kelimede) Tekrar et.
 // ---------------------------------------------------------------
-class _ExamplesPage extends StatefulWidget {
+class _StudyCardsPage extends StatelessWidget {
   final String topicId;
   final String name;
-  const _ExamplesPage(this.topicId, this.name);
+  final String? cardKey;
+  const _StudyCardsPage(this.topicId, this.name, {this.cardKey});
 
   @override
-  State<_ExamplesPage> createState() => _ExamplesPageState();
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final tabs = _cardTabs(topicId, cardKey);
+    final en = _enTopic(topicId);
+    return DefaultTabController(
+      length: tabs.length,
+      child: AmbScaffold(
+        kind: 'study',
+        backgroundColor: ambBg(p),
+        appBar: AppBar(
+          title: Text(cardKey == null ? name : cardKey!.split('|').last, maxLines: 1),
+          bottom: tabs.length > 1
+              ? TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1)])
+              : null,
+        ),
+        body: tabs.isEmpty
+            ? Center(child: Text(tx('Henüz kart yok.'), style: TextStyle(color: p.soft)))
+            : TabBarView(
+                children: [
+                  for (final t in tabs)
+                    _CardDeck(
+                      key: ValueKey('$topicId|${cardKey ?? ''}|${t.$1}'),
+                      topicId: topicId,
+                      cards: t.$2,
+                      en: en || t.$1 == tx('Kelimeler') || t.$1 == tx('Kalıplar'),
+                      isQa: t.$1 != tx('Kelimeler') && t.$1 != tx('Kalıplar'),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
 }
 
-class _ExamplesPageState extends State<_ExamplesPage> {
-  final Set<int> _shown = {};
-  bool _allShown = false;
+class _CardDeck extends StatefulWidget {
+  final String topicId;
+  final List<_SC> cards;
+  final bool en;
+  final bool isQa;
+  const _CardDeck({super.key, required this.topicId, required this.cards, required this.en, required this.isQa});
+
+  @override
+  State<_CardDeck> createState() => _CardDeckState();
+}
+
+class _CardDeckState extends State<_CardDeck> {
+  late List<int> _order = List<int>.generate(widget.cards.length, (i) => i);
+  final Set<int> _open = {}; // açılmış kartlar (kart sırası değil, kart numarası)
+  final PageController _pc = PageController();
+  int _idx = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    for (var i = 0; i < widget.cards.length; i++) {
+      if (widget.cards[i].open) _open.add(i);
+    }
+  }
 
   @override
   void dispose() {
     _Say.stop();
+    _pc.dispose();
     super.dispose();
+  }
+
+  void _shuffle() {
+    setState(() {
+      _order.shuffle(math.Random());
+      _idx = 0;
+    });
+    if (_pc.hasClients) _pc.jumpToPage(0);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = palOf(context);
-    final list = _exOf(widget.topicId);
-    final en = _enTopic(widget.topicId);
-    return AmbScaffold(
-      kind: 'study',
-      backgroundColor: ambBg(p),
-      appBar: AppBar(title: Text(tx('Örnek cümleler'), maxLines: 1)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-        children: [
-          Text(widget.name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.ink)),
-          const SizedBox(height: 2),
-          Text(tx('{0} örnek • önce kendin çöz, sonra cevabı göster', ['${list.length}']),
-              style: TextStyle(fontSize: 13, color: p.soft)),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => setState(() {
-                _allShown = !_allShown;
-                _shown.clear();
-              }),
-              icon: Icon(_allShown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
-              label: Text(_allShown ? tx('Hepsinin cevabını gizle') : tx('Hepsinin cevabını göster')),
-            ),
+    final n = _order.length;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+        child: Row(children: [
+          Text('${_idx + 1}/$n', style: TextStyle(fontWeight: FontWeight.w800, color: p.ink)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tx('Yukarı kaydır: sonraki • Dokun: anlamı göster'),
+                style: TextStyle(fontSize: 12, color: p.soft), overflow: TextOverflow.ellipsis),
           ),
-          for (var k = 0; k < list.length; k++) _card(p, k, list[k], en),
-          const SizedBox(height: 8),
-          Text(
-              tx('Bu örnekler yapay zekâ ile üretilmiştir ve kaynaklarla doğrulanmamıştır. Şüphe ettiğin cevabı ders kitabından kontrol et.'),
-              style: TextStyle(fontSize: 12, color: p.soft, height: 1.4)),
-        ],
+          IconButton(tooltip: tx('Karıştır'), onPressed: _shuffle, icon: const Icon(Icons.shuffle_rounded)),
+        ]),
       ),
-    );
+      Expanded(
+        child: PageView.builder(
+          controller: _pc,
+          scrollDirection: Axis.vertical,
+          itemCount: n,
+          onPageChanged: (i) {
+            _Say.stop();
+            setState(() => _idx = i);
+          },
+          itemBuilder: (c, i) => _page(p, _order[i]),
+        ),
+      ),
+    ]);
   }
 
-  Widget _card(Pal p, int k, List<String> e, bool en) {
-    final open = _allShown || _shown.contains(k);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.line),
+  Widget _page(Pal p, int k) {
+    final sc = widget.cards[k];
+    final open = _open.contains(k);
+    final big = !widget.isQa;
+    final front = TextStyle(
+        color: p.ink, fontSize: big ? 30 : 19, height: 1.35, fontWeight: big ? FontWeight.w800 : FontWeight.w700);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() {
+          if (!_open.remove(k)) _open.add(k);
+        }),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: p.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (sc.tag.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(sc.tag, style: TextStyle(fontSize: 13, color: p.soft, fontWeight: FontWeight.w700)),
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: Text(sc.front, style: front)),
+                    _sayBtn('sc_${widget.topicId}_$k', open && widget.isQa ? '${sc.front}. ${sc.back}' : sc.front,
+                        en: widget.en),
+                  ]),
+                  if (sc.extra.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(sc.extra, style: TextStyle(color: p.ink, fontSize: 18, height: 1.4)),
+                  ],
+                  if (open) ...[
+                    const Divider(height: 28),
+                    Text(sc.back,
+                        style: TextStyle(
+                            color: p.accent,
+                            fontSize: big ? 24 : 16,
+                            height: 1.45,
+                            fontWeight: FontWeight.w800)),
+                    if (sc.extraBack.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(sc.extraBack, style: TextStyle(color: p.soft, fontSize: 16, height: 1.4)),
+                    ],
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 28),
+                      child: Center(
+                        child: Text(widget.isQa ? tx('Dokun: cevabı göster') : tx('Dokun: anlamı göster'),
+                            style: TextStyle(color: p.soft, fontSize: 14)),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+            if (sc.itemId.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    store.studyAddRev([sc.itemId]);
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(tx('Tekrar listesine eklendi')), duration: const Duration(seconds: 1)));
+                  },
+                  icon: const Icon(Icons.replay_rounded, size: 18),
+                  label: Text(tx('Tekrar et')),
+                ),
+              ),
+          ]),
+        ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 30,
-            height: 30,
-            margin: const EdgeInsets.only(top: 2, right: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: p.accent.withOpacity(0.15), shape: BoxShape.circle),
-            child: Text('${k + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: p.ink)),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4, right: 4),
-              child: Text(e[0], style: TextStyle(color: p.ink, fontSize: 15, height: 1.4, fontWeight: FontWeight.w600)),
-            ),
-          ),
-          _sayBtn('ex_${widget.topicId}_$k', open ? '${e[0]}. Cevap: ${e[1]}' : e[0], en: en),
-        ]),
-        if (open)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(right: 8, top: 4, bottom: 6),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: p.accent.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
-            child: Text(e[1], style: TextStyle(color: p.ink, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600)),
-          )
-        else
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => setState(() => _shown.add(k)),
-              child: Text(tx('Cevabı göster')),
-            ),
-          ),
-        if (open && !_allShown)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              onPressed: () => setState(() => _shown.remove(k)),
-              child: Text(tx('Cevabı gizle')),
-            ),
-          ),
-      ]),
     );
   }
 }

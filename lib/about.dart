@@ -10,6 +10,11 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Çalışma kartları: konu sayfasında sol üstteki "Çalışma kartları" ile kelime, kalıp, örnek ve soru kartları; yukarı kaydırarak sonraki karta geçilir, dokununca anlam/cevap görünür.'),
+      tx('İngilizce kalıp cümleleri ayrı kartlar olarak, Türkçe karşılıklarıyla çalışılabilir. Ünite ve gramer konularına örnek sorular eklendi.'),
+      tx('Karta özel örnekler: Türkçe (neden-sonuç, amaç-sonuç, koşul, karşılaştırma) ve Matematik (EBOB, EKOK, asal çarpan, bölünebilme) için çok sayıda çözümlü örnek.'),
+      tx('Hava widget\'ında gece ayın gerçek evresi gösterilir.'),
+      tx('Ana widget için arka plan seçeneği: tema ya da hava durumu sahnesi (Ayarlar > widget; sahne widget\'ta sabit görünür).'),
       tx('Din Kültürü konularına örnek cümleler / sorular eklendi (9 konu, cevaplı). İngilizce örnekleri sonraki sürümde.'),
       tx('Türkçe: yeni konular "Vurgu, tonlama ve durak" ve "Arasöz ve ara cümle" (bilgi kartları ve örnek sorular).'),
       tx('İnkılap Tarihi konularına örnek cümleler / sorular eklendi (cevaplı, "Cevabı göster" ile).'),

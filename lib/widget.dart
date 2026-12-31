@@ -412,6 +412,8 @@ class WidgetSvc {
       final wd = weather.data;
       return jsonEncode({
         'dark': _dark(),
+        // 1.25.109: ana widget arka planı ('' = tema, 'wx' = hava durumu sahnesi)
+        'wbg': store.pStr('wbgm', ''),
         'mkind': !active
             ? ''
             : (media.isRadio
@@ -747,6 +749,35 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
                 if (mounted) await _load();
               }
             },
+          ),
+        ),
+        // 1.25.109: ana widget arka planı — tema (açık/koyu) ya da hava durumu sahnesi (widget'ta sahne sabit görünür, hareketli değildir)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tx('Ana widget arka planı:')),
+              ChoiceChip(
+                label: Text(tx('Tema (açık/koyu)')),
+                selected: store.pStr('wbgm', '') != 'wx',
+                onSelected: (_) {
+                  store.setProf('wbgm', '');
+                  widgetSvc.push();
+                  setState(() {});
+                },
+              ),
+              ChoiceChip(
+                label: Text(tx('Hava durumu sahnesi')),
+                selected: store.pStr('wbgm', '') == 'wx',
+                onSelected: (_) {
+                  store.setProf('wbgm', 'wx');
+                  widgetSvc.push();
+                  setState(() {});
+                },
+              ),
+            ],
           ),
         ),
         Wrap(
