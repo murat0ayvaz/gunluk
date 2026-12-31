@@ -1,6 +1,6 @@
-DAILY ROUTINE v1.25.108
+DAILY ROUTINE v1.25.109
 
-GitHub'da DEĞİŞİKLİK: YOK. build.yml / .github / widget_src aynı; yalnızca lib/ klasörü ve pubspec.yaml değişti.
+GitHub'da DEĞİŞİKLİK: widget_src/ klasörü DEĞİŞTİ (ay evresi + widget arka planı) — onu da yükleyin. build.yml / .github aynı; ayrıca lib/, pubspec.yaml.
 zipteki dosyaları aynı yerlere yükle (build.yml dahil).
 
 v1.25.85: bayram kartı sola kaydırınca gizlenir; yapılacak yazarken çok satır; geri sayan namaz bildirimi; pomodoro özel süre;
