@@ -1,7 +1,7 @@
 name: gunluk
 description: Daily Routine - günlük rutin, hedef, yapılacaklar ve günlük (not) uygulaması
 publish_to: 'none'
-version: 1.25.109+142
+version: 1.25.112+145
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -28,6 +28,8 @@ dependencies:
   just_audio_background: ^0.0.1-beta.17   # arka planda çalma + bildirim kontrolü (beta.17: stop'ta bildirim kapanır)
   file_picker: '>=8.0.0 <11.0.0'   # telefondan şarkı seçmek için
   archive: '>=3.4.0 <4.0.0'   # yedek dosyası (zip): veriler + ses kayıtları; saf Dart paketi
+  google_sign_in: '>=6.2.1 <7.0.0'   # 1.25.110: Google ile giriş (Drive yedeği)
+  http: '>=1.2.0 <2.0.0'   # 1.25.110: Drive REST çağrıları
   crypto: ^3.0.3           # şifre özeti (SHA-256) için; saf Dart paketi, eklenti değil
 
 dev_dependencies:

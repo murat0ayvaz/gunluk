@@ -1,6 +1,6 @@
-DAILY ROUTINE v1.25.109
+DAILY ROUTINE v1.25.112
 
-GitHub'da DEĞİŞİKLİK: widget_src/ klasörü DEĞİŞTİ (ay evresi + widget arka planı) — onu da yükleyin. build.yml / .github aynı; ayrıca lib/, pubspec.yaml.
+GitHub'da DEĞİŞİKLİK: build.yml / .github YOK. widget_src/ klasörü DEĞİŞTİ (GunlukWidget.kt: widget arka plan seçeneği geri alındı) — onu da yükleyin; ayrıca lib/, pubspec.yaml.
 zipteki dosyaları aynı yerlere yükle (build.yml dahil).
 
 v1.25.85: bayram kartı sola kaydırınca gizlenir; yapılacak yazarken çok satır; geri sayan namaz bildirimi; pomodoro özel süre;

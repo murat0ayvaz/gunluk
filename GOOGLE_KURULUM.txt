@@ -1,0 +1,28 @@
+GOOGLE DRIVE YEDEĞİ — BİR KEZLİK KURULUM (yaklaşık 10 dk, ücretsiz)
+
+Bilgiler (hazır, değiştirme):
+  Paket adı : com.example.gunluk
+  SHA-1     : 40:1F:A9:9F:F8:AD:81:87:4E:F4:9F:CF:59:B0:5A:50:22:F0:B8:87
+  (Bu SHA-1, depodaki debug.keystore dosyasından hesaplandı; build.yml her derlemede aynı anahtarı kullanıyor.)
+
+1) https://console.cloud.google.com adresine Gmail hesabınla gir.
+2) Üstteki proje seçiciden "Yeni proje" > ad: Gunluk > Oluştur. Projeyi seç.
+3) Sol menü: "API'ler ve hizmetler" > "Kitaplık" > "Google Drive API" ara > ETKİNLEŞTİR.
+4) "API'ler ve hizmetler" > "OAuth izin ekranı" (ya da "Google Auth Platform"):
+   - Kullanıcı türü: Harici > Oluştur.
+   - Uygulama adı: Daily Routine, kullanıcı destek e-postası ve geliştirici e-postası: kendi Gmail'in. Kaydet.
+   - Kapsamlar (Scopes) bölümüne gerek yok, atla (Drive appdata kapsamı uygulamada isteniyor).
+   - "Test kullanıcıları" (Audience) bölümüne KENDİ Gmail adresini ekle. (Uygulama "Test" durumunda kalabilir; yayınlamaya gerek yok.)
+5) "Kimlik bilgileri" (Credentials) > "Kimlik bilgisi oluştur" > "OAuth istemci kimliği":
+   - Uygulama türü: Android
+   - Ad: Daily Routine Android
+   - Paket adı: com.example.gunluk
+   - SHA-1 sertifika parmak izi: yukarıdaki SHA-1
+   - Oluştur. (İndirilecek dosya yok; uygulamaya eklemen gerekmez.)
+6) Yeni APK'yı kur > Ayarlar > Yedekleme > "Google ile giriş yap".
+   Ekranda "Google bu uygulamayı doğrulamadı" uyarısı çıkarsa: Gelişmiş > (güvenli değil) devam et. Drive izni kutusunu işaretli bırak.
+
+Notlar:
+- "Test" durumunda Google, giriş belirtecini 7 günde bir yeniler; uygulama sessizce yeniler, olmazsa tekrar "Google ile giriş yap" de.
+- Giriş hata verirse (ör. "ApiException: 10" ya da 12500): paket adı/SHA-1'i adım 5'te tam yazdığını, e-postanın test kullanıcısı olduğunu kontrol et; ayarın etkinleşmesi birkaç dakika sürebilir. Ekrandaki hata metnini bana yolla.
+- Yedekler Drive'da dosya olarak görünmez (uygulamaya özel gizli alan). Drive depolamandan yer tutar (yedek boyutu kadar, en fazla 3 adet).
