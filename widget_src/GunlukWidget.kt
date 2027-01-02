@@ -150,14 +150,12 @@ class GunlukWidget : AppWidgetProvider() {
                 if (raw != null) d = JSONObject(raw)
             } catch (e: Exception) {
             }
-            // 1.25.109: arka plan seçimi — "wx" ise hava durumu sahnesi (koyu yazı paleti)
-            val wxBg = d.optString("wbg", "") == "wx" && d.optString("wxs", "").isNotEmpty()
-            val dark = d.optBoolean("dark", false) || wxBg
+            val dark = d.optBoolean("dark", false)
             val sfx = if (dark) "_d" else "_l"
             val ink = if (dark) 0xFFE8E6E1.toInt() else 0xFF2E3238.toInt()
             val soft = if (dark) 0xFFA7ABB3.toInt() else 0xFF7A7F88.toInt()
 
-            if (wxBg) setBg(ctx, rv, "gw_root", wxScene(ctx, d)) else setBg(ctx, rv, "gw_root", "gw_bg" + sfx)
+            setBg(ctx, rv, "gw_root", "gw_bg" + sfx)
             for (id in arrayOf("gw_radio", "gw_tvrow", "gw_pray", "gw_wxl")) setBg(ctx, rv, id, "gw_card" + sfx)
             setBg(ctx, rv, "gw_rt", "gw_t_blue" + sfx)
             setBg(ctx, rv, "gw_todo", "gw_t_green" + sfx)
