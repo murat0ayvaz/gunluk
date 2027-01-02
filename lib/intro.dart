@@ -99,7 +99,7 @@ List<String> _tips() => [
       tx('Boş yere sağa veya sola kaydırarak günler arasında geçebilirsin.'),
       tx('Günün notunu yazmak için ana ekranda rutinlerin altındaki Günlük başlığını açabilirsin.'),
       tx('Yapılacaklar, Günlük ve Hatırlatıcı ana ekranda rutinlerin altındaki açılır başlıklarda.'),
-      tx('Soldaki menüden kategorilerin istatistiklerine ulaşabilirsin.'),
+      tx('Soldaki menüden kategorilerin raporlarına ulaşabilirsin.'),
       tx('Soldaki menüde Günlük’e dokunarak notlarını takvimden görebilirsin.'),
       tx('Rutin oluştururken hangi günlerde görüneceğini seçebilirsin.'),
       tx('Ayarlar’dan tema, dil, özlü sözler ve uygulama kilidini ayarlayabilirsin.'),
@@ -443,8 +443,8 @@ List<_Pg> _pages() => [
         tx('Rutinler başlığındaki ⊕ düğmesine dokun; kategori ve alt kategori seç, “Rutin olsun” anahtarını aç ve günlük hedefini yaz. Hedefe ulaşınca satır yeşile döner. Satırı sağa kaydırarak düzenle; sola kaydırarak rutini o gün için kaldır (tüm günlerden kaldırmak için düzenlemede “Rutin olsun” anahtarını kapat); ≡ ile sürükleyip sırala. Boş yere sağa veya sola kaydırarak günler arasında geçebilirsin.'),
       ),
       _Pg(
-        tx('İstatistikler soldaki menüde'),
-        tx('Sol üstteki ≡ menüsüne dokun: kategori istatistiklerini ve notu olan günlerin takvimini (Günlük) görürsün. Yapılacaklar, Günlük ve Hatırlatıcı ana ekranda rutinlerin altındaki açılır başlıklarda; ayarlar menünün içinde. Tüm verilerin sadece telefonunda saklanır.'),
+        tx('Raporlar soldaki menüde'),
+        tx('Sol üstteki ≡ menüsüne dokun: kategori raporlarını ve notu olan günlerin takvimini (Günlük) görürsün. Yapılacaklar, Günlük ve Hatırlatıcı ana ekranda rutinlerin altındaki açılır başlıklarda; ayarlar menünün içinde. Tüm verilerin sadece telefonunda saklanır.'),
       ),
     ];
 

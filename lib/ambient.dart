@@ -5,7 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'strings.dart';
+import 'prayer.dart' show prayer;
 import 'theme.dart';
+import 'weather.dart' show weather;
 import 'ui.dart';
 
 // ---------------------------------------------------------------
@@ -19,6 +21,40 @@ import 'ui.dart';
 //  Hava durumu sayfası: güncel hava koduna göre güneş, bulut, yağmur, kar, sis, fırtına, gece.
 //  Ayarlar > Ana ekran > "Ambiyans arka plan" ile hepsi birden kapatılır.
 // ---------------------------------------------------------------
+const double _kSynodic = 29.530588853;
+
+/// 1.25.112: ayın yaşı (gün): 0 = yeni ay, ~14.77 = dolunay. Referans yeni ay: 2000-01-06 18:14 UTC.
+double moonAgeDays() {
+  final d = DateTime.now().toUtc().difference(DateTime.utc(2000, 1, 6, 18, 14)).inSeconds / 86400.0;
+  final a = d % _kSynodic;
+  return a < 0 ? a + _kSynodic : a;
+}
+
+/// 1.25.112: Ana ekran arka planı hava durumu (hareketli) seçili mi
+bool ambWxOn() => store.pBool('ambwx', false);
+
+/// Ana ekran hava arka planı için (hava kodu, gece mi); veri yoksa null (standart şekle döner).
+/// Gece: güneş doğuş/batış saatine göre (namaz vakitleri varsa), yoksa 06-20 dışı.
+(int, bool)? homeWx() {
+  if (!ambWxOn()) return null;
+  final c = weather.data?.nowCode;
+  if (c == null) return null;
+  final now = DateTime.now();
+  final cur = now.hour * 60 + now.minute;
+  var night = now.hour < 6 || now.hour >= 20;
+  try {
+    final t = prayer.times;
+    if (t != null && t.length >= 5) {
+      int mn(String x) {
+        final q = x.split(':');
+        return int.parse(q[0].trim()) * 60 + int.parse(q[1].trim());
+      }
+      night = cur < mn(t[1]) || cur >= mn(t[4]);
+    }
+  } catch (_) {}
+  return (c, night);
+}
+
 bool ambienceOn() => store.pBool('amb', true);
 
 /// Sade gradyan: şekilsiz, yukarıdan aşağı açılan ton (Ayarlar > Ana ekran)
@@ -150,7 +186,7 @@ class _AmbientBgState extends State<AmbientBg> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final w = widget.wx;
+    final w = widget.wx ?? (widget.kind == 'home' ? homeWx() : null);
     if (w != null) return _WxBg(code: w.$1, night: w.$2);
     final p = palOf(context);
     final k = _kinds[widget.kind] ?? _kinds['misc']!;
@@ -993,6 +1029,25 @@ class _WxPainter extends CustomPainter {
             const Color(0xFF3A3A55).withOpacity(0.28)
           ], stops: const [0.7, 1.0])
               .createShader(Rect.fromCircle(center: o + Offset(r * 0.25, r * 0.25), radius: r * 1.05)));
+    // 1.25.112: ay evresi: aydınlık olmayan kısım koyu gölge (terminatör eğrisi). Yeni ay → tamamen koyu, dolunay → gölge yok.
+    final phi = 2 * math.pi * moonAgeDays() / _kSynodic;
+    final k = math.cos(phi);
+    final sg = phi < math.pi ? 1.0 : -1.0; // büyüyen ay: sağ taraf aydınlık (kuzey yarım küre)
+    final sh = Path();
+    const n = 36;
+    for (var i = 0; i <= n; i++) {
+      final th = math.pi * i / n;
+      final hw = r * math.sin(th);
+      final pt = Offset(o.dx - sg * hw, o.dy - r * math.cos(th));
+      i == 0 ? sh.moveTo(pt.dx, pt.dy) : sh.lineTo(pt.dx, pt.dy);
+    }
+    for (var i = n; i >= 0; i--) {
+      final th = math.pi * i / n;
+      final hw = r * math.sin(th);
+      sh.lineTo(o.dx + sg * k * hw, o.dy - r * math.cos(th));
+    }
+    sh.close();
+    c.drawPath(sh, Paint()..color = const Color(0xFF0B1030).withOpacity(0.84));
     c.restore();
   }
 

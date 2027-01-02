@@ -529,11 +529,22 @@ class _TimesTabState extends State<_TimesTab> {
                       onPressed: () => _setCommon(_common + 1),
                       icon: const Icon(Icons.add_circle_outline_rounded)),
                 ]),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(tx('Vakit çıkmadan 1 saat önce "kıldın mı?" sor')),
-                  subtitle: Text(tx('Bildirim 5 dakika geri sayar ve kalkar.')),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            // 1.25.112: "kıldın mı?" sorusu ayrı kart; açıklaması "?" arkasında
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+              decoration: BoxDecoration(
+                color: p.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: p.line),
+              ),
+              child: HelpNote(
+                title: Text(tx('"Kıldın mı?" sorusu'),
+                    style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
+                help: tx('Vakit çıkmadan 1 saat önce "Namazı kıldın mı?" diye bildirim gelir. Bildirim sen kapatana kadar durur.'),
+                trailing: Switch(
                   value: store.pStr('prayAsk', '1') == '1',
                   onChanged: (v) async {
                     store.setProf('prayAsk', v ? '1' : '0');
@@ -541,7 +552,7 @@ class _TimesTabState extends State<_TimesTab> {
                     if (mounted) setState(() {});
                   },
                 ),
-              ]),
+              ),
             ),
           ],
         );

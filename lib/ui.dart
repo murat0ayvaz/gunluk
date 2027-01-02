@@ -1021,3 +1021,128 @@ void showStreakIfAny(BuildContext context, SubCat sub, String date) {
   m.showSnackBar(SnackBar(
       content: Text(msg), duration: const Duration(seconds: 3)));
 }
+
+// 1.25.112: "?" ile açılan açıklama. Uzun açıklamalar gizli başlar; "?" e dokununca başlığın altında açılır.
+class HelpIcon extends StatelessWidget {
+  final bool open;
+  final VoidCallback onTap;
+  const HelpIcon({super.key, required this.open, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    return InkResponse(
+      onTap: onTap,
+      radius: 20,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(open ? Icons.help_rounded : Icons.help_outline_rounded,
+            size: 20, color: open ? p.ink : p.soft),
+      ),
+    );
+  }
+}
+
+/// Başlık + yanında "?"; altında açılır açıklama (SwitchListTile yerine, altyazısı uzunsa "?" arkasına alır)
+class HSwitch extends StatefulWidget {
+  final EdgeInsetsGeometry? contentPadding;
+  final Widget? secondary;
+  final Widget title;
+  final Widget? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final bool dense;
+  const HSwitch({
+    super.key,
+    this.contentPadding,
+    this.secondary,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.dense = false,
+  });
+  @override
+  State<HSwitch> createState() => _HSwitchState();
+}
+
+class _HSwitchState extends State<HSwitch> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    final sub = widget.subtitle;
+    // kısa altyazı (bir satıra sığan) olduğu gibi kalır
+    final short = sub is Text && (sub.data ?? '').length <= 45;
+    if (sub == null || short) {
+      return SwitchListTile(
+        contentPadding: widget.contentPadding,
+        secondary: widget.secondary,
+        title: widget.title,
+        subtitle: sub,
+        value: widget.value,
+        onChanged: widget.onChanged,
+        dense: widget.dense,
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SwitchListTile(
+        contentPadding: widget.contentPadding,
+        secondary: widget.secondary,
+        title: Row(children: [
+          Flexible(child: widget.title),
+          HelpIcon(open: _open, onTap: () => setState(() => _open = !_open)),
+        ]),
+        value: widget.value,
+        onChanged: widget.onChanged,
+        dense: widget.dense,
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 160),
+        alignment: Alignment.topCenter,
+        child: _open
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
+                child: DefaultTextStyle.merge(
+                    style: TextStyle(fontSize: 13, color: p.soft, height: 1.35), child: sub),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ]);
+  }
+}
+
+/// Başlık satırı + "?" ve altında açılır açıklama metni (düğmesiz bölümler için)
+class HelpNote extends StatefulWidget {
+  final Widget title;
+  final String help;
+  final Widget? trailing;
+  const HelpNote({super.key, required this.title, required this.help, this.trailing});
+  @override
+  State<HelpNote> createState() => _HelpNoteState();
+}
+
+class _HelpNoteState extends State<HelpNote> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) {
+    final p = palOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Flexible(child: widget.title),
+        HelpIcon(open: _open, onTap: () => setState(() => _open = !_open)),
+        if (widget.trailing != null) ...[const Spacer(), widget.trailing!],
+      ]),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 160),
+        alignment: Alignment.topCenter,
+        child: _open
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(widget.help,
+                    style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4)),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ]);
+  }
+}

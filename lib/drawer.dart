@@ -84,7 +84,7 @@ class AppDrawer extends StatelessWidget {
                             initiallyExpanded: _katOpen,
                             onExpansionChanged: (v) => _katOpen = v,
                             leading: toneIcon(p, tKat, Icons.insights_rounded),
-                            title: Text(tx('İstatistik'),
+                            title: Text(tx('Rapor'),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700)),
                             childrenPadding:

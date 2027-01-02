@@ -10,6 +10,13 @@ import 'version.dart';
 // Her sürümde aşağıdaki liste yeni sürümün maddeleriyle değiştirilir.
 // ---------------------------------------------------------------
 List<String> whatsNew() => [
+      tx('Ayarlar: Uygulamalar ve araçlar artık Aktif / Araç / Ana Ekran sütunlu aç-kapa listesi; widget bölümleri ve söz türleri de düğme listesi.'),
+      tx('Uzun açıklamalar başlığın yanındaki "?" simgesinin arkasına alındı; dokununca açılır.'),
+      tx('Ana ekran arka planı: Ayarlar > Ana ekran > "Hava durumu arka planı" ile Hava durumu sayfasındaki hareketli sahne (ayın evresi dahil) ana ekranda oynar.'),
+      tx('Namaz vakitleri: uyarı süresi ve "kıldın mı?" sorusu ayrı kartlar. Soru bildirimi artık sayaçsız gelir ve kapatılana kadar durur.'),
+      tx('"İstatistik" adı "Rapor" oldu (sol menü, Günlük ve Rutinler raporu).'),
+      tx('Google ile giriş ve Google Drive yedeği: Ayarlar > Yedekleme. Elle ya da otomatik yedekle birlikte Drive\'ın gizli uygulama alanına yüklenir, oradan geri yüklenir (en yeni 3 yedek tutulur). Önce Google Cloud kurulumu gerekir: GOOGLE_KURULUM.txt.'),
+      tx('İngilizce ek konulara (relative clauses, gerund/infinitive, zarflar, bağlaçlar, fiiller, zamirler, edatlar, zamanlar) örnek sorular eklendi.'),
       tx('Çalışma kartları: konu sayfasında sol üstteki "Çalışma kartları" ile kelime, kalıp, örnek ve soru kartları; yukarı kaydırarak sonraki karta geçilir, dokununca anlam/cevap görünür.'),
       tx('İngilizce kalıp cümleleri ayrı kartlar olarak, Türkçe karşılıklarıyla çalışılabilir. Ünite ve gramer konularına örnek sorular eklendi.'),
       tx('Karta özel örnekler: Türkçe (neden-sonuç, amaç-sonuç, koşul, karşılaştırma) ve Matematik (EBOB, EKOK, asal çarpan, bölünebilme) için çok sayıda çözümlü örnek.'),

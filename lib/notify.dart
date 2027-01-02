@@ -520,23 +520,9 @@ class Notifier {
               importance: Importance.high,
               priority: Priority.high,
               showWhen: true,
-              when: at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
-              usesChronometer: true,
-              chronometerCountDown: true, // 5 dk geri sayar
-              timeoutAfter: 5 * 60 * 1000, // 5 dk sonra kendiliğinden kalkar
             ),
           );
-          if (useNative) {
-            nat.add({
-              'id': _prayBase + 18 + d * 6 + k,
-              'at': at.millisecondsSinceEpoch,
-              'end': at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
-              'title': title,
-              'line': title, // 1.25.105: tek satır: "İkindi namazını kıldın mı?" + sayaç
-              'timeout': 5 * 60 * 1000,
-            });
-            continue;
-          }
+          // 1.25.112: sayaç yok, otomatik kalkma yok; bildirim gelir ve kapatılana kadar durur (yerel bildirim yolu)
           await scheduleOnce(_prayBase + 18 + d * 6 + k,
               tx('{0} vaktinin çıkmasına 1 saat kaldı.', [tx(names[a])]), at,
               title: title, details: det);

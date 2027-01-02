@@ -439,7 +439,7 @@ class _RoutinesPageState extends State<RoutinesPage> {
             leading: Row(mainAxisSize: MainAxisSize.min, children: [
               const ToolsLeading(),
               IconButton(
-                tooltip: tx('Rutin istatistik'),
+                tooltip: tx('Rutin raporu'),
                 icon: const Icon(Icons.insights_rounded),
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: (_) => const StatsHubPage())),

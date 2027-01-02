@@ -1064,7 +1064,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         );
 
         final scaffold = amb
-            ? Stack(fit: StackFit.expand, children: [const Positioned.fill(child: AmbientBg()), scaffold0])
+            ? Stack(fit: StackFit.expand, children: [
+              // 1.25.112: hava durumu arka planı seçiliyken hava/namaz verisi değişince arka plan yenilenir
+              Positioned.fill(
+                  child: ListenableBuilder(
+                      listenable: Listenable.merge([weather, prayer]),
+                      builder: (_, __) => const AmbientBg())),
+              scaffold0
+            ])
             : scaffold0;
 
         // Geri tuşu: önce menü, sonra çıkış onayı

@@ -13,6 +13,7 @@ import 'prayer.dart' show prayer, prayerDative, prayerNames, prayerNextText;
 import 'tvpop.dart' show tvPop;
 import 'tools.dart' show toolPageOf, slideFromRight;
 import 'strings.dart';
+import 'ui.dart' show palOf;
 import 'weather.dart';
 
 // ---------------------------------------------------------------
@@ -412,8 +413,6 @@ class WidgetSvc {
       final wd = weather.data;
       return jsonEncode({
         'dark': _dark(),
-        // 1.25.109: ana widget arka planı ('' = tema, 'wx' = hava durumu sahnesi)
-        'wbg': store.pStr('wbgm', ''),
         'mkind': !active
             ? ''
             : (media.isRadio
@@ -653,16 +652,35 @@ class WidgetSectionsTile extends StatelessWidget {
         leading: const Icon(Icons.dashboard_customize_outlined),
         title: Text(tx('Araçta görünecekler')),
         children: [
-          for (final sc in WidgetSvc.sections)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tx(sc.$2)),
-              value: store.pBool('wg_${sc.$1}', true),
-              onChanged: (v) {
-                store.setProf('wg_${sc.$1}', v);
-                widgetSvc.push();
-              },
+          // 1.25.112: sıkı liste; sağda "Aktif" sütunu, ad sığmazsa alt satıra geçer
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 6, bottom: 2),
+              child: Text(tx('Aktif'),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: palOf(context).soft)),
             ),
+          ),
+          for (final sc in WidgetSvc.sections)
+            Column(children: [
+              Divider(height: 1, color: palOf(context).line),
+              Row(children: [
+                Expanded(child: Text(tx(sc.$2), style: TextStyle(color: palOf(context).ink, fontWeight: FontWeight.w600))),
+                SizedBox(
+                  width: 46,
+                  height: 36,
+                  child: FittedBox(
+                    child: Switch(
+                      value: store.pBool('wg_${sc.$1}', true),
+                      onChanged: (v) {
+                        store.setProf('wg_${sc.$1}', v);
+                        widgetSvc.push();
+                      },
+                    ),
+                  ),
+                ),
+              ]),
+            ]),
         ],
       ),
     );
@@ -749,35 +767,6 @@ class _WidgetSetupTileState extends State<WidgetSetupTile> {
                 if (mounted) await _load();
               }
             },
-          ),
-        ),
-        // 1.25.109: ana widget arka planı — tema (açık/koyu) ya da hava durumu sahnesi (widget'ta sahne sabit görünür, hareketli değildir)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(tx('Ana widget arka planı:')),
-              ChoiceChip(
-                label: Text(tx('Tema (açık/koyu)')),
-                selected: store.pStr('wbgm', '') != 'wx',
-                onSelected: (_) {
-                  store.setProf('wbgm', '');
-                  widgetSvc.push();
-                  setState(() {});
-                },
-              ),
-              ChoiceChip(
-                label: Text(tx('Hava durumu sahnesi')),
-                selected: store.pStr('wbgm', '') == 'wx',
-                onSelected: (_) {
-                  store.setProf('wbgm', 'wx');
-                  widgetSvc.push();
-                  setState(() {});
-                },
-              ),
-            ],
           ),
         ),
         Wrap(

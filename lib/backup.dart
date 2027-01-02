@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'data.dart';
+import 'gdrive.dart' show gdriveAutoTick;
 import 'notify.dart';
 import 'shortcuts.dart' show AppsChannel;
 import 'strings.dart';
@@ -174,6 +175,8 @@ Future<void> autoBackupTick() async {
         store.setProf('lastbk', now);
       }
     }
+    // 1.25.111: Google Drive yedeği açıksa aynı aralıkta oraya da yüklenir
+    gdriveAutoTick();
     backupRemSync();
   } catch (_) {}
 }

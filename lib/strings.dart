@@ -229,6 +229,18 @@ const _en = <String, String>{
       'Reminder (days before)',
   'Hatırlatıcıları Notlar > Hatırlatıcılar bölümünden ekleyebilirsin.':
       'You can add reminders in Notes > Reminders.',
+  'Rapor':
+      'Report',
+  'Aktif':
+      'Active',
+  'Araç':
+      'Tool',
+  'Ana\nEkran':
+      'Home',
+  'Günlük raporu':
+      'Diary report',
+  'Rutin raporu':
+      'Routine report',
   'Her':
       'Every',
   'Her satırda: Göster (kapatırsan bölüm ekrandan kalkar, veri silinmez), Araçlar\'da (Araçlar menüsünde görünsün) ve Ana ekranda (kısayol).':

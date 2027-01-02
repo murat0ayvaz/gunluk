@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'ambient.dart';
 import 'backup.dart';
+import 'gdrive.dart' show GDriveTile;
 import 'data.dart';
 import 'about.dart';
 import 'intro.dart';
@@ -96,22 +97,46 @@ class SettingsPage extends StatelessWidget {
               ]),
             );
         // Uygulama / araç satırı: ad + simge, altında açma kapama düğmeleri
-        Widget appRow(String name, IconData ic, Color? c, List<Widget> chips) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
+        // 1.25.112: Aktif / Araç / Ana Ekran sütunlu aç-kapa listesi; program adı solda, sığmazsa alt satıra geçer
+        Widget colSw(bool v, ValueChanged<bool> f) => SizedBox(
+              width: 46,
+              height: 32,
+              child: FittedBox(child: Switch(value: v, onChanged: f)),
+            );
+        Widget colCell(Widget? w) => SizedBox(
+              width: 46,
+              child: Center(child: w ?? Text('–', style: TextStyle(color: p.soft.withOpacity(0.6)))),
+            );
+        Widget colHead() {
+          final st = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.soft, height: 1.1);
+          Widget h(String t) => SizedBox(width: 46, child: Text(t, textAlign: TextAlign.center, style: st));
+          return Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Row(children: [
+              const Expanded(child: SizedBox()),
+              h(tx('Aktif')),
+              h(tx('Araç')),
+              h(tx('Ana\nEkran')),
+            ]),
+          );
+        }
+        Widget colRow(String name, IconData ic, Color? c, {Widget? act, Widget? tool, Widget? home}) => Column(children: [
+              Divider(height: 1, color: p.line),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
                   Icon(ic, size: 20, color: c ?? p.soft),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(tx(name),
                         style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
                   ),
+                  colCell(act),
+                  colCell(tool),
+                  colCell(home),
                 ]),
-                const SizedBox(height: 4),
-                Wrap(spacing: 8, runSpacing: 4, children: chips),
-                Divider(height: 14, color: p.line),
-              ]),
-            );
+              ),
+            ]);
         Widget sec(String s, Color tone, IconData ic, List<Widget> kids) => Container(
               margin: const EdgeInsets.only(top: 10),
               decoration: toneCardDeco(p, tone),
@@ -180,7 +205,7 @@ class SettingsPage extends StatelessWidget {
               sec(tx('Ana ekran'), const Color(0xFF4CAF7A), Icons.home_rounded, [
                 const WidgetSetupTile(),
                 const WidgetSectionsTile(),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.picture_in_picture_alt_rounded),
                   title: Text(tx('TV küçük pencerede devam etsin')),
@@ -191,7 +216,7 @@ class SettingsPage extends StatelessWidget {
                     pip.want(v && tvPop.chan != null);
                   },
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.notifications_active_outlined),
                   title: Text(tx('Bildirimde şarkı adı (radyo)')),
@@ -199,7 +224,7 @@ class SettingsPage extends StatelessWidget {
                   value: store.pBool('ntitle', true),
                   onChanged: (v) => store.setProf('ntitle', v),
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.gradient_rounded),
                   title: Text(tx('Ambiyans arka plan')),
@@ -208,7 +233,7 @@ class SettingsPage extends StatelessWidget {
                   onChanged: (v) => store.setProf('amb', v),
                 ),
                 if (store.pBool('amb', true))
-                  SwitchListTile(
+                  HSwitch(
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.blur_linear_rounded),
                     title: Text(tx('Sade gradyan')),
@@ -216,10 +241,22 @@ class SettingsPage extends StatelessWidget {
                     value: store.pBool('ambflat', false),
                     onChanged: (v) => store.setProf('ambflat', v),
                   ),
+                if (store.pBool('amb', true))
+                  HSwitch(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.cloudy_snowing),
+                    title: Text(tx('Hava durumu arka planı')),
+                    subtitle: Text(tx('Ana ekranın arkasında Hava durumu sayfasındaki hareketli sahne (güneş, bulut, yağmur, kar, gece ve ayın evresi) oynar. Hava verisi yoksa standart şekil görünür. Ekran açıkken animasyon biraz pil harcar.')),
+                    value: store.pBool('ambwx', false),
+                    onChanged: (v) => store.setProf('ambwx', v),
+                  ),
                 if (store.pBool('amb', true)) const AmbientPicker(),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 2),
-                  child: Text(tx('Satır efektleri'), style: TextStyle(color: p.soft)),
+                  child: HelpNote(
+                    title: Text(tx('Satır efektleri'), style: TextStyle(color: p.soft)),
+                    help: tx('Satırlarda ışık süzülmesi, hedef parlaması, dokunma dalgası ve kaydırırken dolan renk. Göz alıcı daha çok pil harcar.'),
+                  ),
                 ),
                 Wrap(spacing: 8, children: [
                   for (final e in [
@@ -233,13 +270,10 @@ class SettingsPage extends StatelessWidget {
                       onSelected: (_) => store.setProf('fx', e[0]),
                     ),
                 ]),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 6),
-                  child: Text(
-                      tx('Satırlarda ışık süzülmesi, hedef parlaması, dokunma dalgası ve kaydırırken dolan renk. Göz alıcı daha çok pil harcar.'),
-                      style: TextStyle(color: p.soft, fontSize: 12.5, height: 1.35)),
+                HelpNote(
+                  title: Text(tx('Ana sayfa teması'), style: TextStyle(color: p.soft)),
+                  help: tx('Tema 2: üst barda yalnız programlar, altında "Bugün 18.11.2026 Perşembe" tarih satırı; iki bar sabit durur. Tema 3: üstte programlar, en altta sabit namaz, hava ve tarih satırı; paneller yukarı açılır.'),
                 ),
-                Text(tx('Ana sayfa teması'), style: TextStyle(color: p.soft)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, children: [
                   ChoiceChip(
@@ -258,12 +292,6 @@ class SettingsPage extends StatelessWidget {
                     onSelected: (_) => store.setHomeTheme(3),
                   ),
                 ]),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 4),
-                  child: Text(
-                      tx('Tema 2: üst barda yalnız programlar, altında "Bugün 18.11.2026 Perşembe" tarih satırı; iki bar sabit durur. Tema 3: üstte programlar, en altta sabit namaz, hava ve tarih satırı; paneller yukarı açılır.'),
-                      style: TextStyle(color: p.soft, fontSize: 12.5, height: 1.35)),
-                ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.swap_vert_rounded),
@@ -273,7 +301,7 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => Navigator.of(context)
                       .push(slideFromRight(const HomeLayoutPage())),
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.wb_sunny_outlined),
                   title: Text(tx('Hava durumunu göster')),
@@ -285,7 +313,7 @@ class SettingsPage extends StatelessWidget {
                     if (v) weather.ensure();
                   },
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.mosque_rounded),
                   title: Text(tx('Namaz vakitlerini göster')),
@@ -297,7 +325,7 @@ class SettingsPage extends StatelessWidget {
                   },
                 ),
               sub(tx('Özlü sözler ve ipuçları')),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.tips_and_updates_outlined),
                   title: Text(tx('İpucu kartı')),
@@ -305,7 +333,7 @@ class SettingsPage extends StatelessWidget {
                   value: tipsOn(),
                   onChanged: (v) => store.setProf('tipson', v),
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.format_quote_rounded),
                   title: Text(tx('Söz kartı')),
@@ -313,7 +341,7 @@ class SettingsPage extends StatelessWidget {
                   value: quotesOn(),
                   onChanged: (v) => store.setProf('quoteon', v),
                 ),
-              SwitchListTile(
+              HSwitch(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tx('Ana ekranda özlü söz göster')),
                 value: store.quotesOn,
@@ -323,19 +351,19 @@ class SettingsPage extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(tx('Türler'), style: TextStyle(color: p.soft)),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  for (final k in [
-                    ['motivation', tx('Motivasyon')],
-                    ['ayet', tx('Ayet')],
-                    ['hadis', tx('Hadis')],
-                    ['custom', tx('Kendi sözlerim')],
-                  ])
-                    FilterChip(
-                      label: Text(k[1]),
-                      selected: store.quoteKinds.contains(k[0]),
-                      onSelected: (_) => store.toggleQuoteKind(k[0]),
-                    ),
-                ]),
+                for (final k in [
+                  ['motivation', tx('Motivasyon')],
+                  ['ayet', tx('Ayet')],
+                  ['hadis', tx('Hadis')],
+                  ['custom', tx('Kendi sözlerim')],
+                ])
+                  HSwitch(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(k[1]),
+                    value: store.quoteKinds.contains(k[0]),
+                    onChanged: (_) => store.toggleQuoteKind(k[0]),
+                  ),
                 const SizedBox(height: 16),
                 Text(tx('Ne sıklıkla değişsin? (saat · dakika; boş = her açılışta)'),
                     style: TextStyle(color: p.soft)),
@@ -441,12 +469,11 @@ class SettingsPage extends StatelessWidget {
               ),
               ]),
               sec(tx('Uygulamalar ve araçlar'), const Color(0xFFE8913A), Icons.apps_rounded, [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                      tx('Her satırda: Göster (kapatırsan bölüm ekrandan kalkar, veri silinmez), Araçlar\'da (Araçlar menüsünde görünsün) ve Ana ekranda (kısayol).'),
-                      style: TextStyle(color: p.soft, fontSize: 13)),
+                HelpNote(
+                  title: Text(tx('Sağdaki düğmeler'), style: TextStyle(color: p.soft, fontSize: 13)),
+                  help: tx('Aktif: kapatırsan bölüm ekrandan kalkar, veri silinmez. Araç: Araçlar menüsünde görünsün. Ana Ekran: ana ekranda kısayol olsun.'),
                 ),
+                colHead(),
                 for (final a in const [
                   ('todo', 'Yapılacaklar', Icons.task_alt_rounded),
                   ('study', 'Ders çalışma', Icons.school_rounded),
@@ -463,34 +490,17 @@ class SettingsPage extends StatelessWidget {
                   ('borsa', 'Borsa', Icons.show_chart_rounded),
                   ('online', 'Online', Icons.cloud_queue_rounded),
                 ])
-                  appRow(a.$2, a.$3, null, [
-                    FilterChip(
-                      label: Text(tx('Göster')),
-                      selected: !store.appHidden(a.$1),
-                      onSelected: (v) => store.setAppHidden(a.$1, !v),
-                    ),
-                  ]),
+                  colRow(a.$2, a.$3, null,
+                      act: colSw(!store.appHidden(a.$1), (v) => store.setAppHidden(a.$1, !v))),
                 for (final t in toolList())
-                  appRow(t.$2, t.$3, t.$4, [
-                    // Günlük ve Cüzdan: uygulama açma kapama da burada
-                    if (t.$1 == 'wallet' || t.$1 == 'diarytool')
-                      FilterChip(
-                        label: Text(tx('Göster')),
-                        selected: !store.appHidden(t.$1 == 'wallet' ? 'wallet' : 'diary'),
-                        onSelected: (v) =>
-                            store.setAppHidden(t.$1 == 'wallet' ? 'wallet' : 'diary', !v),
-                      ),
-                    FilterChip(
-                      label: Text(tx('Araçlar\'da')),
-                      selected: !store.hiddenTools.contains(t.$1),
-                      onSelected: (v) => store.setToolHidden(t.$1, !v),
-                    ),
-                    FilterChip(
-                      label: Text(tx('Ana ekranda')),
-                      selected: store.shortcutOn(t.$1),
-                      onSelected: (v) => store.setShortcut(t.$1, v),
-                    ),
-                  ]),
+                  colRow(t.$2, t.$3, t.$4,
+                      // Günlük ve Cüzdan: uygulama açma kapama da burada
+                      act: (t.$1 == 'wallet' || t.$1 == 'diarytool')
+                          ? colSw(!store.appHidden(t.$1 == 'wallet' ? 'wallet' : 'diary'),
+                              (v) => store.setAppHidden(t.$1 == 'wallet' ? 'wallet' : 'diary', !v))
+                          : null,
+                      tool: colSw(!store.hiddenTools.contains(t.$1), (v) => store.setToolHidden(t.$1, !v)),
+                      home: colSw(store.shortcutOn(t.$1), (v) => store.setShortcut(t.$1, v))),
               ]),
               sec(tx('Sesli komut'), const Color(0xFF22B3B3), Icons.mic_rounded, [
                 ListTile(
@@ -511,7 +521,7 @@ class SettingsPage extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => showTtsSettings(context),
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.mic_rounded),
                   title: Text(tx('Mikrofon düğmesi')),
@@ -519,7 +529,7 @@ class SettingsPage extends StatelessWidget {
                   value: !store.appHidden('voice'),
                   onChanged: (v) => store.setAppHidden('voice', !v),
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.hearing_rounded),
                   title: Text(tx('Sürekli dinle')),
@@ -544,7 +554,7 @@ class SettingsPage extends StatelessWidget {
                       store.setVoiceWake(w);
                     },
                   ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.volume_up_rounded),
                   title: Text(tx('Sesli yanıt')),
@@ -552,7 +562,7 @@ class SettingsPage extends StatelessWidget {
                   value: store.voiceSpeak,
                   onChanged: store.setVoiceSpeak,
                 ),
-                SwitchListTile(
+                HSwitch(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.fact_check_outlined),
                   title: Text(tx('Kayıttan önce onay iste')),
@@ -562,11 +572,13 @@ class SettingsPage extends StatelessWidget {
                 ),
               ]),
               sec(tx('Güvenlik ve yedek'), const Color(0xFFE0607E), Icons.shield_rounded, [
-              SwitchListTile(
+              HSwitch(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tx('Uygulama kilidi')),
                 subtitle: Text(tx(
-                    'Açıkken uygulama açılırken ve arka plandan 5 saniyeden uzun kaldıktan sonra dönünce şifre sorulur.')),
+                    'Açıkken uygulama açılırken ve arka plandan 5 saniyeden uzun kaldıktan sonra dönünce şifre sorulur.') +
+                    '\n\n' +
+                    tx('Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme de korunmaz.')),
                 value: store.lockEnabled,
                 onChanged: (v) => _toggleLock(context, v),
               ),
@@ -577,14 +589,10 @@ class SettingsPage extends StatelessWidget {
                   title: Text(tx('Şifreyi değiştir')),
                   onTap: () => _changePassword(context),
                 ),
-              Text(
-                tx('Bu kilit uygulamanın ekranını korur. Veri telefonda şifrelenmeden durur; “son uygulamalar” ekranındaki önizleme de korunmaz.'),
-                style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
-              ),
               sub(tx('Yedek')),
-              Text(
-                tx('Uygulamayı kaldırırsan tüm verilerin silinir. Yedek dosyası günlük notların, yapılacakların ve ses kayıtların dahil tüm verini tek bir .zip dosyasında toplar. Sakladığın yeri başkalarıyla paylaşma.'),
-                style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
+              HelpNote(
+                title: Text(tx('Yedek nedir?'), style: TextStyle(fontSize: 13.5, color: p.soft)),
+                help: tx('Uygulamayı kaldırırsan tüm verilerin silinir. Yedek dosyası günlük notların, yapılacakların ve ses kayıtların dahil tüm verini tek bir .zip dosyasında toplar. Sakladığın yeri başkalarıyla paylaşma.'),
               ),
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -600,13 +608,14 @@ class SettingsPage extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 14),
+              const GDriveTile(), // 1.25.111: Google Drive yedeği
+              const SizedBox(height: 14),
               // 1.25.99: Otomatik yedek: aç/kapa anahtarı + sol ◀ / sağ ▶ düğmeleriyle tek yerden gün ayarı
-              Row(children: [
-                Expanded(
-                  child: Text(tx('Otomatik yedek'),
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.ink)),
-                ),
-                Switch(
+              HelpNote(
+                title: Text(tx('Otomatik yedek'),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: p.ink)),
+                help: tx('Otomatik yedek, seçtiğin gün aralığında verilerini ve ses/ders kayıtlarını .zip olarak telefonun İndirilenler/GunlukYedek klasörüne yazar (Android 10 ve üstü). Uygulamayı kaldırsan da dosya silinmez. Yeniden kurunca "Dosyadan geri yükle"yi seçip bu klasördeki en yeni dosyayı göster. Eski yedekleri ara sıra bu klasörden silebilirsin.'),
+                trailing: Switch(
                   value: store.pInt('abk', 1) != 0,
                   onChanged: (v) {
                     store.setProf('abk', v ? 1 : 0);
@@ -614,7 +623,7 @@ class SettingsPage extends StatelessWidget {
                     autoBackupTick();
                   },
                 ),
-              ]),
+              ),
               const SizedBox(height: 6),
               Opacity(
                 opacity: store.pInt('abk', 1) != 0 ? 1 : 0.4,
@@ -669,11 +678,6 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ]),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                tx('Otomatik yedek, seçtiğin gün aralığında verilerini ve ses/ders kayıtlarını .zip olarak telefonun İndirilenler/GunlukYedek klasörüne yazar (Android 10 ve üstü). Uygulamayı kaldırsan da dosya silinmez. Yeniden kurunca "Dosyadan geri yükle"yi seçip bu klasördeki en yeni dosyayı göster. Eski yedekleri ara sıra bu klasörden silebilirsin.'),
-                style: TextStyle(fontSize: 12.5, color: p.soft, height: 1.4),
               ),
               const SizedBox(height: 6),
               Text(

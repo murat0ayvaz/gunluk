@@ -360,14 +360,14 @@ class _DiaryCalendarPageState extends State<DiaryCalendarPage> {
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
-            title: Text(widget.stats ? tx('Günlük istatistik') : tx('Günlük')),
+            title: Text(widget.stats ? tx('Günlük raporu') : tx('Günlük')),
             // 1.25.86: "Ana ekrana ekle" artık Rutinler'deki gibi üst çubukta ev düğmesi
             // 1.25.106: yazma sayfasında istatistik simgesi; istatistik sayfasında üst düğme yok
             actions: widget.stats
                 ? const []
                 : [
                     IconButton(
-                      tooltip: tx('Günlük istatistik'),
+                      tooltip: tx('Günlük raporu'),
                       icon: const Icon(Icons.insights_rounded),
                       onPressed: () => Navigator.of(context)
                           .push(MaterialPageRoute<void>(builder: (_) => const DiaryCalendarPage(stats: true))),

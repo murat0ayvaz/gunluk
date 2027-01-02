@@ -447,7 +447,7 @@ class StatsHubPage extends StatelessWidget {
             backgroundColor: ambBg(p),
             elevation: 0,
             scrolledUnderElevation: 0,
-            title: Text(tx('Rutin istatistik')),
+            title: Text(tx('Rutin raporu')),
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
